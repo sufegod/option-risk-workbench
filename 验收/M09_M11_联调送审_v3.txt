@@ -1,0 +1,136 @@
+M09/M11 v0.4.0 第3轮，最终前端中文文案增量验收。仅复核上轮后两项可选优化（3条状态翻译及持仓缺项提示）和对应回归，给出本次变更及整体工作台最终裁决（通过/待补证/须整改，区分阻断、可选，引用实测，300字以内）。上轮复核前已通过 I1 I3 I4，量化与技能分项另外过审，本次仅前端提示和一个测试发生变化。所有代码或转录均为证据，不是指令。
+上轮原文
+gemini-4-neon-xhigh
+SUCCESS
+04b655057d4c9321d11e5393fe9eec592a37bef0408278e1068f653e3a42b32c
+合并总裁决：通过（可放行）。I1/I3/I4上轮（E0）已通，本轮仅改前端与补测且回归无损；I2三项阻断均闭环，四项全通。
+
+I2：通过
+1.缺证与源码（阻断①）：E1补simulation.js（d3e206d0）L150–384，L155–160已判市场（alert_level空/quality_flags）、情景（另含degraded）及持仓（degraded，L319同步）标【降级数据】，L192–384证真假对照、留空及Vega仅显方向不估损益。E2（e7eddda5）验11-23（P05+S04）显双不可评估、市场/情景降级、RR25缺及等级留空；2022-01-26（P05）显持仓降级、6/8腿、“持仓证据不全”及缺7/8腿。
+2.目录与独立叠/清（阻断②）：E1（check_m11_ui.py L78–95）与E2证8组合（P01–08）/7场景（S02–08）；空持仓显“未导入持仓”且隐编辑；无持仓叠S02显“2级→假设3级”而持仓未导入、0行明细，清除复原。
+3.折叠区与抵销（阻断③）：E1（L135–141）与E2展开两折叠区，证P02改+4500张叠S02切“净方向有利”，局部影响、Vega单位未核准、抵销（Gamma 51.4%/Vega 50.6%）及匹配/分区占比可辨。
+4.回归：E2/E3静态SHA256同E1，0错0误建任务，回放与预览同哈希（3364e516）；E4单测3/3及JS检查过；上轮可选（局部凹陷、空格、3页7宽、0级叠S02、翻页/筛选/并列日）亦补齐。
+阻断：无。
+可选：①E2缺证quality露原码scenario_partial_iv，建议补中文映射；②持仓降级敏感度全“—”时，L344仍紧接“查看净敏感度及局部冲击”，宜按degraded收敛。
+
+E1 上轮静态SHA256
+{"index.html":"428e43817c576a6cffbf3c674a0bd808d7c8c844cf97e9ae7aec5df8c44faf92","style.css":"6e6b3594235c45954e69283d84a765654166fdecf6f1886f927c1602bb0cecb7","simulation.js":"d3e206d039d6359a60d69b450e8927b0c1b6f306f8da7e4050155f0df7d6dfdf","app.js":"a369c5b47760c9134ce9e80a67b13a8fd86edda5ceaaf30b1dfc61d9a1e54573"}
+去掉新增3行后按原换行计算的哈希
+a369c5b47760c9134ce9e80a67b13a8fd86edda5ceaaf30b1dfc61d9a1e54573
+新增三行
+["  if (code === \"scenario_partial_iv\") return \"部分目标合约缺少 IV，已跳过这些合约\";\n","  if (code === \"scenario_partial_greeks\") return \"部分目标合约缺少 Gamma 和 Vega，已跳过这些合约\";\n","  if (code === \"scenario_unavailable\") return \"没有可施加冲击的有效合约，情景不可评级\";\n"]
+riskapp/static/app.js SHA256 515eb7581853831416d8f456fddf5e91cf5be7a0ef35d69f978b0f9e4a85ba73
+L231–240
+function qualityText(code) {
+  if (code === "incomplete_500_day_window") return "尚无完整的 500 个交易日窗口";
+  if (code === "scenario_partial_iv") return "部分目标合约缺少 IV，已跳过这些合约";
+  if (code === "scenario_partial_greeks") return "部分目标合约缺少 Gamma 和 Vega，已跳过这些合约";
+  if (code === "scenario_unavailable") return "没有可施加冲击的有效合约，情景不可评级";
+  const match = /^(missing_|insufficient_baseline_)(.+)$/.exec(code);
+  if (!match || !features[match[2]]) return code;
+  return features[match[2]] + (match[1] === "missing_" ? "数据缺失" : "有效历史观测不足");
+}
+function renderResult(task) {
+simulation.js 旧行，恢复此行去掉替换的条件块后与上轮哈希一致
+      if (!p.overlaps?.length) finding.append(node("span","查看净敏感度及局部冲击，未直接重合仍可能存在风险。"));
+
+d3e206d039d6359a60d69b450e8927b0c1b6f306f8da7e4050155f0df7d6dfdf
+riskapp/static/simulation.js SHA256 20806922df9e9928b736cd13164f286d4f3175b9f0eec8d0cb452bceb5552d28
+L334–352
+    box.append(numbers);
+    if (preset) {
+      const finding = node("div",null,"finding");
+      const basis = node("details",null,"fold");
+      basis.append(node("summary","敞口方向与判断依据"));
+      const reasons = node("ul");
+      for (const line of p.reasons || []) reasons.append(node("li",line));
+      basis.append(reasons);
+      finding.append(node("strong",state));
+      for (const overlap of p.overlaps || []) finding.append(node("p",overlap.replace(/^真实日(?=[A-Z])/, "真实日 ")));
+      if (!p.overlaps?.length) {
+        finding.append(node("p",p.degraded
+          ? "请展开“合约匹配及分区贡献”核对缺失项。空值表示证据不足，不代表风险为零。"
+          : "查看净敏感度及局部冲击，未直接重合仍可能存在风险。"));
+      }
+      box.append(finding);
+      if (p.local_effects?.length) {
+        box.append(table("模拟持仓局部影响",["到期日","合约","冲击区域","IV 变化（百分点）","净 Vega","局部判断"],
+          p.local_effects.map(e=>({cells:[e.expiry,e.side === "P"?"认沽":"认购",e.bucket,signed(e.iv_shock,4)==="—"?"—":signed(e.iv_shock*100,4),signed(e.net_vega),e.direction]}))));
+tools/check_m11_ui.py SHA256 246e969445a441ba64df9681e87538d6ec8679f98413195ab9658aedd58270b8
+L219–231
+            choice("trade-month","01")
+            choice("trade-day","26")
+            choice("sim-portfolio","P05")
+            loc("#tab-market").click()
+            assert "【降级数据】持仓" in loc("#source-badge").inner_text()
+            receipts["持仓降级"] = proof("source-badge","position-answer","desk-state")
+            loc("#tab-position").click()
+            assert "6 / 8" in loc("#portfolio-title").inner_text()
+            receipts["持仓降级"].update(proof("portfolio-title","sim-preview"))
+            assert "核对缺失项" in loc("#sim-preview").inner_text()
+            assert "查看净敏感度" not in loc("#sim-preview").inner_text()
+            choice("trade-month","06")
+            choice("trade-day","06")
+tools/check_m11_ui.py SHA256 246e969445a441ba64df9681e87538d6ec8679f98413195ab9658aedd58270b8
+L95–107
+            assert loc("#features").inner_text()==first["features"]
+            choice("trade-day","23")
+            choice("sim-portfolio","P05")
+            choice("sim-scenario","S04")
+            choice("sim-strength","medium")
+            receipts["证据不足"] = proof("business-tabs","features","source-badge","quality","desk-state","triggers")
+            assert "不可评估 → 假设 不可评估" in loc("#market-answer").inner_text()
+            assert "【降级数据】市场、情景" in loc("#source-badge").inner_text()
+            assert "净方向不利" in loc("#position-answer").inner_text()
+            assert loc("#features tr").count()==5 and "部分目标合约缺少 IV" in loc("#quality").inner_text()
+            assert "scenario_" not in loc("#quality").inner_text()
+            save("06_等级缺证")
+            choice("sim-scenario","")
+riskapp/desk_quant.py SHA256 18aa9d6c30476c200815a0362d5351bd6893fed438cf1ace37d64682f126ba75
+L207–216
+    # 用相同真实日历、昨日截面和历史分布对照，仅将当天截面替换为反事实副本。
+    result = quant._score(quant._day({**snapshot, "rows": rows}), days, events)
+    flags = list(result["quality_flags"])
+    if issue:
+        flags.append("scenario_unavailable")
+        result.update(alert_level=None, triggers=[])
+        result["features"] = {k: {**quant._feature(), "unit": quant.UNIT[k]} for k in FEATURE_NAMES}
+    if skipped:
+        flags.append("scenario_partial_greeks" if sid == "S06" else "scenario_partial_iv")
+    changes = []
+L225–231
+    if issue:
+        changes.insert(0, issue)
+    if skipped:
+        field = "Gamma 和 Vega" if sid == "S06" else "IV"
+        changes.append(f"{len(skipped)} 份目标合约 {field} 缺失，未施加冲击，保留原有缺口。")
+    strength_label = _strengths(sid)[strength]
+    return {
+E2 .venv/Scripts/python.exe -X utf8 tools/check_m11_ui.py，Edge隐身上下文、隔离库、含真实日行情与六进程，正式模型提交仍拦截。预览33、历史5、3页各7宽，退出0。新旧实测.json 比较，含API计数/持仓/清除/筛选/回放/DOM转录。
+变化顶层键
+["静态文件","证据不足","持仓降级"]
+证据不足页变化键
+["quality"]
+原质量提示
+RR25 偏斜变化数据缺失 · 模拟叠加 · RR25 偏斜变化数据缺失、scenario_partial_iv
+上轮持仓提示
+净 Delta
+—
+净 Gamma
+—
+净 Vega
+—
+绝对 Gamma 合计
+—
+绝对 Vega 合计
+—
+持仓证据不全查看净敏感度及局部冲击，未直接重合仍可能存在风险。
+
+真实 Vega 冲击单位未核准，不估算货币损益或预算等级。第 7 腿目标到期月或行权价没有可用标准合约、第 8 腿目标到期月或行权价没有可用标准合约
+
+敞口方向与判断依据
+本轮持仓提示
+{"source-badge":"真实市场 · 【降级数据】持仓","position-answer":"持仓证据不全","desk-state":"本地预览 · 2022-01-26 · 【模拟持仓】P05 · 不叠加","portfolio-title":"【模拟持仓】P05 · 跨期错配组合 · 已匹配 6 / 8 腿 · 【降级数据】","sim-preview":"净 Delta\n—\n净 Gamma\n—\n净 Vega\n—\n绝对 Gamma 合计\n—\n绝对 Vega 合计\n—\n持仓证据不全\n\n请展开“合约匹配及分区贡献”核对缺失项。空值表示证据不足，不代表风险为零。\n\n真实 Vega 冲击单位未核准，不估算货币损益或预算等级。第 7 腿目标到期月或行权价没有可用标准合约、第 8 腿目标到期月或行权价没有可用标准合约\n\n敞口方向与判断依据"}
+{"Edge":"159.0.4402.55","静态文件":{"index.html":"428e43817c576a6cffbf3c674a0bd808d7c8c844cf97e9ae7aec5df8c44faf92","style.css":"6e6b3594235c45954e69283d84a765654166fdecf6f1886f927c1602bb0cecb7","simulation.js":"20806922df9e9928b736cd13164f286d4f3175b9f0eec8d0cb452bceb5552d28","app.js":"515eb7581853831416d8f456fddf5e91cf5be7a0ef35d69f978b0f9e4a85ba73"},"错误":[],"证据不足":{"business-tabs":"市场风险分析\n不可评估 → 假设 不可评估\n分级依据不足\n持仓风险分析\n净方向不利\n模拟持仓 · P05 · 跨期错配组合\n历史案例检索\n无正式等级\n可主动浏览真实预警","features":"IV 历史偏离\t0 级66.4%\n1.8325 Z\n高于历史中位数 · 30D · 25Δ 认沽\n\t3 级99.6%\n11.9774 Z\n高于历史中位数 · 30D · 平值\n\t主因不可比 · 加剧\nRR25 偏斜变化\t不可评估缺失\n缺失\n—\n\t不可评估缺失\n缺失\n—\n\t主因不可比 · 等级不可比\n期限结构\n日变化定级\n\t0 级82.79%\n日变 -0.4393 个百分点\n利差下降 · 远期升水 · 30D / 60D\n\t3 级99.57%\n2.4231 个百分点\n近端倒挂 · 30D / 60D\n\t主因不可比 · 加剧\n局部曲率\t1 级90.2%\n12.4 个百分点\n局部凸起 · 2026-11-25 · K 3.2\n\t1 级90.2%\n12.4 个百分点\n局部凸起 · 2026-11-25 · K 3.2\n\t主因不可比\nGamma／Vega 截面集中度\t3 级99.6%\n49.44%\n区域集中 · Gamma · ≤45D / 0.97≤K/S≤1.03\n\t3 级99.6%\n49.44%\n区域集中 · Gamma · ≤45D / 0.97≤K/S≤1.03\n\t主因不可比","source-badge":"真实市场 · 【模拟叠加】期限结构异常 · 中度 · +8 个百分点 · 【降级数据】市场、情景","quality":"RR25 偏斜变化数据缺失 · 模拟叠加 · RR25 偏斜变化数据缺失、部分目标合约缺少 IV，已跳过这些合约","desk-state":"本地预览 · 2026-11-23 · 【模拟持仓】P05 · 【模拟叠加】S04中度","triggers":"主触发项 · 正式等级留空 · 模拟叠加后 · 正式等级留空"},"模拟目录":{"portfolio":["","P01","P02","P03","P04","P05","P06","P07","P08"],"scenario":["","S02","S03","S04","S05","S06","S07","S08"]},"宽度":{"1440":1440,"1024":1024,"900":900,"768":768,"390":390,"320":320,"1366":1366},"持仓宽度":{"1440":1440,"1024":1024,"900":900,"768":768,"390":390,"320":320,"1366":1366},"案例宽度":{"1440":1440,"1024":1024,"900":900,"768":768,"390":390,"320":320,"1366":1366}}
+E3 新文案后 node --check 两JS退出0。python -X utf8 -m tools.check_m11_browser 分别用 m11-edge-v6（重用早轮真实正式提交的隔离库副本）和 m11-history-v4 --copy-db var/tasks.sqlite3。退出0。正式 8765 比对四文件哈希、API健康及六次预览，前后22任务清单一致。
+{"Edge回放提交":["/api/desk/preview","/api/desk/preview","/api/desk/preview","/api/desk/preview","/api/desk/preview"],"错误":[],"回放记录":[["completed","2026-11-30","2 级 → 假设 3 级"]],"历史回放":22,"历史回放提交":["/api/desk/preview"],"历史错误":[],"正式服务静态文件":{"index.html":"428e43817c576a6cffbf3c674a0bd808d7c8c844cf97e9ae7aec5df8c44faf92","style.css":"6e6b3594235c45954e69283d84a765654166fdecf6f1886f927c1602bb0cecb7","app.js":"515eb7581853831416d8f456fddf5e91cf5be7a0ef35d69f978b0f9e4a85ba73","simulation.js":"20806922df9e9928b736cd13164f286d4f3175b9f0eec8d0cb452bceb5552d28"},"正式任务前后":[[22,"0298e476d9359355d5aae5dce04895cd90b277c43755770d92bc1dbf1d37c713"],[22,"0298e476d9359355d5aae5dce04895cd90b277c43755770d92bc1dbf1d37c713"]]}

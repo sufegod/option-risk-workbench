@@ -84,6 +84,9 @@ def save_snapshot(document: dict) -> str:
     data_id = f"mkt-{source}-{as_of:%Y%m%d}-{digest}"
     directory = _storage()
     _write_once(directory / (data_id + ".json"), raw)
+    # 工作台输入只供当前任务、回放及证据下载，不得进入真实行情日期和滚动基线。
+    if "workbench" in document:
+        return data_id
     info = {"data_id": data_id, "source": source, "as_of": as_of.isoformat(),
             "underlying": "510050", "row_count": len(document["rows"]),
             "provider": document["provider"], "stored_at": datetime.now(timezone.utc).isoformat()}

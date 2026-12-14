@@ -28,7 +28,7 @@ def get_iv_surface(request: ToolRequest) -> GatewayResult:
 def history_for(snapshot: dict):
     """优先使用模拟场景指定的基线；真实历史在本次评估时固定为输入引用。"""
     from riskapp.quant import history_slots
-    if snapshot["source"] == "simulated":
+    if snapshot["source"] == "simulated" or "workbench" in snapshot:
         refs = snapshot.get("history_ids", [])
     else:
         by_day = {s["as_of"]: s["data_id"] for s in list_snapshots(source="real") if s["as_of"] < snapshot["as_of"]}
@@ -53,7 +53,13 @@ def assess_market(request):
     if snap["as_of"] != request.as_of.isoformat() or snap["source"] != request.source:
         raise GatewayError("Risk 快照与请求不一致")
     history = history_for(snap)
-    risk = assess(snap, history, mode=request.arguments.get("mode","comprehensive"))
+    if "workbench" in snap:
+        from riskapp.desk import evaluate, verify_frozen
+        if request.arguments.get("mode", "comprehensive") != "comprehensive":
+            raise GatewayError("工作台评估必须覆盖全部指标。")
+        risk = evaluate(verify_frozen(snap), snap["workbench"], history)
+    else:
+        risk = assess(snap, history, mode=request.arguments.get("mode","comprehensive"))
     events = risk.pop("_history_events", [])
     if "simulation" in risk:
         from riskapp.sim_regression import compare, reference
@@ -64,6 +70,13 @@ def assess_market(request):
     summary = f"市场预警等级为 {grade} 级。" if grade is not None else "关键指标或历史基线不足，正式等级留空。"
     if "simulation" in risk:
         summary = risk["simulation"]["label"] + " · " + summary
+    if "workbench" in risk:
+        summary = "真实" + summary
+        if scene := risk.get("scenario"):
+            label = "不可评级" if scene["alert_level"] is None else f'{scene["alert_level"]} 级'
+            summary += f'【模拟叠加】{scene["name"]}情景为{label}。'
+        if risk["workbench"]["portfolio"]:
+            summary += f'【模拟持仓】{risk["portfolio"]["name"]}，{risk["portfolio"]["status"]}。'
     record = {**risk, "summary": summary, "trace_id": request.trace_id, "data_id": request.data_id,
               "as_of": snap["as_of"], "source": snap["source"], "provider": snap["provider"]}
     by_day = {s["as_of"]: s["data_id"] for s in history}

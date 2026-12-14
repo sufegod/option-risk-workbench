@@ -13,6 +13,7 @@ from riskapp.gateway_client import GatewayClient
 from riskapp.gateway_types import GatewayError
 from riskapp.web_tasks import lifespan, require_local_action, router
 from riskapp.simulation import router as simulation_router
+from riskapp.desk_api import router as desk_router
 from pydantic import BaseModel
 
 
@@ -21,11 +22,12 @@ class ContractExample(BaseModel):
     result: ToolResult
 
 
-app = FastAPI(title="50ETF 期权风险分析", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="50ETF 期权风险分析", version="0.4.0", lifespan=lifespan)
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "contract.json"
 STATIC = Path(__file__).resolve().with_name("static")
 app.include_router(router)
 app.include_router(simulation_router)
+app.include_router(desk_router)
 app.mount("/static", StaticFiles(directory=STATIC, check_dir=False), name="static")
 
 

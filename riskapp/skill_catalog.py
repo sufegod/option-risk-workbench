@@ -5,11 +5,11 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 ROOT = Path(__file__).resolve().parents[1] / "skills"
-NAMES = ("comprehensive", "surface", "portfolio", "report")
+NAMES = ("comprehensive", "surface", "greeks", "portfolio", "case_review", "report")
 MARKET, RISK, CASE, REPORT = ("market__get_iv_surface", "risk__assess_market",
                               "case__search_cases", "report__save_report")
 DEFAULT_GOAL = ("全面评估指定交易日的50ETF期权市场风险，计算各项风险指标，识别主要异常及其触发依据，"
-                "分析模拟持仓影响，根据预警情况检索历史案例，并生成可追溯的中文风险报告。")
+                "按已选输入分析模拟持仓及叠加场景，仅按正式预警检索历史案例，并生成可追溯的中文风险报告。")
 
 
 class Skill(BaseModel):
@@ -70,13 +70,13 @@ def load_catalog(root=None):
         # 权限与顺序约束独立于技能文本，目录配置只能在获准范围内组合。
         if (item.tools[:2] != [MARKET, RISK] or len(set(item.tools)) != len(item.tools)
                 or not set(item.tools) <= {MARKET, RISK, CASE, REPORT}
-                or (CASE in item.tools) != (name == "comprehensive")
+                or (CASE in item.tools) != (name in ("comprehensive", "case_review"))
                 or (REPORT in item.tools) != (name in ("comprehensive", "report"))
                 or (REPORT in item.tools and item.tools[-1] != REPORT)
                 or set(item.conditions) != ({CASE} if CASE in item.tools else set())):
             raise ValueError(f"技能工具依赖或执行顺序无效（{name}）")
         if name == "comprehensive":
-            if (set(item.includes) != set(NAMES[1:]) or len(item.includes) != 3
+            if (set(item.includes) != set(NAMES[1:]) or len(item.includes) != len(NAMES)-1
                     or not set(item.defaults) <= set(item.includes) or "report" not in item.defaults):
                 raise ValueError("综合技能必须保留报告并声明可组合的专业技能")
         elif item.includes or item.defaults or not item.reference:
@@ -88,12 +88,12 @@ def load_catalog(root=None):
 TOOL_DETAILS = {
     MARKET: ("获取波动率曲面", ["交易日、数据来源和快照编号"], ["行情引用、标的价格、合约数及质量摘要"],
              ["校验日期和数据来源", "固定本次任务的快照引用"]),
-    RISK: ("执行市场风险评估", ["行情引用", "分析范围（mode）", "模拟测试时使用快照内冻结的持仓及常态曲面"], ["五项指标及分级", "模拟组合影响", "计算证据引用"],
+    RISK: ("执行市场风险评估", ["行情引用", "分析范围（mode）", "快照内的可选模拟持仓与情景参数"], ["五项指标及正式分级", "模拟持仓影响与情景对照", "计算证据引用"],
            ["IV 节点使用此前 60 日，至少 40 个有效观测", "完整 500 日分位，每个序列至少 250 个有效值",
             "五项均可评级才取最高等级并列出并列触发项", "标准合约敏感度与模拟敞口分开计算",
-            "模拟测试逐腿核对局部冲击，单列教学预算提示及降级原因"]),
+            "情景与真实基准分列，真实 Vega 单位未确认时不估算损益"]),
     CASE: ("检索历史风险案例", ["同一任务、同一快照的量化证据"], ["相似案例日期、方向和分位距离"],
-           ["只在正式等级大于 0 时检索", "模拟场景仅检索模拟历史", "按触发指标和方向匹配更早事件，合并连续异常并选取至多三个案例"]),
+           ["只在正式等级大于 0 时检索", "仅使用早于分析日的同源历史，叠加场景不触发检索", "按触发指标和方向匹配，合并连续异常并选取至多三个案例"]),
     REPORT: ("生成并归档风险报告", ["量化证据与案例状态", "解读及模型记录"], ["同源 JSON 和 Markdown", "归档引用"],
              ["核对快照和正式分级", "保留质量标记与追溯依据", "模拟和降级数据显式标注，临时试算排除在标准回归之外"])
 }

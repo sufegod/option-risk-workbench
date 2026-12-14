@@ -50,9 +50,10 @@ class FixedGateway:
             payload = {"matches": [{"as_of": "2025-12-10"}] if self.case == "matched" else []}
         elif req.tool == REPORT:
             risk = req.arguments["risk"]
-            report = {"trace_id": req.trace_id, "data_id": req.data_id, "source": req.source,
+            report = {**risk, "trace_id": req.trace_id, "data_id": req.data_id, "source": req.source,
                       "as_of": req.as_of.isoformat(), "alert_level": risk["alert_level"],
-                      "triggers": risk["triggers"], "case": req.arguments["case"]}
+                      "triggers": risk["triggers"], "case": req.arguments["case"],
+                      "analysis":req.arguments["analysis"], "narrative":req.arguments["narrative"]}
             report.update(self.report_override)
             payload = {"report": report, "report_path": f"var/reports/{req.trace_id}.json"}
             fields["alert_level"] = risk["alert_level"]
@@ -139,7 +140,7 @@ async def main():
         assert results[0]["reported"] and results[2]["reported"] and results[4]["reported"]
         assert [c["tool"] for c in results[1]["calls"]] == [MARKET, RISK, CASE, REPORT]
         assert all(CASE not in [c["tool"] for c in results[i]["calls"]] for i in (0, 2, 5))
-        assert results[5]["skills"] == ["surface"] and results[1]["skills"] == ["comprehensive","report"]
+        assert results[5]["skills"] == ["surface"] and results[1]["skills"] == ["comprehensive","report","case_review"]
         # 每条负例保留原始提案、实际输入与写入 SQLite 后再读出的结果。
         additions = [
             await scenario(store, "portfolio", mode="portfolio", data_id="portfolio-input"),

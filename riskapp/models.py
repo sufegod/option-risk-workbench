@@ -262,10 +262,19 @@ async def generate_report_text(provider: str, *, evidence: dict, model=None, rea
 async def select_mode(provider: str, *, goal: str, descriptions: dict[str, str],
                       model=None, reasoning_effort=None) -> ModelReply:
     """自由文本入口只传技能索引；正文在选择后由执行器按需加载。"""
+    if "case_review" in descriptions and "report" not in descriptions:
+        instructions = (
+            '为综合分析识别用户明确关心的一个或多个业务方向。只输出 JSON 对象 {"skills":["索引中的名称"]}。'
+            '从技能索引中选择，多个方向一并列出。标准合约的市场分布用 greeks，模拟组合与头寸用 portfolio。'
+            '询问类似历史事件用 case_review。综合分析或仅要报告时只选 comprehensive。'
+        )
+    else:
+        instructions = (
+            '选择最符合任务的一项。只输出 JSON 对象 {"mode":"索引中的名称"}。'
+            '仅选给定索引中的一个键，多个问题或综合风险评估选 comprehensive。'
+        )
     return await _complete(
-        provider, '从技能索引中选择最符合目标的一项。输出 JSON 对象 {"mode":"索引中的名称"}。'
-        '只可选择给定索引中的一个键。仅当索引里含 both 时，曲面与模拟持仓同时涉及选 both，'
-        '明确只问一个专业方向选相应专业键，泛化风险评估选 comprehensive。综合市场分级、报告等以索引说明为准。',
+        provider, instructions,
         {"目标": goal, "技能索引": descriptions}, planning=True,
         model=model, reasoning_effort=reasoning_effort,
     )

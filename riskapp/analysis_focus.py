@@ -3,23 +3,21 @@ from riskapp.risk_archive import FEATURE_NAMES, POSITION_STATUS
 
 
 def specialist_keys(specs):
-    return [k for k in specs["comprehensive"].includes if specs[k].indicators]
+    return [k for k in specs["comprehensive"].includes if specs[k].keywords or specs[k].indicators]
 
 
 def intent_choices(specs):
     choices = {k: specs[k].description for k in specialist_keys(specs)}
-    return {**choices, "both": "明确要求曲面与持仓的联合分析",
-            "comprehensive": "常规综合评估、生成报告或无特定专业方向"}
+    return {**choices, "comprehensive": "常规综合评估、生成报告或无特定专业方向"}
 
 
 def requested_skills(specs, goal, choice=None):
     keys = specialist_keys(specs)
-    if choice == "both":
-        return keys
-    if choice in keys:
-        return [choice]
-    if choice == "comprehensive":
-        return []
+    if choice is not None:
+        selected = choice if isinstance(choice, list) else [choice]
+        if choice == "both":  # 兼容旧版双方向识别结果
+            selected = ["surface", "portfolio"]
+        return [k for k in keys if k in selected]
     return [k for k in keys if any(word.casefold() in goal.casefold() for word in specs[k].keywords)]
 
 
@@ -68,16 +66,42 @@ def _surface(features):
     return lines
 
 
-def _portfolio(risk):
+def _greeks(risk):
     ft = risk.get("features", {}).get("concentration") or {}
     peaks = (ft.get("location") or {}).get("peaks", {})
-    port = risk.get("portfolio") or {}
-    lines = ["以下区域按标准合约绝对敏感度统计，无法据此推断市场实际持仓。"]
+    coverage = ft.get("coverage", {})
+    lines = ["按标准合约绝对敏感度统计，无法据此推断市场实际持仓。"]
+    if "valid_standard" in coverage:
+        lines.append(f"有效标准合约 {coverage['valid_standard']} 个，排除调整合约 {coverage['adjusted_excluded']} 个。")
     for greek, peak in peaks.items():
         lines.append(f"{greek.title()} 峰值占比 {_pct(peak['share'])}，位于 {peak['region']}。")
     if not peaks:
         lines.append("缺少有效峰值，无法判断集中区域。")
-    lines.append(f"模拟组合 Gamma 为 {_show(port.get('gamma'))}，Vega 为 {_show(port.get('vega'))}。")
+    if ft.get("level") is not None and ft.get("percentile") is not None:
+        lines.append(f"截面集中度历史分位 {_pct(ft['percentile'])}，单项为 {ft['level']} 级。")
+    elif peaks:
+        lines.append("缺少充分历史依据，截面集中度不可定级。")
+    return lines
+
+
+def _portfolio(risk):
+    port = risk.get("portfolio") or {}
+    if risk.get("workbench"):
+        if not port.get("id"):
+            return ["未导入模拟持仓，本次无法判断组合风险。"]
+        label = "【模拟持仓】" + ("【降级数据】" if port.get("degraded") else "")
+        lines = [f"{label}{port['name']} · {port['status']}。"
+                 f"有效腿已匹配 {port['mapped_count']}/{port['active_count']}。",
+                 f"净 Delta {_show(port.get('delta'))}，净 Gamma {_show(port.get('gamma'))}，"
+                 f"净 Vega {_show(port.get('vega'))}（接口原始单位）。"]
+        lines.extend(port.get("reasons", []))
+        lines.extend(port.get("overlaps", []))
+        if risk.get("scenario") and port.get("scenario_direction"):
+            lines.append("【模拟叠加】" + port["scenario_direction"])
+        if port.get("limitation"):
+            lines.append(port["limitation"])
+        return list(dict.fromkeys(lines))
+    lines = [f"模拟组合 Gamma 为 {_show(port.get('gamma'))}，Vega 为 {_show(port.get('vega'))}。"]
     if sim := risk.get("simulation"):
         lines.append(f'【模拟持仓】{sim["portfolio_name"]} · {POSITION_STATUS[port["status"]]}。'
                      + " ".join(port["reasons"]))
@@ -100,12 +124,75 @@ def _portfolio(risk):
     return lines
 
 
-def highlights(specs, skills, risk):
+def _event_location(key, loc):
+    if not loc:
+        return ""
+    if key == "curvature":
+        return f"{loc.get('expiry','未知期限')}、行权价 {_show(loc.get('strike'))} 元"
+    if key == "concentration":
+        return (loc.get("greek", "").title() + " " + loc.get("region", "")).strip()
+    if key == "iv_deviation":
+        node = {"call25": "25Δ 认购", "put25": "25Δ 认沽", "atm": "平值"}.get(loc.get("node"), "")
+        return f"{loc.get('tenor_days','未知')} 天{node}"
+    return ""
+
+
+def _case_review(risk, case):
+    statuses = {"no_match": "已检索同源历史，未发现同指标同方向的相似事件。",
+                "unavailable": "历史案例服务不可用，保留正式市场判断，无法据此推断缺少相似事件。",
+                "no_alert": "当日无正式预警，跳过自动回溯。",
+                "unevaluable": "正式市场等级缺少依据，跳过自动回溯。",
+                "not_requested": "本任务未请求案例检索。"}
+    label = "【模拟数据】" if risk.get("source") == "simulated" else ""
+    if case["status"] != "matched":
+        return [label + statuses.get(case["status"], case.get("reason", "状态待核对。"))]
+    lines = [label + "回溯仅采用分析日之前、同一来源且触发指标方向一致的正式事件。"]
+    for event in case["matches"]:
+        key = event.get("indicator")
+        current = risk["features"].get(key) or {}
+        old, new = event.get("percentile"), current.get("percentile")
+        if old is None or new is None:  # 早期工具可能只返回代表日。
+            lines.append(f"代表日 {event['as_of']}，缺少可核对的分位差。")
+            continue
+        gap = round(new - old, 12)
+        label = FEATURE_NAMES.get(key, key)
+        diff = ("两次分位一致" if not gap else "本次" + ("高出 " if gap > 0 else "低于历史事件 ") +
+                _show(abs(gap), 100, " 个百分点"))
+        interval = (f"{event['start']} 至 {event['end']}，" if event.get("start") and event.get("end")
+                    and event["start"] != event["end"] else "")
+        direction = {"call_wing":"偏向认购翼", "put_wing":"偏向认沽翼", "high":"区域集中",
+                     "above":"高于历史中位数", "below":"低于历史中位数", "bump":"局部凸起",
+                     "dip":"局部下凹", "inverted":"近端倒挂", "slope_rise":"利差上升",
+                     "slope_fall":"利差下降"}.get(event.get("direction"), "同向")
+        text = (f"{interval}代表日 {event['as_of']} 的{label}与本次同向（{direction}），代表日市场为 {event['level']} 级，"
+                f"本次为 {risk['alert_level']} 级。该指标历史分位分别为 {_pct(old)} 和 {_pct(new)}，{diff}。")
+        then, now = _event_location(key, event.get("location")), _event_location(key, current.get("location"))
+        if then and now:
+            text += f"两次位置均为 {now}。" if then == now else f"代表日位于 {then}，本次位于 {now}。"
+        lines.append(text)
+    return lines
+
+
+def highlights(specs, skills, risk, case=None):
     result = []
     for key in skills:
         spec = specs[key]
-        if key not in ("surface", "portfolio"):
+        if key in ("surface", "greeks"):
+            explain = (lambda r: _surface(r.get("features", {}))) if key == "surface" else _greeks
+            lines = explain(risk)
+            if sc := risk.get("scenario"):
+                if key == "greeks" and sc["id"] != "S06":
+                    lines.append("【模拟叠加】仅改变 IV，冻结 Greeks，沿用原始截面集中度。")
+                elif key == "surface" and sc["id"] == "S06":
+                    lines.append("【模拟叠加】仅调整敏感度分布，曲面指标保持不变。")
+                else:
+                    lines.append("【模拟叠加】" + sc["name"])
+                    lines.extend(explain(sc))
+        elif key == "portfolio":
+            lines = _portfolio(risk)
+        elif key == "case_review" and case:
+            lines = _case_review(risk, case)
+        else:
             continue
-        lines = _surface(risk.get("features", {})) if key == "surface" else _portfolio(risk)
         result.append({"skill": key, "title": spec.title, "text": "\n".join(lines)})
     return result

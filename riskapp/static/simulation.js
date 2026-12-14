@@ -1,169 +1,274 @@
 "use strict";
 
-// 模拟板块按需载入。预览、冻结输入和回归分开，普通预览不会写入历史任务。
-const sim = (() => {
-  let enabled = false, catalog = null, state = null, editing = false, batchBusy = false, batchVisible = false;
-  let custom = null;
-  const severity = { standard: "标准", light: "轻度", medium: "中度", strong: "重度" };
-  const status = { normal: "正常", notice: "提示", breach: "超限", unavailable: "不可评估" };
-  const signed = (v, d = 2) => Number.isFinite(v) ? (v > 0 ? "+" : "") + fmt(v || 0, d) : "缺失";
-  const shock = (v) => Number.isFinite(v) ? signed(v * 100, 4) : "缺失";
-  const money = (v) => Number.isFinite(v) ? signed(v) + " 元" : "缺失";
-  const direction = (p) => p.side === "P" ? "认沽" : "认购";
-  const post = (url, data) => api("/api/simulation/" + url, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
-  });
+// 同一套行情、模拟持仓和冲击供三个业务视图共用。只有“运行分析”提交模型任务。
+const desk = (() => {
+  const ids = ["market", "position", "cases"];
+  const severity = { standard: "", light: "轻度", medium: "中度", strong: "重度" };
+  const signed = (v, d = 2) => Number.isFinite(v) ? (v > 0 ? "+" : "") + fmt(v || 0, d) : "—";
+  const grade = (n) => n == null ? "不可评估" : n + " 级";
+  const join = (values) => values.filter(Boolean).join(" · ");
+  const labels = (keys) => (keys || []).map((k) => features[k] || k).join("、");
+  let catalog = {portfolios: [], scenarios: []};
+  let selected = null, current = null, visible = null, custom = null, editing = false, replay = false;
+  let ticket = 0, activeTab = "market";
+  const portfolio = () => catalog.portfolios.find((p) => p.id === $("sim-portfolio").value);
+  const scenario = () => catalog.scenarios.find((s) => s.id === $("sim-scenario").value);
 
-  function label(item) {
-    return [item.scenario, item.scenario_name, item.strength !== "standard" && severity[item.strength],
-      item.portfolio, item.portfolio_name, item.custom && "临时副本"].filter(Boolean).join(" · ");
+  function describe(book) {
+    return join([book.portfolio ? "【模拟持仓】" + book.portfolio : "未导入持仓", book.quantities && "已调整",
+      book.scenario ? "【模拟叠加】" + book.scenario + (severity[book.strength] || "") : "不叠加"]);
   }
-  function config(quantities) {
-    return { scenario: $("sim-scenario").value, strength: $("sim-strength").value, portfolio: $("sim-portfolio").value, quantities };
+  function legacyName(s) {
+    return join([s.scenario, s.scenario_name, severity[s.strength], s.portfolio, s.portfolio_name, s.custom && "临时试算"]);
   }
-  function showStrength() {
-    const item = catalog.scenarios.find((x) => x.id === $("sim-scenario").value);
-    selectChoices("sim-strength", item.strengths.map((s) => [s, severity[s]]), "strong");
-    $("sim-strength").disabled = item.strengths.length === 1;
+  function choose(tab) {
+    if (editing && tab !== "position") {
+      message("edit-error","请先应用持仓调整或取消编辑。");
+      return;
+    }
+    activeTab = tab;
+    for (const key of ids) {
+      $("tab-" + key).setAttribute("aria-pressed", String(tab === key));
+      $(key + "-panel").hidden = tab !== key;
+    }
+    if (tab === "market") drawChart();
+    if (tab === "cases" && !searched) search();
   }
-  function updateButtons() {
-    const busy = submitting || state?.loading;
-    $("sim-batch").disabled = !catalog || batchBusy;
-    $("sim-batch").textContent = batchBusy ? "回归中…" : "批量回归";
-    for (const id of ["sim-edit", "sim-apply", "sim-cancel", "sim-reset"]) $(id).disabled = !!busy;
+  function lockControls() {
+    $("main-controls").disabled = submitting || editing;
+    for (const id of ["sim-edit", "sim-apply", "sim-cancel", "sim-reset"]) $(id).disabled = submitting || !current;
     $("sim-edit").hidden = editing;
     $("sim-apply").hidden = $("sim-cancel").hidden = $("edit-help").hidden = !editing;
-    $("sim-reset").disabled ||= !editing && !snapshot?.simulation?.custom;
-    for (const id of ["sim-scenario", "sim-portfolio"]) $(id).disabled = submitting || editing || !catalog;
-    $("sim-strength").disabled = submitting || editing || $("sim-strength").options.length < 2;
-    $("sim-guide").textContent = editing ? "请先在持仓明细中应用调整或取消编辑。" :
-      "单次分析调用模型，批量回归仅使用本地标准用例。";
+    $("sim-reset").disabled ||= !custom && !editing;
+    $("sim-custom").hidden = !custom;
   }
-  async function load() {
-    const ticket = ++snapshotRequest;
-    snapshot = state = null;
-    editing = false;
+  function setStrength() {
+    const option = scenario();
+    const levels = option?.strengths || ["standard"];
+    selectChoices("sim-strength", levels.map((k) => [k, severity[k] || "标准"]), "strong");
+    $("strength-controls").hidden = levels.length <= 1;
+    $("sim-scenario").title = option?.description || "";
+    $("sim-strength").title = option?.strength_labels?.[$("sim-strength").value] || "";
+  }
+  function summary(id, title, sub = "") {
+    $(id + "-answer").textContent = title;
+    $(id + "-sub").textContent = sub;
+  }
+  function loading(text) {
+    $("result").dataset.ready = "false";
+    $("result").setAttribute("aria-busy", "true");
+    $("desk-state").textContent = text;
+    for (const name of ids) summary(name, "读取中…");
+    message("preview-error", "");
+    $("retry-snapshot").hidden = true;
     setSubmitState();
-    selectChoices("expiry", []);
-    $("sim-retry").hidden = $("snapshot-link").hidden = $("retry-snapshot").hidden = true;
-    $("source-badge").textContent = "模拟数据";
-    $("source-badge").classList.add("simulated");
-    $("chart-caption").textContent = "正在读取模拟行情…";
-    $("iv-chart").setAttribute("aria-label", "等待模拟行情");
-    $("sim-holdings").hidden = $("sim-surface").hidden = true;
-    message("sim-error", "");
-    message("chart-message", "正在读取模拟行情…");
-    drawChart();
-    showSnapshotDifference();
-    try {
-      if (!catalog) {
-        const list = await api("/api/simulation/catalog");
-        if (!enabled || ticket !== snapshotRequest) return;
-        if (!list.scenarios?.length || !list.portfolios?.length) throw new Error("模拟场景或持仓清单为空。");
-        catalog = list;
-        selectChoices("sim-scenario", list.scenarios.map((x) => [x.id, "【模拟】" + x.id + " " + x.name]), "S02");
-        selectChoices("sim-portfolio", list.portfolios.map((x) => [x.id, "【模拟持仓】" + x.id + " " + x.name]), "P02");
-        showStrength();
-        updateButtons();
-      }
-      const choice = config(custom);
-      const scenario = catalog.scenarios.find((x) => x.id === choice.scenario);
-      const portfolio = catalog.portfolios.find((x) => x.id === choice.portfolio);
-      $("sim-description").textContent = scenario.description;
-      $("sim-preset").textContent = choice.portfolio + " · " + portfolio.name;
-      const [result, standard] = await Promise.all([post("preview", choice),
-        custom ? post("preview", config(null)) : null]);
-      if (!enabled || ticket !== snapshotRequest) return;
-      const doc = result.snapshot;
-      if (doc?.source !== "simulated" || !doc.rows?.length || !result.portfolio?.positions?.length ||
-          ["scenario", "strength", "portfolio"].some((k) => doc.simulation?.[k] !== choice[k]))
-        throw new Error("模拟预览与选择不匹配。");
-      const expiries = [...new Set(doc.rows.map((r) => r.expiry))].sort();
-      const days = (d) => Math.round((Date.parse(d) - Date.parse(doc.as_of)) / 86400000);
-      const peak = (d) => Math.max(...doc.rows.filter((r) => r.expiry === d).map((r) => Math.abs(r.iv_shock)));
-      const nearest = [...expiries].sort((a, b) => peak(b) - peak(a) || Math.abs(days(a) - 30) - Math.abs(days(b) - 30))[0];
-      selectChoices("expiry", expiries.map((d) => [d, days(d) + " 天 · " + d]), nearest);
-      state = {choice, portfolio: result.portfolio, preset: standard?.portfolio || result.portfolio, description: portfolio.description};
-      snapshot = doc;
-      $("sim-holdings").hidden = $("sim-surface").hidden = false;
-      drawMatrix(expiries, days);
-      refreshHoldings();
-      drawChart();
-    } catch (e) {
-      if (ticket !== snapshotRequest) return;
-      state = snapshot = null;
-      $("sim-retry").hidden = false;
-      $("sim-holdings").hidden = $("sim-surface").hidden = true;
-      $("chart-caption").textContent = "模拟数据暂不可用";
-      message("sim-error", "无法加载模拟数据，请确认新版服务已启动。" + e.message);
-      message("chart-message", "等待重新读取");
-    } finally { if (ticket === snapshotRequest) setSubmitState(); }
   }
-  function switchPage(useSim, initial = false) {
-    if (enabled === useSim && !initial) return;
-    enabled = useSim;
-    custom = null;
-    ++snapshotRequest;
-    state = snapshot = null;
-    editing = false;
-    $("workspace-title").textContent = enabled ? "模拟预警测试" : "期权风险分析";
-    $("settings-title").textContent = enabled ? "模拟测试设置" : "分析设置";
-    $("chart-heading").textContent = enabled ? "模拟与正常 IV 对比" : "隐含波动率曲线";
-    $("run-label").textContent = enabled ? "运行模拟分析" : "运行分析";
-    for (const id of ["market-link", "sim-link"]) {
-      if ((id === "sim-link") === enabled) $(id).setAttribute("aria-current", "page");
-      else $(id).removeAttribute("aria-current");
+  function failure(error) {
+    $("result").setAttribute("aria-busy", "false");
+    $("desk-state").textContent = "数据暂不可用";
+    $("retry-snapshot").hidden = false;
+    for (const name of ids) summary(name, "暂无数据");
+    message("preview-error", error.message);
+    setSubmitState();
+  }
+  function clearPrior() {
+    replay = editing = false;
+    $("replay").hidden = true;
+    if (active) {
+      active.dismissed = true;
+      message("snapshot-notice", "输入已变更。下方报告对应上次提交的条件。");
     }
-    $("workspace").classList.toggle("simulating", enabled);
-    $("market-controls").hidden = enabled;
-    for (const input of $("market-controls").querySelectorAll("select")) input.disabled = enabled || !input.options.length;
-    for (const id of ["sim-controls", "sim-guide", "sim-batch", "sim-key"]) $(id).hidden = !enabled;
-    $("sim-regression").hidden = !enabled || !batchVisible;
-    $("sim-holdings").hidden = $("sim-surface").hidden = true;
-    message("form-message", "");
-    message("edit-error", "");
-    if (enabled) load();
-    else if (samples.length) selectSample();
-    else if (!initial) loadSamples().catch((e) => message("form-message", e.message));
   }
-  function drawMatrix(expiries, days) {
-    const strikes = [...new Set(snapshot.rows.map((r) => r.strike))].sort((a, b) => a - b);
-    const head = node("div", null, "matrix-row matrix-head");
-    head.append(node("span", "期限"), ...strikes.map((x) => node("span", x.toFixed(2))));
-    const grid = $("sim-grid");
-    grid.style.setProperty("--strikes", strikes.length);
-    grid.replaceChildren(head);
-    const max = Math.max(...snapshot.rows.map((p) => Math.abs(p.iv_shock)), .000001);
-    for (const d of expiries) {
-      const row = node("button", null, "matrix-row");
-      row.type = "button";
-      row.dataset.expiry = d;
-      row.append(node("b", days(d) + " 天"));
-      const description = [days(d) + " 天"];
-      for (const k of strikes) {
-        const points = snapshot.rows.filter((p) => p.expiry === d && p.strike === k);
-        const peak = points.sort((a, b) => Math.abs(b.iv_shock) - Math.abs(a.iv_shock))[0]?.iv_shock;
-        const cell = node("span", peak === 0 ? "·" : fmt(peak * 100, 3));
-        cell.title = k + " 元 · " + points.map((p) => direction(p) + " " + shock(p.iv_shock)).join(" / ");
-        if (peak) cell.style.background = "rgba(238, 177, 77, " + (.10 + .38 * Math.abs(peak) / max) + ")";
-        description.push(cell.title);
-        row.append(cell);
+  async function preview(sample = selected) {
+    selected = sample;
+    const seq = ++ticket;
+    current = visible = null;
+    clearPrior();
+    message("edit-error","");
+    loading("本地试算中…");
+    try {
+      if (!selected) throw new Error("请选择有效交易日。");
+      const request = {data_id: selected.data_id, portfolio: portfolio()?.id || null, scenario: scenario()?.id || null,
+        strength: $("sim-strength").value || "standard", quantities: custom};
+      const data = await api("/api/desk/preview", {
+        method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(request)
+      });
+      if (ticket !== seq) return;
+      const b = data.risk?.workbench;
+      if (!b || b.base_data_id !== request.data_id || b.portfolio !== request.portfolio || b.scenario !== request.scenario
+          || b.strength !== request.strength || data.snapshot?.as_of !== sample.as_of || data.snapshot.source !== "real")
+        throw new Error("试算条件与所选交易日、组合或场景不一致。");
+      current = {...data, request};
+      show(current, "本地预览");
+    } catch (err) {
+      if (ticket !== seq) return;
+      current = null;
+      failure(err);
+    }
+  }
+  function beginReplay() {
+    ++ticket;
+    replay = true;
+    editing = false;
+    visible = null;
+    $("replay").hidden = false;
+    $("replay-state").textContent = "正在读取历史任务…";
+    message("snapshot-notice", "");
+    loading("历史回放");
+  }
+  async function finishTask(task, view) {
+    if (view.dismissed || active !== view) return;
+    const risk = task.result?.risk;
+    if (!risk) {
+      if (view.replay) failure(new Error(task.result?.error || "历史任务没有可用的风险结果。"));
+      return;
+    }
+    if (view.replay) {
+      const seq = ticket;
+      try {
+        const doc = await api(snapURL(task.inputs.data_id));
+        if (seq !== ticket || active !== view || !replay) return;
+        $("replay-state").textContent = "历史回放 · " + taskInfo(task).source;
+        show({snapshot: doc, risk, case: task.result.case}, "历史回放");
+      } catch (e) { if (seq === ticket) failure(e); }
+    } else if (current && !editing) {
+      show({...current, risk, case: task.result.case}, "任务结果");
+    }
+  }
+  function show(doc, state) {
+    visible = doc;
+    const {risk} = doc, book = risk.workbench, scene = risk.scenario;
+    const sim = risk.simulation;
+    const raw = doc.snapshot;
+    const hasOverlay = !!scene || !!sim;
+    const shocks = scene?.shocks || {};
+    // 每次从原始行情另建曲线，场景之间不得累加。
+    snapshot = {...raw, rows: raw.rows.map((r) => {
+      if (!scene) return r;
+      const shock = shocks[r.contract_id] || 0;
+      return {...r, base_iv:r.iv, iv_shock:shock, iv:Number.isFinite(r.iv) ? r.iv + shock : null};
+    })};
+    $("desk-state").textContent = join([state, raw.as_of, book && describe(book), sim && "【模拟测试】"]);
+    $("result").dataset.ready = "true";
+    $("result").setAttribute("aria-busy","false");
+    $("market-title").textContent = scene ? "市场风险对照" : sim ? "历史模拟市场" : "当日市场风险";
+    const gaps = [];
+    if (risk.alert_level == null || risk.quality_flags?.length) gaps.push("市场");
+    if (scene && (scene.alert_level == null || scene.degraded || scene.quality_flags?.length)) gaps.push("情景");
+    if (risk.portfolio?.degraded) gaps.push("持仓");
+    $("source-badge").textContent = join([kind(raw.source), scene && "【模拟叠加】" + scene.name, scene?.strength_label,
+      gaps.length ? "【降级数据】" + gaps.join("、") : ""]);
+    $("sim-key").hidden = !hasOverlay;
+    $("sim-key").textContent = sim ? "常态基准" : "交易日基准";
+    const exp = [...new Set(snapshot.rows.map((r) => r.expiry).filter(Boolean))].sort();
+    const days = d => Math.round((Date.parse(d) - Date.parse(raw.as_of))/86400000);
+    const altered = new Set(snapshot.rows.filter(r => r.iv_shock).map(r => r.expiry));
+    const preferred = [...exp].sort((a,b) => Number(altered.has(b)) - Number(altered.has(a))
+      || Math.abs(days(a)-30) - Math.abs(days(b)-30))[0];
+    selectChoices("expiry",exp.map(d => [d,d+" · "+days(d)+" 天"+(altered.has(d)?" *":"")]),preferred);
+    $("chart-caption").textContent = raw.as_of + " · " + raw.rows.length + " 份合约";
+    $("snapshot-link").href = snapURL(book?.base_data_id || raw.data_id);
+    $("snapshot-link").hidden = !raw.data_id && !book?.base_data_id;
+    market(risk);
+    positions(risk);
+    matches(doc.case, raw.source);
+    choose(activeTab);
+    setSubmitState();
+  }
+
+  function measure(key, obj) {
+    const change = key === "term_spread" && obj.ranking_basis === "change";
+    const value = change ? obj.change : obj.value;
+    if (!Number.isFinite(value)) return "缺失";
+    if (key === "concentration") return percent(value);
+    if (key === "iv_deviation") return fmt(value, 4) + " Z";
+    return (change ? "日变 " : "") + fmt(value*100, 4) + " 个百分点";
+  }
+  function gradeTag(level) {
+    const tag = node("span", grade(level), "grade");
+    tag.dataset.grade = level ?? "unknown";
+    return tag;
+  }
+  function market(risk) {
+    const s = risk.scenario, base = risk.triggers || [], after = s?.triggers || [];
+    const extra = after.filter((k) => !base.includes(k));
+    summary("market", s ? grade(risk.alert_level) + " → 假设 " + grade(s.alert_level) :
+      grade(risk.alert_level) + " " + (["无预警","关注","警告","危险"][risk.alert_level] || ""),
+      s ? (s.alert_level == null || risk.alert_level == null ? "分级依据不足" : "模拟叠加 · 新增 " + extra.length + " 项主触发")
+        : labels(base) || (risk.alert_level == null ? "有效证据不足" : "五项指标均未触发"));
+    const head = node("tr");
+    const fields = s ? ["风险指标","真实基准","模拟叠加后","主触发 / 等级变化"] : ["风险指标","观测值","历史分位","等级","方向与位置"];
+    head.append(...fields.map(n => node("th",n)));
+    $("feature-head").replaceChildren(head);
+    $("features").replaceChildren(...Object.entries(features).map(([key,label]) => {
+      const f = risk.features?.[key] || {}, g = s?.features?.[key] || {};
+      const row = node("tr", null, (s ? after : base).includes(key) ? "triggered" : "");
+      const name = node("th", label);
+      name.scope = "row";
+      if (key === "term_spread" && f.ranking_basis) name.append(node("small", f.ranking_basis==="change" ? "日变化定级" : "水平定级"));
+      row.append(name);
+      if (s) {
+        for (const metric of [f,g]) {
+          const td = node("td");
+          td.append(gradeTag(metric.level), node("span", percent(metric.percentile), "rank"),
+            node("small", measure(key,metric)), node("small",featureLocation(key,metric)));
+          row.append(td);
+        }
+        const diff = node("td");
+        const before = base.includes(key), now = after.includes(key);
+        const primary = risk.alert_level == null || s.alert_level == null ? "主因不可比" :
+          before ? (now ? "持续" : "退出") : now ? "新增" : "";
+        const shift = f.level == null || g.level == null ? "等级不可比" :
+          g.level > f.level ? "加剧" : g.level < f.level ? "缓解" : "";
+        diff.append(node("span",join([primary,shift]) || "—",now && !before || shift==="加剧" ? "new" : ""));
+        row.append(diff);
+      } else {
+        const rank = node("td", percent(f.percentile));
+        if (f.baseline_count != null) rank.append(node("small", "有效 " + fmt(f.baseline_count) + " 日"));
+        const level = node("td");
+        level.append(gradeTag(f.level));
+        row.append(node("td",measure(key,f)), rank, level, node("td", featureLocation(key,f)));
       }
-      row.setAttribute("aria-label", description.join("，"));
-      row.addEventListener("click", () => { $("expiry").value = d; drawChart(); });
-      grid.append(row);
+      return row;
+    }));
+    const trigger = (r) => labels(r.triggers) || (r.alert_level == null ? "正式等级留空" : "无");
+    $("triggers").textContent = join(["主触发项 · " + trigger(risk),s && "模拟叠加后 · " + trigger(s)]);
+    message("quality", join([risk.quality_flags?.map(qualityText).join("、"),
+      s?.quality_flags?.length ? "模拟叠加 · " + s.quality_flags.map(qualityText).join("、") : ""]));
+    message("scenario-info",s && [s.description, s.assumption, ...(s.changes || [])].filter(Boolean).join(" "));
+    const cal = risk.calibration || {};
+    $("calibration").textContent = join([risk.rule_version, cal.iv_window && "IV 基线 " + cal.iv_window + " 日，每节点至少 " + cal.iv_min_observations + " 个有效值",
+      cal.window && "历史分位窗口 " + cal.window + " 个交易日，至少 " + cal.min_observations + " 个有效值",
+      "五项均可评级时取最高等级，保留并列主触发项。单项 99% 阈值不代表综合 3 级频率。"]);
+    const changed = snapshot.rows.filter(r => r.iv_shock);
+    $("sim-surface").hidden = !changed.length;
+    $("sim-grid").replaceChildren();
+    if (changed.length) {
+      const byDate = [...new Set(changed.map(r=>r.expiry))].sort();
+      const rows = [];
+      for (const d of byDate) {
+        for (const side of ["P","C"]) {
+          const group = changed.filter(r=>r.expiry===d && r.side===side).sort((a,b)=>a.strike-b.strike);
+          if (!group.length) continue;
+          const button = node("button",d,"subtle");
+          button.addEventListener("click", () => { $("expiry").value = d; drawChart(); });
+          rows.push({cells:[button, side==="P"?"认沽":"认购", group.length, group.map(r=>fmt(r.strike)).join("、"),
+            [...new Set(group.map(r=>signed(r.iv_shock*100,4)))].join(" / ")]});
+        }
+      }
+      $("sim-grid").append(table("模拟 IV 冲击区域",["到期日","类型","合约数","行权价（元）","IV 变化（百分点）"], rows));
     }
   }
   function compareChart(ctx, relevant, x, y) {
-    for (const btn of $("sim-grid").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.expiry === $("expiry").value));
     const changed = relevant.filter((r) => Math.abs(r.iv_shock) > 1e-9);
     const summary = changed.length ? "当前期限 " + changed.length + " 份合约受冲击" : "当前期限无 IV 变化";
-    $("chart-caption").textContent = snapshot.as_of + " · " + snapshot.simulation.scenario_name + " · " + summary;
+    $("chart-caption").textContent = snapshot.as_of + " · " + (visible.risk.scenario?.id || "模拟") + " · " + summary;
     ctx.save();
     for (const [side, color] of [["C", "#a8e7c0"], ["P", "#f2bf6c"]]) {
       const rows = relevant.filter((r) => r.side === side && Number.isFinite(r.base_iv) && Number.isFinite(r.iv))
         .sort((a, b) => a.strike - b.strike);
       if (!rows.some((r) => r.iv_shock)) continue;
+      ctx.setLineDash([]);
       ctx.beginPath();
       for (const r of rows) ctx.lineTo(x(r.strike), y(r.iv));
       for (const r of rows.slice().reverse()) ctx.lineTo(x(r.strike), y(r.base_iv));
@@ -179,39 +284,6 @@ const sim = (() => {
     }
     ctx.restore();
     return summary;
-  }
-  function metric(name, value, style) {
-    const cell = node("div");
-    cell.append(node("span", name), node("strong", value, style));
-    return cell;
-  }
-  function summary(p, simulation, preset) {
-    const box = node("div", null, "sim-stats");
-    box.dataset.status = p.status;
-    const decision = metric("模拟风控提示", status[p.status] || "不可评估", "sim-status");
-    const stats = node("div", null, "sim-numbers");
-    const pnl = p.scenario_pnl;
-    stats.append(decision, metric("一阶情景损益（元）", signed(pnl), pnl < 0 ? "sim-loss" : ""),
-      metric("预算使用率", percent(p.usage)), metric("组合 Gamma", fmt(p.gamma, 2)), metric("组合 Vega", fmt(p.vega, 2)));
-    const meter = node("div", null, "budget-bar");
-    const fill = node("span");
-    fill.style.width = Math.min(100, Math.max(0, 100 * (p.usage || 0))) + "%";
-    meter.style.setProperty("--notice", percent(p.notice_at));
-    meter.append(fill);
-    const policy = node("div", null, "sim-policy");
-    policy.append(node("span", "教学预算 " + fmt(p.budget) + " 元 · " + percent(p.notice_at) + " 提示，100% 超限"),
-      node("span", (p.reasons || []).join(" ")));
-    box.append(stats, meter, policy);
-    if (simulation.degraded || p.degraded) {
-      const detail = (simulation.scenario === "S09" ? "市场 Gamma 数据不完整，综合等级留空。"
-        : "部分指标缺失，仅列出可算项。") + (p.limitation || "");
-      box.append(node("p", "【降级数据】" + detail, "notice"));
-    }
-    if (simulation.custom && preset) {
-      box.append(node("p", "相对预设组合，损益变化 " + money(Number.isFinite(pnl) && Number.isFinite(preset.scenario_pnl) ?
-        pnl - preset.scenario_pnl : null) + " · 风控提示由“" + status[preset.status] + "”变为“" + status[p.status] + "”。", "custom-diff"));
-    }
-    return box;
   }
   function table(title, headings, rows) {
     const wrap = node("div", null, "table-wrap sim-table");
@@ -235,193 +307,206 @@ const sim = (() => {
     wrap.append(t);
     return wrap;
   }
-  function legs(p, edit = false) {
-    const amounts = p.positions.map((v) => {
-      const side = direction(v) + " " + fmt(v.strike) + " 元";
-      const col = node("span", v.contract_id);
-      col.append(node("small", v.expiry + " · " + v.days + " 天"));
-      const qty = node("span", v.quantity === 0 ? "已移除" : (v.quantity > 0 ? "买入 " : "卖出 ") + fmt(Math.abs(v.quantity)));
-      if (edit) {
+  function positions(risk) {
+    const p = risk.portfolio || {}, scene = risk.scenario;
+    const legs = p.positions || [], preset = !!risk.workbench && !!p.id;
+    const adjustable = preset && !replay;
+    const name = p.name || risk.simulation?.portfolio_name || "历史组合";
+    const oldBudget = {breach:"超限",notice:"提示",normal:"正常",unavailable:"不可评估"};
+    const state = oldBudget[p.status] || p.status || "历史组合敞口";
+    summary("position",legs.length ? state : "未导入持仓", legs.length ? join(["模拟持仓",p.id,name]) : "仅分析市场风险");
+    $("portfolio-title").textContent = legs.length ? join(["【模拟持仓】" + (p.id || ""),name,
+      preset && "已匹配 " + p.mapped_count + " / " + p.active_count + " 腿",p.degraded && "【降级数据】"]) : "模拟持仓";
+    $("edit-actions").hidden = !adjustable;
+    const box = $("sim-preview"), lines = $("sim-lines");
+    box.replaceChildren(); lines.replaceChildren();
+    if (!legs.length) {
+      box.append(node("p","未导入持仓。可在上方选择模拟组合，按所选交易日匹配合约。","empty"));
+      return;
+    }
+    const numbers = node("div",null,"stats");
+    const sensitive = scene?.id === "S06";
+    for (const [key,value] of [["净 Delta",signed(p.delta)],["净 Gamma",signed(p.gamma)],["净 Vega",signed(p.vega)],
+        [sensitive ? "情景净 Gamma" : "绝对 Gamma 合计", signed(sensitive ? p.scenario_gamma : p.gross_gamma)],
+        [sensitive ? "情景净 Vega" : "绝对 Vega 合计", signed(sensitive ? p.scenario_vega : p.gross_vega)]]) {
+      const item = node("div"); item.append(node("span",key),node("strong",value)); numbers.append(item);
+    }
+    box.append(numbers);
+    if (preset) {
+      const finding = node("div",null,"finding");
+      const basis = node("details",null,"fold");
+      basis.append(node("summary","敞口方向与判断依据"));
+      const reasons = node("ul");
+      for (const line of p.reasons || []) reasons.append(node("li",line));
+      basis.append(reasons);
+      finding.append(node("strong",state));
+      for (const overlap of p.overlaps || []) finding.append(node("p",overlap.replace(/^真实日(?=[A-Z])/, "真实日 ")));
+      if (!p.overlaps?.length) {
+        finding.append(node("p",p.degraded
+          ? "请展开“合约匹配及分区贡献”核对缺失项。空值表示证据不足，不代表风险为零。"
+          : "查看净敏感度及局部冲击，未直接重合仍可能存在风险。"));
+      }
+      box.append(finding);
+      if (p.local_effects?.length) {
+        box.append(table("模拟持仓局部影响",["到期日","合约","冲击区域","IV 变化（百分点）","净 Vega","局部判断"],
+          p.local_effects.map(e=>({cells:[e.expiry,e.side === "P"?"认沽":"认购",e.bucket,signed(e.iv_shock,4)==="—"?"—":signed(e.iv_shock*100,4),signed(e.net_vega),e.direction]}))));
+      }
+      box.append(node("p",p.limitation,"notice"), basis);
+    } else {
+      box.append(node("p",join(["历史模拟持仓",state,"一阶损益（元） " + signed(p.scenario_pnl), p.limitation]),"hint"));
+    }
+    const rows = legs.map((v,index) => {
+      const col = node("span",v.contract_id || "未匹配");
+      col.append(node("small",join([v.expiry,v.days != null && v.days + " 天"])));
+      const side = node("span",join([v.side && (v.side === "P" ? "认沽":"认购"),v.strike && fmt(v.strike)]));
+      if (v.target_days) side.append(node("small", "目标 " + v.target_days + " 天 · " + percent(v.target_ratio)));
+      const qty = node("span",v.quantity===0?"已移除":signed(v.quantity,0));
+      if (editing && adjustable) {
         const input = node("input");
-        input.type = "number"; input.min = -10000; input.max = 10000; input.step = 1;
-        input.required = true; input.value = v.quantity;
-        input.setAttribute("aria-label", v.contract_id + " 持仓张数");
+        Object.assign(input,{type:"number",min:"-10000",max:"10000",step:"1",required:true,value:v.quantity});
+        input.setAttribute("aria-label","第 " + (index+1) + " 腿 " + (v.contract_id || "未匹配") + " 张数");
         qty.replaceChildren(input);
       }
-      const iv = node("span", percent(v.iv));
-      iv.append(node("small", "基准 " + percent(v.base_iv)));
-      const effect = node("span", signed(v.scenario_pnl), v.scenario_pnl < 0 ? "sim-loss" : "");
-      if (p.main_contributors?.includes(v.contract_id)) effect.append(node("small", "主要贡献"));
-      return {cells: [col, side, qty, fmt(v.multiplier), iv, shock(v.iv_shock), fmt(v.gamma, 2), fmt(v.vega, 2), effect],
-        style: v.quantity && v.iv_shock ? "affected" : ""};
+      const iv = node("span",percent(v.base_iv ?? v.iv));
+      if (v.iv_shock) iv.append(node("small", "叠加后 " + percent(v.iv)));
+      const cells = [col,side,qty,fmt(v.multiplier),iv,signed(v.delta),signed(v.gamma),signed(v.vega)];
+      if (sensitive) cells.push(signed(v.scenario_gamma),signed(v.scenario_vega));
+      if (!preset) cells.push(signed(v.scenario_pnl));
+      return {cells, style: v.quantity && (v.iv_shock || v.greek_factor>1) ? "affected" : ""};
     });
-    return table("模拟持仓逐笔明细", ["模拟合约与到期日", "类型与行权价", edit ? "张数（带符号）" : "持仓（张）",
-      "乘数", "模拟 IV", "变化（百分点）", "Gamma 敞口", "Vega 敞口", "损益（元）"], amounts);
+    const heads = ["合约与到期日","类型与行权价","张数","乘数","当日 IV","Delta","Gamma","Vega"];
+    if (sensitive) heads.push("情景 Gamma","情景 Vega");
+    if (!preset) heads.push("损益（元）");
+    lines.append(table("模拟持仓逐笔明细",heads,rows));
+    const detail = node("details",null,"fold");
+    detail.append(node("summary","合约匹配及分区贡献"),node("p",p.assumption || "按本次任务快照展示。","hint"));
+    if (preset) detail.append(table("按日匹配",["模板腿","目标行权价","实际行权价","匹配与缺项"],
+      legs.map((v,i)=>({cells:[i+1,fmt(v.target_strike),fmt(v.strike),v.note]}))));
+    if (p.buckets?.length) detail.append(table("模拟持仓分区贡献",["区域","腿数","净 Delta","净 Gamma","绝对 Gamma 占比","净 Vega","绝对 Vega 占比"],
+      p.buckets.map(b=>({cells:[b.bucket,b.count,signed(b.delta),signed(b.gamma),percent(b.gamma_share),signed(b.vega),percent(b.vega_share)]}))));
+    lines.append(detail);
   }
-  function buckets(p) {
-    const block = node("details", null, "sim-buckets");
-    block.append(node("summary", "按期限与行权价查看风险贡献"));
-    const rows = (p.buckets || []).map((b) => ({
-      cells: [b.bucket, b.count, fmt(b.gamma, 2), percent(b.gamma_share), fmt(b.vega, 2), percent(b.vega_share), signed(b.scenario_pnl)]
-    }));
-    block.append(table("模拟持仓分区贡献", ["期限与行权价区域", "持仓笔数", "净 Gamma", "绝对 Gamma 占比", "净 Vega", "绝对 Vega 占比", "损益（元）"], rows),
-      node("p", "各区域占比按持仓腿的绝对敏感度汇总。市场截面按标准合约等权统计，两种口径分别展示。", "hint"));
-    return block;
-  }
-  function refreshHoldings() {
-    const {portfolio, preset, description} = state, simulation = snapshot.simulation;
-    $("sim-preview").replaceChildren(node("p", description, "muted"), summary(portfolio, simulation, preset));
-    $("sim-lines").replaceChildren(legs(portfolio, editing), buckets(portfolio));
-    $("sim-custom").hidden = !simulation.custom;
-    $("source-badge").textContent = simulation.degraded ? "模拟 · 降级数据" : "模拟数据";
-    message("edit-error", "");
-    showSnapshotDifference();
-    setSubmitState();
-  }
-  function editMode(value) {
+  function edit(value) {
     editing = value;
-    refreshHoldings();
-    if (editing) $("sim-lines").querySelector("input").focus();
-  }
-  async function apply(reset) {
-    if (state?.loading) return;
-    const inputs = [...$("sim-lines").querySelectorAll("input")];
-    let values = null;
-    if (!reset) {
-      if (inputs.some((el) => !el.reportValidity())) return;
-      values = inputs.map((el) => Number(el.value));
-      if (values.every((x) => !x)) { message("edit-error", "请至少保留一笔非零持仓。"); return; }
-      if (values.every((x, i) => state.preset.positions[i].quantity === x)) values = null;
-    }
-    const draft = state;
-    draft.loading = true;
-    inputs.forEach((input) => input.disabled = true);
+    message("edit-error","");
+    positions(visible.risk);
+    if (value) $("sim-lines").querySelector("input")?.focus();
     setSubmitState();
-    message("edit-error", "");
-    const choice = config(values);
+  }
+  function apply() {
+    const inputs = [...$("sim-lines").querySelectorAll("input")];
+    if (inputs.some((el)=>!el.reportValidity())) return;
+    const values = inputs.map((el)=>Number(el.value));
+    if (!values.some(Boolean)) {message("edit-error","请至少保留一笔非零持仓。"); return;}
+    custom = values.every((v,i)=>v===portfolio()?.quantities[i]) ? null : values;
+    preview();
+  }
+  const dir = (id) => directions[id] || id || "—";
+  function matches(c={},source) {
+    const list = c?.matches || [], status = caseLabels[c?.status] || "未检索";
+    summary("cases",list.length ? "匹配 " + list.length + " 个事件" : status,
+      list.length ? join([source==="simulated"?"模拟历史":"真实历史", "最近 " + [...list].map(m=>m.as_of).sort().at(-1)]) : "可主动浏览真实预警");
+    $("case-status").textContent = join([c?.preview && "本地预览",status]);
+    const root = $("cases");
+    root.replaceChildren(node("p",[(list.length ? "" : c?.reason), source==="simulated"?"仅对照模拟历史。":"仅按当日真实市场主因匹配此前同向事件，模拟冲击不参与检索。"].filter(Boolean).join(" "),"muted"));
+    if (list.length) root.append(table("自动检索案例",["事件区间","代表日","主触发项","方向","等级","历史分位","分位距离"],
+      list.map(m=>({cells:[m.start && m.end && m.start!==m.end ? m.start+" 至 "+m.end : m.as_of,m.as_of,features[m.indicator] || m.indicator,dir(m.direction),grade(m.level),percent(m.percentile),percent(m.distance)]}))));
+  }
+  let caseTicket = 0, offset = 0, searched = false;
+  const step = 10;
+  function setRange(first,last) {
+    for (const key of ["start","end"]) {
+      const input = $("case-"+key);
+      input.min = first;
+      input.max = last;
+      if (!input.value) input.value = input.defaultValue = key==="start" ? first : last;
+    }
+  }
+  async function search(startAt=0) {
+    const seq = ++caseTicket;
+    const params = new URLSearchParams({offset:startAt,limit:step});
+    for (const key of ["start","end","level","indicator","direction"]) {
+      if ($("case-"+key).value) params.set(key,$("case-"+key).value);
+    }
+    searched = true;
+    message("case-error","");
+    $("case-results").replaceChildren();
+    $("case-total").textContent = "检索中…";
+    $("case-prev").disabled = $("case-next").disabled = true;
     try {
-      const result = await post("preview", choice);
-      if (state !== draft) return;
-      snapshot = result.snapshot;
-      draft.portfolio = result.portfolio;
-      draft.choice = choice;
-      custom = values;
-      editing = false;
-      refreshHoldings();
+      const data = await api("/api/desk/cases?"+params);
+      if (seq !== caseTicket) return;
+      Object.assign(directions, data.direction_names);
+      const selectedDir = $("case-direction").value;
+      selectChoices("case-direction",[["","全部方向"],...data.directions.map(k=>[k,dir(k)])],selectedDir);
+      const rows = data.items.map(m=>{
+        const restore = node("button","复盘","subtle");
+        const sample = samples.find(s=>s.as_of===m.as_of);
+        restore.dataset.day = m.as_of;
+        restore.disabled = !sample;
+        restore.addEventListener("click",()=>{
+          if (editing || submitting) {message("case-error","请先完成持仓编辑或等待提交结束。");return;}
+          $("trade-year").value = m.as_of.slice(0,4);
+          $("sim-scenario").value = "";
+          setStrength();
+          selectDate(sample);
+          choose("market");
+          $("workspace").scrollIntoView();
+        });
+        return {cells:[m.as_of,features[m.indicator] || m.indicator,dir(m.direction),gradeTag(m.level),percent(m.percentile),restore]};
+      });
+      $("case-results").replaceChildren(rows.length ? table("真实历史预警",["交易日","主触发项","方向","正式等级","历史分位","操作"],rows) :
+        node("p","没有符合条件的历史预警。","empty"));
+      offset = startAt;
+      $("case-total").textContent = (rows.length ? (offset+1) + "–" + (offset+rows.length) + " / " : "") + data.total + " 项";
+      $("case-prev").disabled = offset <= 0;
+      $("case-next").disabled = offset + step >= data.total;
     } catch (e) {
-      if (state === draft) message("edit-error", e.message);
-    } finally {
-      inputs.forEach((input) => input.disabled = false);
-      draft.loading = false;
-      if (state === draft) setSubmitState();
+      if (seq !== caseTicket) return;
+      $("case-total").textContent = "";
+      message("case-error",e.message);
     }
   }
-  function checks(rows) {
-    const level = (r) => r.level == null ? "留空" : r.level + " 级";
-    const checks = rows.map((row) => {
-      const item = node("span", row.id + " · " + row.scenario + " " + row.scenario_name +
-        (row.strength === "standard" ? "" : " · " + severity[row.strength]));
-      item.append(node("small", row.portfolio + " · " + row.portfolio_name));
-      if (row.degraded) item.append(node("small", "【降级数据】", "sim-loss"));
-      const compare = (r) => node("span", level(r) + " / " + status[r.status]);
-      const expected = compare(row.expected), actual = compare(row.actual);
-      const triggers = (r) => "触发 " + (r.triggers?.map((v) => features[v] || v).join("、") || "无");
-      expected.append(node("small", triggers(row.expected)));
-      actual.append(node("small", triggers(row.actual)));
-      const ok = node("span", row.passed ? "通过" : "未通过", row.passed ? "tag" : "tag sim-loss");
-      if (!row.passed) ok.title = row.errors.join("、");
-      const outcome = node("div");
-      outcome.append(ok);
-      if (row.errors.length) outcome.append(node("small", row.errors.join("、")));
-      const pnl = node("span", money(row.actual.scenario_pnl));
-      if ("scenario_pnl" in row.expected) pnl.append(node("small", "预期 " + money(row.expected.scenario_pnl)));
-      return {cells: [item, expected, actual, pnl, outcome], style: row.passed ? "" : "affected"};
-    });
-    return table("模拟用例对照", ["模拟场景与持仓", "预期市场 / 持仓", "实际市场 / 持仓", "情景损益", "验证"], checks);
-  }
-  function renderResult(risk) {
-    const item = risk?.simulation, p = risk?.portfolio;
-    const root = $("sim-impact");
-    root.hidden = !item;
-    root.replaceChildren();
-    if (!item) return;
-    root.append(node("h3", "模拟持仓影响评估 · " + label(item)), summary(p, item));
-    const detail = node("details", null, "sim-buckets");
-    detail.append(node("summary", "查看本次任务的模拟持仓明细"), legs(p));
-    root.append(detail, buckets(p));
-    if (item.check) root.append(node("h3", "标准用例验证"), checks([item.check]));
-    else root.append(node("p", item.custom ? "临时试算不计入标准回归。" : "该搭配未纳入标准回归，按实际模拟结果展示。", "hint"));
-  }
-  async function regression() {
-    if (batchBusy) return;
-    batchBusy = batchVisible = true;
-    $("sim-close").disabled = true;
-    $("sim-regression").hidden = false;
-    $("sim-batch-rows").replaceChildren();
-    updateButtons();
-    message("sim-progress", "正在本地核验所有标准用例，当前临时调整不计入回归。");
-    $("sim-regression").scrollIntoView({block: "start"});
+
+  async function load() {
     try {
-      const suite = await post("regression", {});
-      const stats = node("div", null, "sim-numbers batch-stats");
-      stats.append(metric("标准用例", suite.total), metric("通过", suite.passed), metric("未通过", suite.failed, suite.failed ? "sim-loss" : ""),
-        metric("误报", suite.false_positives), metric("漏报", suite.false_negatives));
-      const filters = node("div", null, "sim-filters");
-      const scenario = node("select"), portfolio = node("select"), failedOnly = node("input");
-      failedOnly.type = "checkbox";
-      const label = node("label");
-      label.append(failedOnly, node("span", "仅看未通过"));
-      const count = node("span", null, "hint"), results = node("div");
-      for (const [select, list, title] of [[scenario, catalog.scenarios, "场景"], [portfolio, catalog.portfolios, "持仓"]]) {
-        select.setAttribute("aria-label", "按模拟" + title + "筛选");
-        select.append(new Option("全部" + title, ""), ...list.map((x) => new Option(x.id + " " + x.name, x.id)));
-      }
-      function filter() {
-        const shown = suite.rows.filter((r) => (!scenario.value || scenario.value === r.scenario)
-          && (!portfolio.value || portfolio.value === r.portfolio) && (!failedOnly.checked || !r.passed));
-        count.textContent = "显示 " + shown.length + " / " + suite.total + " 组";
-        results.replaceChildren(shown.length ? checks(shown) : node("p", "没有符合筛选条件的用例。", "muted"));
-      }
-      filters.append(scenario, portfolio, label, count);
-      filters.addEventListener("change", filter);
-      $("sim-batch-rows").append(stats, filters, results);
-      filter();
-      message("sim-progress", [suite.suite, "通过率 " + percent(suite.passed / suite.total),
-        "按冻结预设比对，误报及漏报按市场和持仓分别计数。"].join(" · "));
-    } catch (e) { message("sim-progress", "回归未完成。" + e.message); }
-    finally {
-      batchBusy = false;
-      $("sim-close").disabled = false;
-      updateButtons();
-    }
-  }
-  async function freeze() {
-    const current = state;
-    const doc = await post("snapshot", current.choice);
-    if (current !== state || !enabled) throw new Error("已离开本次模拟预览，请重新提交。");
-    if (!doc.data_id) throw new Error("未能保存模拟任务快照。");
-    snapshot.data_id = doc.data_id;
-    return doc.data_id;
+      loading("读取交易日…");
+      catalog = await api("/api/desk/catalog");
+      const choices = items => items.map(item=>[item.id, item.id+" · "+item.name]);
+      selectChoices("sim-portfolio",[["","不导入持仓"],...choices(catalog.portfolios)],"");
+      selectChoices("sim-scenario",[["","不叠加"],...choices(catalog.scenarios)],"");
+      custom = null;
+      setStrength();
+      await loadSamples();
+    } catch (e) { failure(e); }
   }
   function init() {
-    $("sim-scenario").addEventListener("change", () => { showStrength(); load(); });
-    $("sim-strength").addEventListener("change", load);
-    $("sim-portfolio").addEventListener("change", () => { custom = null; load(); });
-    $("sim-edit").addEventListener("click", () => editMode(true));
-    $("sim-cancel").addEventListener("click", () => editMode(false));
-    $("sim-apply").addEventListener("click", () => apply(false));
-    $("sim-reset").addEventListener("click", () => apply(true));
-    $("sim-retry").addEventListener("click", load);
-    $("sim-batch").addEventListener("click", regression);
-    $("sim-close").addEventListener("click", () => {
-      batchVisible = false; $("sim-regression").hidden = true; $("sim-batch").focus();
+    for (const key of ids) $("tab-"+key).addEventListener("click",()=>choose(key));
+    $("sim-portfolio").addEventListener("change",()=>{
+      custom = null;
+      $("sim-portfolio").title = portfolio()?.description || "";
+      preview();
     });
-    window.addEventListener("hashchange", () => {
-      if (location.hash === "#simulation") switchPage(true);
-      else if (location.hash === "#workspace" || !location.hash) switchPage(false);
+    $("sim-scenario").addEventListener("change",()=>{setStrength();preview();});
+    $("sim-strength").addEventListener("change",()=>{
+      $("sim-strength").title = scenario()?.strength_labels?.[$("sim-strength").value] || "";
+      preview();
     });
-    switchPage(location.hash === "#simulation", true);
+    $("sim-edit").addEventListener("click",()=>edit(true));
+    $("sim-cancel").addEventListener("click",()=>edit(false));
+    $("sim-apply").addEventListener("click",apply);
+    $("sim-reset").addEventListener("click",()=>{custom = null; preview();});
+    $("retry-snapshot").addEventListener("click",()=>selected ? preview() : load());
+    $("back-desk").addEventListener("click",()=>preview());
+    selectChoices("case-indicator",[["","全部指标"],...Object.entries(features)]);
+    selectChoices("case-level",[["","全部等级"],...["3","2","1"].map(k=>[k,k+" 级"])]);
+    $("case-search").addEventListener("submit",e=>{e.preventDefault();search();});
+    $("case-search").addEventListener("reset",()=>setTimeout(()=>search(),0));
+    $("case-prev").addEventListener("click",()=>search(Math.max(0,offset-step)));
+    $("case-next").addEventListener("click",()=>search(offset+step));
+    load();
   }
-  return { init, get enabled() { return enabled; }, get ready() { return state && !editing && !state.loading; },
-    freeze, compareChart, renderResult, updateButtons, label };
+  return {init, preview, lockControls, beginReplay, finishTask, compareChart, describe, legacyName, setRange,
+    get ready(){return !!current && !editing && !replay;}, get request(){return current?.request;},
+    get overlay(){return !!(visible?.risk.scenario || visible?.risk.simulation);}};
 })();

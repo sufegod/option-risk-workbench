@@ -12,7 +12,7 @@ from riskapp.contracts import AlertLevel, ToolRequest
 from riskapp.gateway_client import GatewayClient
 from riskapp.gateway_types import GatewayError, GatewayResult
 from riskapp.models import ModelAccessError, generate_plan, generate_report_text, select_mode, validate_plan
-from riskapp.risk_archive import FEATURE_NAMES
+from riskapp.risk_archive import FEATURE_NAMES, canonical
 from riskapp.tracing import TraceStore
 
 
@@ -27,7 +27,7 @@ class ExecutionError(RuntimeError):
 def _catalog(discovered, mode, skill):
     available = {entry["name"]: entry for entry in discovered}
     required = [name for name in skill.tools if name != CASE or name in available]
-    risk_mode = "comprehensive" if mode == "report" else mode
+    risk_mode = mode if mode in ("surface", "portfolio") else "comprehensive"
     catalog = []
     for name in required:
         if name not in available:
@@ -91,6 +91,15 @@ def _rank_text(rank):
     return f"第{_measure(rank, factor=100, digits=2)}百分位"
 
 
+def _quality_label(code):
+    if code == "incomplete_500_day_window":
+        return "此前不足 500 个交易日"
+    for prefix, reason in (("missing_", "缺少有效观测"), ("insufficient_baseline_", "历史有效观测不足")):
+        if code.startswith(prefix) and code[len(prefix):] in FEATURE_NAMES:
+            return FEATURE_NAMES[code[len(prefix):]] + reason
+    return code
+
+
 def _local_market_narrative(risk):
     source = MARKET_SOURCES[risk["source"]]
     level = risk["alert_level"]
@@ -127,7 +136,7 @@ def _local_market_narrative(risk):
         pieces.append(f'{FEATURE_NAMES[key]}为 {observation}，历史强度为{_rank_text(feature.get("percentile"))}'
                       + (f"（{direction}）。" if direction else "。"))
     if risk.get("quality_flags"):
-        pieces.append("质量标记为 " + "、".join(risk["quality_flags"]) + "。")
+        pieces.append("质量说明为" + "、".join(_quality_label(code) for code in risk["quality_flags"]) + "。")
     return "".join(pieces)
 
 
@@ -183,23 +192,62 @@ async def _call(gateway, request):
     return result
 
 
-def _validate_report(report, risk, trace_id, data_id):
+def _validate_report(report, risk, trace_id, data_id, *, analysis, case, narrative):
     if not isinstance(report, dict):
         raise ExecutionError("Report 未返回结构化报告。")
     expected = {"trace_id": trace_id, "data_id": data_id, "source": risk["source"], "as_of": risk["as_of"],
-                "alert_level": risk["alert_level"], "triggers": risk.get("triggers", [])}
-    if "simulation" in risk:
-        expected.update({k:risk[k] for k in ("simulation", "portfolio", "features", "quality_flags")})
+                "alert_level": risk["alert_level"], "triggers": risk.get("triggers", []),
+                "analysis": analysis, "case": case, "narrative": narrative}
+    # 所有归档路径都必须保留原始风险证据，包含空值及模拟/情景标记。
+    expected.update({k:risk[k] for k in ("simulation", "portfolio", "features", "quality_flags",
+                                          "workbench", "scenario", "rule_version", "evidence_ref") if k in risk})
     for field, value in expected.items():
-        if field not in report or report[field] != value:
+        if field not in report or canonical(report[field]) != canonical(value):
             raise ExecutionError(f"归档报告字段与量化证据不一致：{field}")
+    if any(k in report and k not in risk for k in ("simulation", "scenario", "workbench")):
+        raise ExecutionError("归档报告含有当前任务未提供的情景或工作台信息。")
     if report["alert_level"] is not None:
         TypeAdapter(AlertLevel).validate_python(report["alert_level"])
 
 
+def _check_desk(risk, workbench, frozen_id):
+    """绑定真实基准、所选持仓与可选叠加分支，防止分支串用。"""
+    port = risk.get("portfolio") or {}
+    sc = risk.get("scenario")
+    # data_id 对应行情、历史及配置的整体冻结包。base_data_id 对应其中的原始行情，
+    # Risk 先通过 verify_frozen 逐字段核对，两者内容不同，散列也必须不同。
+    if (not frozen_id or risk.get("data_id") != frozen_id or not workbench.get("base_data_id")
+            or workbench["base_data_id"] == frozen_id or risk.get("source") != "real"
+            or canonical(risk.get("workbench")) != canonical(workbench)
+            or port.get("id") != workbench["portfolio"] or port.get("source") != "simulated"):
+        raise ExecutionError("风险评估与工作台持仓或基准输入不一致。")
+    if workbench["scenario"] is None:
+        if "scenario" not in risk or sc is not None:
+            raise ExecutionError("未选择叠加场景，风险返回与工作台输入不一致。")
+    elif (not isinstance(sc, dict) or sc.get("id") != workbench["scenario"]
+          or sc.get("strength") != workbench["strength"] or sc.get("source") != "simulated"
+          or sc.get("base_data_id") != workbench["base_data_id"] or not sc.get("branch_id")):
+        raise ExecutionError("模拟情景与工作台输入不一致。")
+
+
+def _semantic_target(text, choices):
+    result = json.loads(text)
+    if not isinstance(result, dict):
+        return None
+    if "skills" in result:
+        keys = result["skills"]
+        if (isinstance(keys, list) and 0 < len(keys) <= len(choices)
+                and all(isinstance(k, str) and k in choices for k in keys)
+                and len(set(keys)) == len(keys) and ("comprehensive" not in keys or len(keys) == 1)):
+            return keys
+        return None
+    mode = result.get("mode")
+    return mode if isinstance(mode, str) and (mode in choices or mode == "both") else None
+
+
 async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id: str | None,
                        provider: str, goal: str = "", mode="comprehensive", gateway=None, store=None,
-                       model=None, reasoning_effort=None, simulation=None,
+                       model=None, reasoning_effort=None, simulation=None, workbench=None,
                        planner=None, narrator=None, selector=None):
     """创建并执行一个新任务。返回 SQLite 任务字典，失败时保存原因并抛出 ExecutionError。"""
     store = TraceStore() if store is None else store
@@ -216,6 +264,8 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
     seed = ToolRequest(trace_id=trace_id, as_of=as_of, source=source, data_id=data_id, tool=MARKET)
     stamp = seed.as_of.isoformat()
     info = {"simulation": simulation} if source == "simulated" and simulation else {}
+    if workbench is not None:
+        info["workbench"] = workbench
     store.start_task(trace_id, {"as_of": stamp, "source": source, "data_id": data_id, "mode": mode,
                                 "goal": goal, "provider": provider, **options, **info}, provider)
     start = perf_counter()
@@ -248,11 +298,20 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
 
     try:
         specs = load_catalog(SKILLS)
+        if workbench is not None and (source != "real" or mode != "comprehensive" or simulation):
+            raise ExecutionError("工作台任务必须使用真实行情和综合评估。")
         if mode == "auto":
             selection = await selector(provider, goal=goal or DEFAULT_GOAL,
                                        descriptions={k: v.description for k, v in specs.items()}, **options)
             record_call("独立技能选择", selection)
-            mode = json.loads(selection.text)["mode"]
+            try:
+                picked = json.loads(selection.text)
+            except (TypeError, ValueError):
+                picked = None
+            mode = picked.get("mode") if isinstance(picked, dict) else None
+            if not isinstance(mode, str) or mode not in specs:
+                mode = "comprehensive"
+                store.event(trace_id, "intent", "fallback", summary="无法确认独立技能，改用完整综合评估。")
         if mode not in specs:
             raise ExecutionError("未知任务模式。")
         state["mode"] = mode
@@ -260,17 +319,20 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
         load_skill(mode, "默认综合评估" if mode == "comprehensive" else "独立专业任务")
         for name in main.defaults:
             load_skill(name, "默认报告归档" if name == "report" else "技能配置要求")
-        if info and mode == "comprehensive":
+        if "simulation" in info and mode == "comprehensive":
             load_skill("portfolio", "模拟预警测试 · 逐腿损益与风险预算")
+        if workbench:
+            if workbench["portfolio"]:
+                load_skill("portfolio", "已导入模拟持仓 · 逐腿匹配与净敞口")
+            if sid := workbench["scenario"]:
+                load_skill("greeks" if sid == "S06" else "surface", "已叠加模拟情景 · " + sid)
         target = None
         if mode == "comprehensive" and goal and options:
             choices = intent_choices(specs)
             selection = await selector(provider, goal=goal, descriptions=choices, **options)
             record_call("意图识别", selection)
             try:
-                target = json.loads(selection.text)["mode"]
-                if not isinstance(target, str) or target not in choices:
-                    target = None
+                target = _semantic_target(selection.text, choices)
             except (ValueError, TypeError, KeyError):
                 target = None
             if target is None:
@@ -279,15 +341,20 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
         for name in wanted:
             load_skill(name, "用户分析目标")
         state["intent"] = ("、".join(specs[k].title for k in wanted)
-                           or ("模拟市场与持仓联动测试" if info else "默认综合分析" if not goal else main.title))
+                           or ("模拟市场与持仓联动测试" if "simulation" in info else
+                               "当日市场与模拟情景对照" if workbench and workbench["scenario"] else
+                               "当日市场与模拟持仓联动" if workbench and workbench["portfolio"] else
+                               "默认综合分析" if not goal else main.title))
         store.event(trace_id, "intent", "accepted", summary=state["intent"])
         catalog, required = _catalog(await gateway.list_tools(), mode, main)
         # 在综合任务中说明单项技能只提供解释，不能以单项参数缩减量化范围。
         instructions = "\n\n".join(prompts.values()) + "\n本次计划必须遵守工具目录的参数约束，按以下顺序各调用一次：" + " → ".join(required)
         if mode == "comprehensive":
             instructions += "。无论用户的关注点如何，Risk 始终使用 comprehensive。Case 只在目录可用时列入计划。"
-        if info:
+        if "simulation" in info:
             instructions += " 当前为模拟预警测试，市场与持仓使用同一模拟快照。教学预算状态不参与正式分级。"
+        if workbench:
+            instructions += " 工作台固定真实市场为正式基准，持仓与叠加仅作模拟分析。只有真实基准的正式等级可触发案例检索。"
         plan_reply = await planner(provider, goal=goal or DEFAULT_GOAL, catalog=catalog, skills=instructions,
                                    required_tools=required, **options)
         record_call("规划", plan_reply)
@@ -316,6 +383,10 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                 state["case"] = _case("attempted", "正在查询相似案例。")
                 arguments["risk"] = risk
             if name == REPORT:
+                state["highlights"] = highlights(specs, state["skills"], risk, state["case"])
+                for section in state["highlights"]:
+                    store.event(trace_id, "focus", "ok", data_id=state["data_id"],
+                                summary=section["title"] + " · " + section["text"].splitlines()[0])
                 narration_start = perf_counter()
                 evidence = _summary_evidence(risk, state["case"])
                 evidence["解读重点"] = state["intent"]
@@ -361,18 +432,24 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                 state["data_id"] = result.data_id
             elif name == RISK:
                 state["risk"] = evaluated = _risk_output(result)
-                if info and any(evaluated.get("simulation", {}).get(k) != simulation[k]
+                if "simulation" in info and any(evaluated.get("simulation", {}).get(k) != simulation[k]
                                 for k in ("scenario", "strength", "portfolio", "custom")):
                     raise ExecutionError("模拟测试场景或组合与任务输入不符。")
+                if workbench:
+                    _check_desk(evaluated, workbench, state["data_id"])
                 state["rule_version"] = evaluated.get("rule_version")
                 if mode == "comprehensive":
-                    for key in specialist_keys(specs):
-                        alarms = [k for k in specs[key].indicators if k in evaluated.get("triggers", [])
-                                  or (evaluated.get("features", {}).get(k, {}).get("level") or 0) > 0]
-                        if alarms:
-                            load_skill(key, "单项异常 · " + "、".join(FEATURE_NAMES[k] for k in alarms))
-                state["highlights"] = highlights(specs, state["skills"], evaluated)
-                if mode == "comprehensive" and CASE not in required:
+                    for result_set, context in ((evaluated, "单项异常"), (evaluated.get("scenario"), "模拟叠加异常")):
+                        if not result_set:
+                            continue
+                        for key in specialist_keys(specs):
+                            alarms = [k for k in specs[key].indicators if k in result_set.get("triggers", [])
+                                      or (result_set.get("features", {}).get(k, {}).get("level") or 0) > 0]
+                            if alarms:
+                                load_skill(key, context + " · " + "、".join(FEATURE_NAMES[k] for k in alarms))
+                    if evaluated["alert_level"]:
+                        load_skill("case_review", "正式市场预警 · 核对同源历史事件")
+                if CASE in main.tools and CASE not in required:
                     level = state["risk"]["alert_level"]
                     if level is None:
                         state["case"] = _case("unevaluable", "核心证据不足，无正式等级。")
@@ -389,7 +466,8 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                                  else _case("no_match", "检索成功，无相似案例。"))
             elif name == REPORT:
                 report = result.payload.get("report")
-                _validate_report(report, risk, trace_id, state["data_id"])
+                _validate_report(report, risk, trace_id, state["data_id"], analysis=metadata,
+                                 case=state["case"], narrative=narrative)
                 report_path = result.payload.get("report_path")
                 if not isinstance(report_path, str) or not report_path:
                     raise ExecutionError("Report 未返回归档路径。")
@@ -397,6 +475,8 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
             store.event(trace_id, "step", "ok", step_index=index, tool=name, data_id=result.data_id,
                         summary=result.summary)
             active_step = None
+        if REPORT not in required:
+            state["highlights"] = highlights(specs, state["skills"], state["risk"], state["case"])
         status = "partial" if state["case"]["status"] == "unavailable" or state["risk"]["alert_level"] is None else "completed"
         summary = "任务已完成。"
         if state["risk"]["alert_level"] is None:

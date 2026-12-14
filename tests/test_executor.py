@@ -106,7 +106,8 @@ class ExecutorTests(unittest.IsolatedAsyncioTestCase):
         null = {**risk, "alert_level": None, "triggers": [], "quality_flags": ["missing_concentration"]}
         text = _ground_narrative("本次模拟证据完整。", null)
         self.assertIn("不可评估", text)
-        self.assertIn("missing_concentration", text)
+        self.assertIn("截面集中度缺少有效观测", text)
+        self.assertEqual(null["quality_flags"], ["missing_concentration"])
 
     def test_term_trigger_distinguishes_daily_change_from_level(self):
         risk = {"source": "real", "as_of": "2022-06-06", "alert_level": 3, "triggers": ["term_spread"],

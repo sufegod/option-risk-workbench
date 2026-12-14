@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 from riskapp.gateway_types import GatewayError
+from riskapp.desk_report import desk_detail, label as desk_label, place
 
 
 def data_root() -> Path:
@@ -52,12 +53,13 @@ def assessment_for(request, risk: dict) -> dict:
 
 def similar_cases(risk: dict, history: list[dict], trading_days: list[str]) -> list[dict]:
     """合并同指标同方向的连续交易日，按分位距离、最近日期、指标名选三个不同事件。"""
-    if risk["alert_level"] is None or risk["alert_level"] == 0:
+    source = risk.get("source")
+    if source not in ("real", "simulated") or risk["alert_level"] is None or risk["alert_level"] == 0:
         return []
     positions = {day: i for i, day in enumerate(sorted(set(trading_days)))}
     groups = {}
     for item in sorted(history, key=lambda r: r["as_of"]):
-        if item["as_of"] >= risk["as_of"] or not item.get("alert_level"):
+        if item.get("source") != source or item["as_of"] >= risk["as_of"] or not item.get("alert_level"):
             continue
         for name in sorted(set(item["triggers"]) & set(risk["triggers"])):
             previous = item["features"][name]
@@ -168,6 +170,10 @@ def as_markdown(doc: dict) -> str:
              "触发项：" + ("、".join(FEATURE_NAMES.get(s,s) for s in doc["triggers"]) or "无"), ""]
     if sim := doc.get("simulation"):
         parts[0] = "# 【模拟测试】" + ("【降级数据】" if sim["degraded"] else "") + "50ETF 期权风险分析"
+    if doc.get("workbench"):
+        parts[0] = "# " + desk_label(doc) + "50ETF 期权风险分析"
+        if doc["alert_level"] is None:
+            parts[-2] = "正式等级与综合触发项留空，单项有效结果见下表。"
     if doc.get("rule_version") == "50etf-daily-v4":
         base = doc["baseline"]
         parts.extend(["## 分级口径", "",
@@ -182,6 +188,8 @@ def as_markdown(doc: dict) -> str:
         location = ft.get("location")
         if key == "concentration" and ft.get("coverage"):
             location = location["region"] if location else None
+        if doc.get("workbench"):
+            location = place(key, ft)
         parts.append(f'- {FEATURE_NAMES.get(key,key)}：{display(ft.get("value"))}，等级 {display(ft.get("level"))}，'
                      f'位置 {display(location)}。')
         if doc.get("rule_version") == "50etf-daily-v4":
@@ -199,19 +207,28 @@ def as_markdown(doc: dict) -> str:
     parts.extend(["", "## 案例检索", "", CASE_NAMES.get(doc["case"]["status"],doc["case"]["status"])
                   + "。" + str(doc["case"].get("reason",""))])
     for item in doc["case"].get("matches",[]):
+        if doc.get("workbench"):
+            from riskapp.case_index import DIRECTIONS
+            parts.append(f'- {item["as_of"]}，{FEATURE_NAMES[item["indicator"]]}，'
+                         f'{DIRECTIONS.get(item["direction"], item["direction"])}，'
+                         f'{item["level"]} 级，分位 {item["percentile"]:.2%}，相差 {item["distance"]*100:.2f} 个百分点。')
+            continue
         parts.append(f'- {item["as_of"]}，{FEATURE_NAMES.get(item["indicator"],item["indicator"])}，'
                      f'方向 {item["direction"]}，分位距离 {display(item["distance"])}。')
     portfolio = doc["portfolio"]
     pnl = portfolio.get("scenario_pnl")
     rendered_pnl = f"{pnl:,.2f}" if doc.get("simulation") and pnl is not None else display(pnl)
-    parts.extend(["", "## 模拟持仓及情景损益", "", portfolio.get("assumption","带符号模拟持仓"),
+    if doc.get("workbench"):
+        parts.extend(["", *desk_detail(doc, FEATURE_NAMES, STRENGTH_NAMES)])
+    else:
+        parts.extend(["", "## 模拟持仓及情景损益", "", portfolio.get("assumption","带符号模拟持仓"),
                   f'组合 Gamma：{display(portfolio.get("gamma"))}。组合 Vega：{display(portfolio.get("vega"))}。',
                   f'一阶情景损益（元）：{rendered_pnl}。'])
-    if portfolio.get("limitation"):
+    if not doc.get("workbench") and portfolio.get("limitation"):
         parts.append(portfolio["limitation"])
     if doc.get("simulation"):
         parts.extend(["", *_simulation_detail(doc)])
-    for position in ([] if doc.get("simulation") else portfolio.get("positions", [])):
+    for position in ([] if doc.get("simulation") or doc.get("workbench") else portfolio.get("positions", [])):
         parts.append(f'- 合约 {position["contract_id"]}，模拟持仓 {position["quantity"]} 张，'
                      f'IV 冲击 {display(position.get("iv_shock"))}，情景损益 {display(position.get("scenario_pnl"))} 元。')
     if analysis := doc.get("analysis"):

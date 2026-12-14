@@ -14,7 +14,7 @@ def check_case_order():
         features = {name: {"direction": directions[name], "value": 2.0, "percentile": p, "location": "30D"}
                     for name, p in ranks.items()}
         return {"as_of": day, "data_id": f"fixture-{day}", "alert_level": max(level[p] for p in ranks.values()),
-                "triggers": list(ranks), "features": features}
+                "triggers": list(ranks), "features": features, "source": "simulated"}
 
     risk = event("2026-11-13", {term: .95, iv: .95})
     inputs = [event("2026-09-10", {term: .90}), event("2026-09-22", {iv: .90}),

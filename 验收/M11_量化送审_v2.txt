@@ -1,0 +1,461 @@
+M11 量化整改复核，0.4.0，desk-v1，50etf-daily-v4。
+仅针对上次 M11 量化回执 Q4 阻断项与本次顺带采纳的三条可选建议复核。Q1 至 Q3 已通过，其余不重复审。请明确 Q4 与量化总裁决，按通过／须整改／待补证回复，引用实测、区分阻断项和可选项。约400字，正文仅为证据。
+上次 SUCCESS 回执原文摘录，送审文本 SHA256 27ff4cd6709bb15d49c64eaab6d26ee694224e62415f9d8d4a6562108e11712b
+（边界及兼容）：须整改**
+  输入校验、缺值不补零、正式分级独立及 E1 40 项单测（含既有 M08 回归）均通过，但存在 1 项缓存引用泄漏阻断缺陷。证据缺口：正文未附 `quant.py` 第 386–420 行及磁盘原件，不影响本轮定性。
+- **量化总评：须整改**（Q1–Q3 通过，修复 Q4 阻断项并复测后即可通过）
+
+### 阻断问题与可选建议
+
+**阻断问题（Q4）**
+- **缓存共享可变列表致事务串改**：`evaluate` 仅对 `prepared["market"]` 做 `deepcopy`，而 `_scenario` 将 `prepared["days"]` 直接传入 `quant._score`→`_term_and_rr`，后者把 `prev["grid"][30,"call25"|"put25"][1]` 原列表直接赋给 `r["scenario"]["features"]["rr25_change"]["location"]["previous_*_contracts"]` 且未拷贝。外部改动 `r["scenario"]` 会污染 `prepared["days"][-1]` 并串改后续事务；`test_market_and_cache_unchanged` 仅清空 `r["features"]` 与 `_history_events`，漏测该路径。
+
+**可选建议（非阻断）**
+1. **Q3 精度与单测**：`_direction` 用浮点 `net*shock` 严格比较 `0`，S08 跨档精确抵销（如 `0.12+0.16-0.28=-2.78e-17`）会误判方向，建议改用 `Decimal` 或整型百分点；在 `test_desk_quant.py` 补测多档冲击反号及“净影响抵销”；`catalog()` 中 P08 描述残留“各腿损益”，建议改为“各腿敞口”。
+2. **Q2 S06 缺值**：`_bump` 未校验 S06 目标 `gamma`/`vega` 有效性即写入 `factors`，若两项皆空仍报 `affected_count>0`，建议与 IV 冲击的 `skipped_contracts` 对齐。
+3. **Q1 脚本**：`核验.py::verify_port` 建议显式断言同月 ATM 认购/认沽共用同一 `strike`（现由 `_map_rows` 代码保证）。
+
+### 复测方法
+1. **修复**：在 `desk_quant.py::_scenario` 返回前对 `result["features"]` 做 `deepcopy`（并可在 `quant.py::_term_and_rr` 用 `list(...)` 拷贝 `previous_*_contracts`）。
+2. **增测**：在 `test_market_and_cache_unchanged` 中清空 `r["scenario"]["features"]["rr25_change"]["location"]["previous_call_contracts"]` 与 `previous_put_contracts`，断言 `self.baseline==before` 且后续 `evaluate` 不受影响；可选补加 S08 多档幅度反号与零抵销单测。
+3. **复跑**：重跑 E1（全过、退出 0）及 E2 `核验.py`（9504 映射、280 分支与 `scenarios_v4.json` 哈希不变）。
+
+本次工作。用内存假行情 DeskTests 首先确认缺陷，修复前第一次调 evaluate，previous_call_contracts 为 ['SIM261212C3210']、previous_put_contracts 为 ['SIM261212P2760']。两者 .clear() 再复用相同 prepared 时，两列表均变为 []。已改为在 _scenario 返回前 deepcopy 整个 features 树，不改变已通过的底层 quant.py 和 M08。修复后对每个场景强度破坏两条数组并重放，原缓存和重算结果须完整一致。在六个可算 RR25 的真实日另验重放哈希，缺失日不强行构造观测。另采纳十进制抵销与多档反号测试、S06 两项皆缺的排除、P08 敞口措辞、同月 ATM 共 K 断言。
+E1 .venv/Scripts/python.exe -B -X utf8 -m unittest tests.test_desk_quant tests.test_quant tests.test_m08_market tests.test_m08_positions tests.test_m08_regression -v，退出0。
+
+var\checks\m11-quant-v2\tests.txt [1..13] SHA256 36c33e519c7c5441f96a503e93799edd21347243139349b381fd2f19c9a470d8
+test_config_validation (tests.test_desk_quant.DeskTests.test_config_validation) ... ok
+test_default_no_position_no_scenario (tests.test_desk_quant.DeskTests.test_default_no_position_no_scenario) ... ok
+test_direction_hedge_and_local_offset (tests.test_desk_quant.DeskTests.test_direction_hedge_and_local_offset) ... ok
+test_exposure_explanation_without_shock (tests.test_desk_quant.DeskTests.test_exposure_explanation_without_shock) ... ok
+test_ladders_never_collapse_or_pick_adjusted_contracts (tests.test_desk_quant.DeskTests.test_ladders_never_collapse_or_pick_adjusted_contracts) ... ok
+test_market_and_cache_unchanged (tests.test_desk_quant.DeskTests.test_market_and_cache_unchanged) ... ok
+test_no_valid_target (tests.test_desk_quant.DeskTests.test_no_valid_target) ... ok
+test_no_zero_fill_where_shock_or_risk_missing (tests.test_desk_quant.DeskTests.test_no_zero_fill_where_shock_or_risk_missing) ... ok
+test_rr25_only_never_implies_direction (tests.test_desk_quant.DeskTests.test_rr25_only_never_implies_direction) ... ok
+test_s06_both_sensitivities_missing (tests.test_desk_quant.DeskTests.test_s06_both_sensitivities_missing) ... ok
+test_s08_composite_and_s06_orthogonality (tests.test_desk_quant.DeskTests.test_s08_composite_and_s06_orthogonality) ... ok
+test_s08_multi_amplitude_cancellation_and_reversal (tests.test_desk_quant.DeskTests.test_s08_multi_amplitude_cancellation_and_reversal) ... ok
+test_three_months_unavailable_not_collapsed (tests.test_desk_quant.DeskTests.test_three_months_unavailable_not_collapsed) ... ok
+s) ... ok
+
+----------------------------------------------------------------------
+Ran 42 tests in 41.832s
+
+OK
+
+E2 .venv/Scripts/python.exe -B -X utf8 var/checks/m11-quant-v2/核验.py，退出0。覆盖 1188 日、9504 组映射，7个代表日280分支，同历史和真实正式分级一致性、原数据哈希与数量。
+
+var\checks\m11-quant-v2\实测.txt [1..22] SHA256 143029d68bcb2fae479a589c75b8eccab602c8f5e853c137113d3f1b8f62cfa6
+dates 1188 2022-01-04 2026-11-30 refs 0f86157dfd0955ee3ad621992eb856f95f82033d6f6b38436c153a6020221956 months {4: 1129, 3: 59}
+mapping 9504 complete 9314 {'P01': 1187, 'P02': 1184, 'P03': 1184, 'P04': 1188, 'P05': 1129, 'P06': 1187, 'P07': 1128, 'P08': 1127} partial 190 e37010fe886abe7d8bdf4a3ee43a8c84fe5f8a2cc01f58935442c6491b41dd05
+examples [{'day': '2022-03-15', 'pid': 'P02', 'complete': False, 'mapped': 4, 'active': 6, 'notes': ['第 2 腿目标到期月或行权价没有可用标准合约', '第 5 腿目标到期月或行权价没有可用标准合约']}, {'day': '2022-01-26', 'pid': 'P05', 'complete': False, 'mapped': 6, 'active': 8, 'notes': ['第 7 腿目标到期月或行权价没有可用标准合约', '第 8 腿目标到期月或行权价没有可用标准合约']}, {'day': '2022-01-26', 'pid': 'P08', 'complete': False, 'mapped': 8, 'active': 10, 'notes': ['第 9 腿目标到期月或行权价没有可用标准合约', '第 10 腿目标到期月或行权价没有可用标准合约']}]
+RR25 cache replay 2022-01-04 OK 5b1ea9a166a2594b1ba1e8883ecba5728843e00063aa64a11ed26d8421519cf7
+2022-01-04 mkt-real-20220104-a7ea09eb8b6cdfe7ee05eb1bf168a1b59e82c8bf1879e08ba427004ba2dd554b window 500 level 0 triggers [] SHA 2ad66a0cf1a30071daa182dfc6f7835483bbb8f1b2788c3f440a27498449d28e
+RR25 cache replay 2022-01-26 OK 08a8c4572b61e5e2e9b225de486ccf528f96c98c42eabda9c231e22dc4bd6480
+2022-01-26 mkt-real-20220126-be8157c799f59055e32c3bb3eafcc1d2a53e09613f25841011367f7d2e96abe1 window 500 level 0 triggers [] SHA 6aafa29e1f5eced37c69b350bdab48eb1d9dea9f4b5ed3491d71bf4d200388ba
+RR25 cache replay 2022-05-06 OK aab20eec7af9183420c5cb5cd9f6cb084112adb025891e5473a463ff86911c7c
+2022-05-06 mkt-real-20220506-1a580b6de52bdb83a5156bd6a924af6727f1216224be7b13ef78c5ceaf9ee2ef window 500 level 2 triggers ['rr25_change'] SHA 81f2a03ffd5edf9d1c03adbdd919085d370dbc8e9cbf47ca56bafb31b8d3c784
+RR25 cache replay 2023-08-21 OK 9690d9951de86ab8d614912578b5e7b7c15d846ed6f0c7d48b2e44617b4b7fa6
+2023-08-21 mkt-real-20230821-13842634af8cb8e9a0a0c9157cfce24ed641b369256e8cde5cbe60681f2e878e window 500 level 3 triggers ['term_spread'] SHA 06a45809f0243712bb2a3dc9e2cf4b51c6101574ce94076f91fd668a03fab408
+RR25 cache replay 2026-11-27 OK 995abe51099ba8e4ba3c20fd6bca321317895eb0bf7aca878404898c1d3321d7
+2026-11-27 mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641 window 500 level 3 triggers ['rr25_change'] SHA aad63d43fb88489083f32b04bdd3e3c7d0072394967aa9aa0884e4095c01e672
+RR25 cache replay 2026-11-30 OK 232dd8aeb9e4ecd0f009be12f4cc357a02e82d3f82b679ae297de576dabe6d03
+2026-11-30 mkt-real-20261130-eba35abb53a21b72bcf0743d97b58e838523c053835d28b951449d10aa98ad0d window 500 level 2 triggers ['rr25_change'] SHA a79d0f5dfdec97c02b6dfbbff43269f1e741c81bf4bfccffad23f3330013f4ff
+{'base': [None, [], '持仓涉及异常区域', 6, 0], 'S02': [3, ['iv_deviation', 'rr25_change'], '净方向不利', 6, 14], 'S03': [3, ['iv_deviation', 'rr25_change'], '未直接受冲击', 6, 10], 'S04': [3, ['iv_deviation', 'term_spread'], '净方向不利', 6, 20], 'S05': [3, ['term_spread'], '未直接受冲击', 6, 1], 'S06': [3, ['concentration'], '仅敏感度压力', 6, 2], 'S07': [3, ['iv_deviation'], '净方向不利', 6, 75], 'S08': [3, ['iv_deviation', 'rr25_change', 'term_spread'], '净方向不利', 6, 27]}
+P02 第5腿 300 净方向不利 真实 2 情景 3 持仓总原值 -6224000.0 冲击局部 [('≤45D / 0.97≤K/S≤1.03', -747000.0, '不利'), ('46–90D / 0.97≤K/S≤1.03', -2610000.0, '不利'), ('46–90D / K/S<0.97', -1581000.0, '不利')]
+P02 第5腿 1500 净方向不利 真实 2 情景 3 持仓总原值 -4676000.0 冲击局部 [('≤45D / 0.97≤K/S≤1.03', -747000.0, '不利'), ('46–90D / 0.97≤K/S≤1.03', -2610000.0, '不利'), ('46–90D / K/S<0.97', -33000.0, '不利')]
+P02 第5腿 4500 净方向有利 真实 2 情景 3 持仓总原值 -806000.0 冲击局部 [('≤45D / 0.97≤K/S≤1.03', -747000.0, '不利'), ('46–90D / 0.97≤K/S≤1.03', -2610000.0, '不利'), ('46–90D / K/S<0.97', 3837000.0, '有利')]
+2022-02-09 mkt-real-20220209-3b80877890f1360414c79fc81ee36b30a0c224d182db005c6d00628064f499e0 window 500 level None triggers [] SHA 0fb79b89afef35b21c6baf135395e6ebb19af2893028f0163a9396d505e7e2a2
+{'base': [None, [], '市场分级不完整', 6, 0], 'S02': [None, [], '净方向不利', 6, 17], 'S03': [None, [], '未直接受冲击', 6, 20], 'S04': [None, [], '净方向不利', 6, 73], 'S05': [None, [], '未直接受冲击', 6, 1], 'S06': [None, [], '仅敏感度压力', 6, 2], 'S07': [None, [], '净方向不利', 6, 139], 'S08': [None, [], '净方向不利', 6, 73]}
+M08 manifest 155b8d683e61ea3ea42ced38fe059dade3a4ffe721ceba1042b077c1828d900a unchanged tasks 280 pass
+
+var\checks\m11-quant-v2\核验.py [21..46] SHA256 630d0ccbcb2dbc410f157ce1f6e9b822f6efd25bb249728394c12c9fc5c0e719
+    return {"version": "desk-v1", "portfolio": p, "base_data_id": s["data_id"], "scenario": sid,
+            "strength": "standard" if sid in (None,"S06") else "strong", "quantities": qty}
+
+def verify_port(s, p):
+    legs = [v for v in p["positions"] if v["quantity"]]
+    ids = [v["contract_id"] for v in legs if v["matched"]]
+    assert len(ids) == len(set(ids)) == p["mapped_count"]
+    rows = {r["contract_id"]:r for r in s["rows"]}
+    assert all(rows[x]["version"]=="M" and rows[x]["expiry"]>s["as_of"] for x in ids)
+    terms, by_term, atms = {}, {}, {}
+    for leg in legs:
+        if not leg["matched"]:
+            assert leg["contract_id"] is None and leg["note"] and leg["gamma"] is None
+            continue
+        cid, target, spot = leg["contract_id"],leg["target_days"],s["spot"]
+        quote = rows[cid]
+        assert quote["side"] == leg["side"] and quote["strike"] == leg["strike"]
+        assert terms.setdefault(target, leg["expiry"]) == leg["expiry"]
+        if leg["target_ratio"] == 1:
+            assert .97 <= leg["strike"]/spot <= 1.03
+            assert atms.setdefault(target, leg['strike']) == leg['strike']
+        else:
+            assert (leg["strike"] < spot if leg["side"] == "P" else leg["strike"] > spot)
+        keys = by_term.setdefault((target,leg["side"]),[])
+        keys.append((leg["target_ratio"],leg["strike"]))
+        for greek in ("delta","gamma","vega"):
+
+var\checks\m11-quant-v2\核验.py [79..122] SHA256 630d0ccbcb2dbc410f157ce1f6e9b822f6efd25bb249728394c12c9fc5c0e719
+assert len(brief)==9504 and len(coverage)==1188
+(out/"mapping.json").write_bytes(canonical(brief))
+cnt = Counter(row["pid"] for row in brief if row["complete"])
+print("dates",len(coverage),coverage[0]["day"],coverage[-1]["day"],"refs",sha(coverage),"months",dict(n_months))
+print("mapping",len(brief),"complete",sum(cnt.values()),dict(cnt),"partial",len(brief)-sum(cnt.values()),sha(brief),flush=True)
+print("examples",[next((r for r in brief if not r["complete"] and r["pid"]==p),None) for p in ("P02","P05","P08")])
+selected = ["2022-01-04","2022-01-26","2022-05-06","2023-08-21","2026-11-27","2026-11-30",
+            next(day for day,row in features.items() if not row["level"])]
+cases, taskcount = [], 0
+for day in selected:
+    s = load_snapshot(refs[day])
+    hist = [load_snapshot(refs[d]) for d in quant.history_slots(s,{d for d in refs if d<day}) if d in refs]
+    before = sha(s)
+    original = quant.assess(s,hist)
+    prep = q.prepare(s,hist)
+    raw = features[day]
+    assert str(original["alert_level"] if original["alert_level"] is not None else "") == raw["level"]
+    assert set(original["triggers"]) == set(filter(None, raw["triggers"].split(",")))
+    # 任意改写返回的前日合约数组后，下一次同日评估仍须逐字段相符。
+    cfg = choice(s,"P02","S02")
+    first = q.evaluate(s,[],cfg,prepared=prep)
+    loc = first["scenario"]["features"]["rr25_change"]["location"]
+    if loc:
+        before_mutation = sha(first)
+        loc["previous_put_contracts"].clear()
+        loc["previous_call_contracts"].clear()
+        replay = q.evaluate(s,[],cfg,prepared=prep)
+        assert sha(replay)==before_mutation and sha(first)!=before_mutation
+        print("RR25 cache replay",day,"OK",before_mutation)
+    tests = {}
+    for sid in (None,*q.SCENARIOS):
+        branch = []
+        for pid in (None, "P02","P03","P04","P08"):
+            r = q.evaluate(s,[],choice(s,pid,sid),prepared=prep)
+            taskcount += 1
+            for key in ("alert_level","triggers","features","quality_flags","baseline","calibration","_history_events"):
+                assert original[key] == r[key],(day,key)
+            p,sc = r["portfolio"],r["scenario"]
+            branch.append(sha(sc))
+            if pid is not None:
+                if p["degraded"] and p["mapped_count"]==p["active_count"]:
+                    assert p["scenario_pnl"] is None and p["scenario_direction"]=="方向待核实"
+                else:
+                    verify_port(s,p)
+E3 本轮改动和测试摘录。
+
+riskapp/desk_quant.py [1..10] SHA256 18aa9d6c30476c200815a0362d5351bd6893fed438cf1ace37d64682f126ba75
+"""真实交易日上的模拟持仓映射与局部压力测试。历史基线、市场截面和持仓独立计算。"""
+from collections import defaultdict
+from copy import deepcopy
+from datetime import date
+from decimal import Decimal
+from hashlib import sha256
+
+from riskapp import quant
+from riskapp.quant import _expiry_days, _number, _positive, _region
+from riskapp.risk_archive import canonical
+
+riskapp/desk_quant.py [43..51] SHA256 18aa9d6c30476c200815a0362d5351bd6893fed438cf1ace37d64682f126ba75
+def catalog():
+    portfolios = [{"id": pid, "name": name, "description": desc.replace("30 天", "次月")
+                   .replace("60 天及 90 天", "第三及第四个到期月").replace("各腿损益", "各腿敞口"),
+                   "quantities": [leg[3] for leg in legs]}
+                  for pid, (name, desc, legs) in _PRESETS.items()]
+    scenarios = [{"id": sid, "name": name, "description": desc, "strengths": list(_strengths(sid)),
+                  "strength_labels": _strengths(sid)} for sid, (name, desc, _) in SCENARIOS.items()]
+    return {"portfolios": portfolios, "scenarios": scenarios}
+
+
+riskapp/desk_quant.py [165..242] SHA256 18aa9d6c30476c200815a0362d5351bd6893fed438cf1ace37d64682f126ba75
+        left = d in near and r["side"] == "P" and r["strike"] < spot
+        right = d in near and r["side"] == "C" and r["strike"] > spot
+        points = 0
+        if sid == "S06" and center:
+            if any(_number(r.get(k)) for k in ("gamma", "vega")):
+                factors[cid] = 100
+            else:
+                skipped.append(cid)
+        elif sid in ("S02", "S03"):
+            points = primary if (left if sid == "S02" else right) else 0
+        elif sid in ("S04", "S08"):
+            points = primary if d <= 45 else 0
+            if sid == "S08" and left:
+                points += wing
+        elif sid == "S05" and center and r["side"] == "C":
+            points = primary
+        elif sid == "S07":
+            points = primary
+        if points:
+            if _positive(r.get("iv")):
+                shocks[cid] = points / 100
+            else:
+                skipped.append(cid)
+    issue = None if shocks or factors else "所选冲击区域无可用合约"
+    return shocks, factors, sorted(skipped), issue
+
+
+def _scenario(snapshot, months, sid, strength, days, events, real):
+    if sid is None:
+        return None
+    shocks, factors, skipped, issue = _bump(snapshot, months, sid, strength)
+    rows = []
+    for original in snapshot["rows"]:
+        row = dict(original)
+        cid = row["contract_id"]
+        if cid in shocks:
+            row["iv"] += shocks[cid]
+        if cid in factors:
+            for field in ("gamma", "vega"):
+                if _number(row.get(field)):
+                    row[field] *= factors[cid]
+        rows.append(row)
+    # 用相同真实日历、昨日截面和历史分布对照，仅将当天截面替换为反事实副本。
+    result = quant._score(quant._day({**snapshot, "rows": rows}), days, events)
+    flags = list(result["quality_flags"])
+    if issue:
+        flags.append("scenario_unavailable")
+        result.update(alert_level=None, triggers=[])
+        result["features"] = {k: {**quant._feature(), "unit": quant.UNIT[k]} for k in FEATURE_NAMES}
+    if skipped:
+        flags.append("scenario_partial_greeks" if sid == "S06" else "scenario_partial_iv")
+    changes = []
+    for key, title in FEATURE_NAMES.items():
+        a, b = real["features"][key]["level"], result["features"][key]["level"]
+        if a != b:
+            def label(level):
+                return "未定级" if level is None else str(level) + " 级"
+            changes.append(f"{title} {label(a)} → {label(b)}")
+    if not changes and not issue:
+        changes.append("与原日相比，各指标分级保持不变。")
+    if issue:
+        changes.insert(0, issue)
+    if skipped:
+        field = "Gamma 和 Vega" if sid == "S06" else "IV"
+        changes.append(f"{len(skipped)} 份目标合约 {field} 缺失，未施加冲击，保留原有缺口。")
+    strength_label = _strengths(sid)[strength]
+    return {
+        "id": sid, "strength": strength, "source": "simulated", "base_data_id": snapshot["data_id"],
+        "name": SCENARIOS[sid][0], "description": SCENARIOS[sid][1] + "，" + strength_label,
+        "strength_label": strength_label, "quality_flags": flags, "degraded": bool(flags),
+        # RR25 的前日插值合约来自缓存网格，整个特征树必须属于当前调用。
+        "changes": changes, "features": deepcopy(result["features"]), "triggers": result["triggers"],
+        "alert_level": result["alert_level"], "shocks": shocks, "greek_factors": factors,
+        "affected_count": len(shocks) + len(factors), "skipped_contracts": skipped,
+        "assumption": "【模拟情景】使用原日之前的真实历史与原日历。"
+                      + ("仅调整指定合约的 Gamma、Vega，保持 IV 与 Delta 不变。"
+                         if sid == "S06" else "仅调整有效 IV，固定 Delta、Gamma 和 Vega。")
+                      + "仅作压力对照，不回写真实市场或案例库。",
+
+riskapp/desk_quant.py [256..277] SHA256 18aa9d6c30476c200815a0362d5351bd6893fed438cf1ace37d64682f126ba75
+        missing.append("缺有效乘数")
+    region = _region(dte, row["strike"], spot) if row else "未匹配"
+    shock = None
+    base_iv = row.get("iv") if _positive(row.get("iv")) else None
+    factor = 1
+    if scenario and row:
+        factor = scenario["greek_factors"].get(cid, 1)
+        if base_iv is not None:
+            shock = scenario["shocks"].get(cid, 0.)
+        if cid in scenario["skipped_contracts"] and scenario["id"] != "S06":
+            missing.append("缺 IV，无法施加冲击")
+    leg = {"contract_id": cid, "target_days": term, "target_ratio": ratio,
+           "target_strike": ratio * spot if _positive(spot) else None, "days": dte,
+           "expiry": row.get("expiry"), "side": side, "strike": row.get("strike"),
+           "quantity": qty, "multiplier": multiplier, "region": region, "bucket": region,
+           "base_iv": base_iv, "iv": base_iv + shock if shock is not None else base_iv,
+           "iv_shock": shock, "greek_factor": factor, "matched": bool(row), "scenario_pnl": None,
+           "vega_raw": row.get("vega")}
+    for greek in ("delta", "gamma", "vega"):
+        if row and not _number(row.get(greek)):
+            missing.append("缺 " + greek.capitalize())
+        leg[greek] = row[greek] * count if count is not None and _number(row.get(greek)) else None
+
+riskapp/desk_quant.py [327..367] SHA256 18aa9d6c30476c200815a0362d5351bd6893fed438cf1ace37d64682f126ba75
+def _direction(active, scenario):
+    """同到期、同类、同区域且同冲击的腿先抵销。只判断方向，不把原值解释为人民币。"""
+    if scenario is None:
+        return None, [], []
+    if not scenario["affected_count"] or any(not x["matched"] for x in active):
+        return "方向待核实", ["冲击范围或持仓合约不完整。"], []
+    if scenario["id"] == "S06":
+        count = sum(x["greek_factor"] != 1 for x in active)
+        return "仅敏感度压力", [f"{count} 腿的 Gamma 与 Vega 受影响。未设置 IV 冲击。"], []
+    groups = defaultdict(list)
+    incomplete = False
+    for leg in active:
+        if leg["contract_id"] in scenario["skipped_contracts"]:
+            incomplete = True
+        elif leg["iv_shock"]:
+            key = leg["expiry"], leg["side"], leg["region"], leg["iv_shock"]
+            groups[key].append(leg)
+    details, changes, scores = [], [], []
+    for (expiry, side, region, shock), legs in sorted(groups.items()):
+        # 逐腿用原始十进制值抵销，防止 0.12 + 0.16 - 0.28 的浮点残差误报。
+        net = (sum(Decimal(str(x["vega_raw"])) * Decimal(str(x["multiplier"])) * x["quantity"] for x in legs)
+               if all(x["vega"] is not None for x in legs) else None)
+        effect = None if net is None else net * Decimal(str(shock))
+        if effect is None:
+            incomplete = True
+        else:
+            scores.append(effect)
+        state = "待核实" if effect is None else "不利" if effect < 0 else "有利" if effect > 0 else "抵销"
+        side_label = "认沽" if side == "P" else "认购"
+        changes.append(f"{expiry} {side_label} {region}，IV {shock*100:+g} 个百分点，{len(legs)} 腿合计{state}。")
+        details.append({"expiry": expiry, "side": side, "bucket": region, "iv_shock": shock,
+                        "net_vega": float(net) if net is not None else None,
+                        "direction": state, "contracts": [x["contract_id"] for x in legs]})
+    if incomplete:
+        return "方向待核实", ["受冲击持仓缺少 IV、乘数或 Vega，不能判定整个组合方向。", *changes], details
+    if not groups:
+        return "未直接受冲击", ["持仓未命中本次有效 IV 冲击，仍需单独查看原有敞口。"], []
+    total = sum(scores)
+    state = "净方向不利" if total < 0 else "净方向有利" if total > 0 else "净影响抵销"
+    return state, changes, details
+
+
+riskapp/desk_quant.py [461..490] SHA256 18aa9d6c30476c200815a0362d5351bd6893fed438cf1ace37d64682f126ba75
+def prepare(snapshot, history):
+    """只缓存原日与此前历史。预览切换组合或情景时，不重复计算 650 天。"""
+    _validate_base(snapshot)
+    days, events = quant._prepare_baseline(snapshot, history)
+    market = quant._assess_current({**snapshot, "positions": []}, days, events, "comprehensive", False)
+    return {"digest": sha256(canonical(snapshot)).hexdigest(), "market": market,
+            "days": days[-quant.WINDOW:], "events": events[-quant.WINDOW:]}
+
+
+def evaluate(snapshot, history, choice, *, prepared=None):
+    _validate(snapshot, choice)
+    if prepared is None:
+        prepared = prepare(snapshot, history)
+    elif prepared["digest"] != sha256(canonical(snapshot)).hexdigest():
+        raise ValueError("缓存与当前真实快照不符")
+    market = deepcopy(prepared["market"])
+    months = _months(snapshot)
+    scenario = _scenario(snapshot, months, choice["scenario"], choice["strength"],
+                         prepared["days"], prepared["events"], market)
+    market.update(workbench=deepcopy(choice), scenario=scenario,
+                  portfolio=_portfolio(snapshot, choice, months, market, scenario))
+    return market
+
+tests/test_desk_quant.py [63..91] SHA256 c6141c6b060542c7eb853cd9f0e61c669cf68d1fe6ee92c633bd5bfc55373f79
+    def test_market_and_cache_unchanged(self):
+        original = deepcopy(self.snap)
+        before = deepcopy(self.baseline)
+        actual = quant.assess(self.snap, self.history)
+        for scene in desk.catalog()["scenarios"]:
+            for strength in scene["strengths"]:
+                with self.subTest(scene=scene["id"], strength=strength):
+                    r = self.run_choice("P02", scene["id"], strength)
+                    for k in ("features", "quality_flags", "alert_level", "triggers", "baseline", "_history_events"):
+                        self.assertEqual(actual[k], r[k])
+                    self.assertEqual(r["scenario"]["source"], "simulated")
+                    self.assertEqual(r["source"], "real")
+                    self.assertEqual(len(r["scenario"]["features"]), 5)
+                    self.assertNotIn("_history_events", r["scenario"])
+                    self.assertTrue(r["scenario"]["affected_count"])
+                    self.assertIsNone(r["portfolio"]["scenario_pnl"])
+                    self.assertNotIn("budget", r["portfolio"])
+                    loc = r["scenario"]["features"]["rr25_change"]["location"]
+                    prior = deepcopy(loc)
+                    for field in ("previous_call_contracts", "previous_put_contracts"):
+                        self.assertTrue(loc[field])
+                        loc[field].clear()
+                    replay = self.run_choice("P02", scene["id"], strength)
+                    self.assertEqual(replay["scenario"]["features"]["rr25_change"]["location"], prior)
+                    r["features"]["curvature"]["location"]["contracts"].clear()
+                    r["_history_events"][0].clear()
+        self.assertEqual(self.baseline, before)
+        self.assertEqual(self.snap, original)
+
+
+tests/test_desk_quant.py [191..215] SHA256 c6141c6b060542c7eb853cd9f0e61c669cf68d1fe6ee92c633bd5bfc55373f79
+    def test_s08_multi_amplitude_cancellation_and_reversal(self):
+        snap = deepcopy(self.snap)
+        base = date.fromisoformat(snap["as_of"])
+        for row in snap["rows"]:
+            if date.fromisoformat(row["expiry"]) == base + timedelta(days=30):
+                row["expiry"] = str(base + timedelta(days=50))
+            row["vega"] = .0001
+        for legs, expected in (([-1, 1, 1], "净影响抵销"), ([-2, 1, 2], "净方向不利")):
+            cfg = settings(snap, "P01", "S08", "strong", legs + [0, 0, 0])
+            p = desk.evaluate(snap, [], cfg)["portfolio"]
+            self.assertEqual([x["iv_shock"] for x in p["positions"][:3]], [.28, .16, .12])
+            self.assertGreater(p["vega"], 0)
+            self.assertEqual(p["scenario_direction"], expected)
+
+    def test_s06_both_sensitivities_missing(self):
+        snap = deepcopy(self.snap)
+        for r in snap["rows"]:
+            if r["strike"] == 3:
+                r["gamma"] = r["vega"] = None
+        branch = desk.evaluate(snap, [], settings(snap, "P04", "S06"))["scenario"]
+        self.assertEqual(branch["affected_count"], 0)
+        self.assertEqual(len(branch["skipped_contracts"]), 2)
+        self.assertIn("scenario_partial_greeks", branch["quality_flags"])
+        self.assertIsNone(branch["alert_level"])
+
+
+riskapp/quant.py [339..355] SHA256 843e9232d3ee4c964a3a27d8b93b08c00d23f60ccd80ffe2534bff39beac30bf
+        term["change"] = spread - prev["spread"]
+    if day["rr"] is not None and prev["rr"] is not None:
+        change = day["rr"] - prev["rr"]
+        rr25 = _feature(change, "call_wing" if change >= 0 else "put_wing", {
+            "tenor_days": 30, "current_rr25": day["rr"], "previous_rr25": prev["rr"],
+            "previous_day": prev["as_of"], "call_iv": grid[30,"call25"][0],
+            "put_iv": grid[30,"put25"][0], "call_contracts": grid[30,"call25"][1],
+            "put_contracts": grid[30,"put25"][1], "previous_call_iv": prev["grid"][30,"call25"][0],
+            "previous_put_iv": prev["grid"][30,"put25"][0], "previous_call_contracts": prev["grid"][30,"call25"][1],
+            "previous_put_contracts": prev["grid"][30,"put25"][1]})
+    return term, rr25
+
+
+def _score(day, past, earlier):
+    past, earlier = past[-WINDOW:], earlier[-WINDOW:]
+    if len(past) != len(earlier):
+        raise ValueError("历史截面与指标时间轴长度不一致")
+
+riskapp/quant.py [381..421] SHA256 843e9232d3ee4c964a3a27d8b93b08c00d23f60ccd80ffe2534bff39beac30bf
+    valid = [item["level"] for item in features.values() if item["level"] is not None]
+    level = max(valid) if len(valid) == len(FEATURES) else None
+    triggers = [k for k, v in features.items() if level and v["level"] == level]
+    return {"as_of": day["as_of"], "data_id": day["data_id"], "source": day["source"],
+            "alert_level": level, "features": features, "triggers": triggers, "quality_flags": flags,
+            "baseline": {"start": past[0]["as_of"] if past else None,
+                         "end": past[-1]["as_of"] if past else None, "count": len(past),
+                         "iv_start": past[-IV_WINDOW:][0]["as_of"] if past else None,
+                         "iv_count": min(len(past), IV_WINDOW)}}
+
+
+def _default_positions(snapshot):
+    spot = snapshot.get("spot")
+    if not _positive(spot):
+        return []
+    today = date.fromisoformat(snapshot["as_of"])
+    candidates = [r for r in snapshot["rows"] if (_expiry_days(r.get("expiry"), today) or 0) > 0
+                  and _positive(r.get("strike")) and _positive(r.get("multiplier"))]
+    def proximity(row):
+        days = (date.fromisoformat(row["expiry"]) - today).days
+        return abs(days - 30), abs(row["strike"] / spot - 1), str(row["contract_id"])
+    result = []
+    for side, quantity in (("C", 2), ("P", -1)):
+        contracts = [r for r in candidates if r.get("side") == side]
+        if contracts:
+            result.append({"contract_id": min(contracts, key=proximity)["contract_id"], "quantity": quantity})
+    return result
+
+
+def _portfolio(snapshot):
+    if snapshot.get("simulation"):
+        from riskapp.sim_positions import evaluate_positions
+        return evaluate_positions(snapshot)
+    lookup = {r["contract_id"]: r for r in snapshot["rows"]}
+    holdings = snapshot["positions"] if "positions" in snapshot else _default_positions(snapshot)
+    step = snapshot.get("vega_iv_step")
+    if step is None:
+        step = {"per_iv_point": .01, "per_iv_decimal": 1.0}.get(snapshot.get("vega_unit"))
+    if step is None and snapshot["source"] == "simulated":
+        if "小数变动 1.0" in snapshot.get("units", {}).get("vega", ""):
+            step = 1.0
+结束。请仅复核 Q4 阻断项、此次可选项采纳情况并给本次量化总裁决。

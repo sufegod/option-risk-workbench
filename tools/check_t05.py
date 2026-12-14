@@ -126,7 +126,7 @@ def check_case_rules():
     days = ["2026-01-" + day for day in ("05", "06", "07", "08", "09", "12", "13", "14", "15", "16", "19", "20")]
 
     def event(date, percentile, name="rr25_change", direction="put_wing", level=2):
-        return {"as_of": date, "data_id": "fixture-" + date, "alert_level": level,
+        return {"as_of": date, "data_id": "fixture-" + date, "alert_level": level, "source": "simulated",
                 "triggers": [name], "features": {name: {"value": -.10, "direction": direction,
                                                          "percentile": percentile, "location": "30D"}}}
 

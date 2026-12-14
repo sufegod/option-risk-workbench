@@ -48,13 +48,13 @@ class ApiBoundaries(unittest.TestCase):
 
     def test_public_catalog_and_cross_links(self):
         catalog=self.client.get("/api/skills").json()
-        self.assertEqual([r["id"] for r in catalog],["comprehensive","surface","portfolio","report"])
+        self.assertEqual([r["id"] for r in catalog],["comprehensive","surface","greeks","portfolio","case_review","report"])
         self.assertTrue(all(not (set(r) & {"body","reference","keywords"}) for r in catalog))
         full=tool_directory([{"name":n} for n in (REPORT,CASE,RISK,MARKET)])
         self.assertEqual(len(full),4)
         for tool in full:
             self.assertEqual(tool["skills"],[s["id"] for s in catalog if tool["name"] in s["tools"]])
-        self.assertEqual(full[2]["skills"],["comprehensive"])
+        self.assertEqual(full[2]["skills"],["comprehensive","case_review"])
         self.assertEqual([r["name"] for r in tool_directory([{"name":MARKET}])],[MARKET])
 
 
@@ -113,17 +113,19 @@ class SkillBehavior(unittest.IsolatedAsyncioTestCase):
     async def test_user_goal_and_unrelated_alert_merge_once(self):
         r,calls,tools=await self.exercise("combined","只看期限利差","surface",True)
         self.assertEqual(tools,[MARKET,RISK,CASE,REPORT])
-        self.assertEqual(r["skills"],["comprehensive","report","surface","portfolio"])
+        self.assertEqual(r["skills"],["comprehensive","report","surface","greeks","case_review"])
         self.assertIn("用户",r["skill_reasons"]["surface"])
-        self.assertIn("单项异常",r["skill_reasons"]["portfolio"])
-        self.assertNotIn("集中度与模拟组合",calls["plan"]["skills"])
-        self.assertIn("集中度与模拟组合",str(calls["report"]["evidence"]))
+        self.assertIn("单项异常",r["skill_reasons"]["greeks"])
+        self.assertNotIn("标准合约截面集中度",calls["plan"]["skills"])
+        self.assertIn("标准合约截面集中度",str(calls["report"]["evidence"]))
         self.assertEqual(r["risk"]["alert_level"],3)
         self.assertEqual(r["risk"]["triggers"],["concentration"])
-        self.assertEqual([h["skill"] for h in r["highlights"]],["surface","portfolio"])
+        self.assertEqual([h["skill"] for h in r["highlights"]],["surface","greeks","case_review"])
 
     async def test_single_modes_and_combined_decision(self):
-        for mode, text, expected in (("surface","曲面指标口径",[MARKET,RISK]),("portfolio","集中度与模拟组合",[MARKET,RISK]),
+        for mode, text, expected in (("surface","曲面指标口径",[MARKET,RISK]),("portfolio","模拟组合与情景影响",[MARKET,RISK]),
+                                    ("greeks","标准合约截面集中度",[MARKET,RISK]),
+                                    ("case_review","相似风险事件的边界",[MARKET,RISK]),
                                     ("report","单日风险报告",[MARKET,RISK,REPORT])):
             r,calls,tools=await self.exercise(mode,mode=mode)
             self.assertEqual(r["skills"],[mode])

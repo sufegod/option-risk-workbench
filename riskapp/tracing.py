@@ -117,7 +117,11 @@ class TraceStore:
             rows = db.execute(
                 """SELECT trace_id,status,model,created_at,updated_at,report_path,inputs,elapsed_ms,tokens,
                           json_extract(result,'$.model') AS result_model,
-                          json_extract(result,'$.risk.simulation.degraded') AS degraded
+                          (coalesce(json_extract(result,'$.risk.simulation.degraded'),0)
+                           OR coalesce(json_extract(result,'$.risk.portfolio.degraded'),0)
+                           OR coalesce(json_extract(result,'$.risk.scenario.degraded'),0)
+                           OR (json_type(result,'$.risk.workbench')='object'
+                               AND json_array_length(result,'$.risk.quality_flags')>0)) AS degraded
                    FROM tasks WHERE inputs!='{}' ORDER BY created_at DESC, trace_id LIMIT ?""",
                 (max(1, min(500, limit)),))
             return [{**dict(row), "inputs": json.loads(row["inputs"]), "degraded": bool(row["degraded"])}
