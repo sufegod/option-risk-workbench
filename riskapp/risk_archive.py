@@ -101,6 +101,8 @@ FEATURE_NAMES = {"iv_deviation":"IV 历史偏离", "rr25_change":"RR25 偏斜变
                  "curvature":"局部曲率", "concentration":"Gamma／Vega 截面集中度"}
 CASE_NAMES = {"matched":"已匹配", "no_match":"无相似案例", "no_alert":"无预警，跳过检索",
               "unavailable":"案例服务不可用", "unevaluable":"缺少正式等级", "not_requested":"未请求"}
+POSITION_STATUS = {"normal": "正常", "notice": "提示", "breach": "超限", "unavailable": "无法评估"}
+STRENGTH_NAMES = {"standard": "标准", "light": "轻度", "medium": "中度", "strong": "重度"}
 
 
 def display(v):
@@ -113,18 +115,79 @@ def display(v):
     return str(v)
 
 
+def _simulation_detail(doc):
+    sim, p = doc["simulation"], doc["portfolio"]
+    lines = [
+        "## 【模拟测试】局部波动率冲击与持仓影响", "",
+        f'【模拟数据】{sim["scenario"]} {sim["scenario_name"]}（{STRENGTH_NAMES[sim["strength"]]}） · '
+        f'【模拟持仓】{sim["portfolio"]} {sim["portfolio_name"]} · '
+        + ("临时试算，未计入标准回归。" if sim["custom"] else "标准预设。"),
+        f'模拟持仓状态为 **{POSITION_STATUS[p["status"]]}**。' + " ".join(p["reasons"]),
+        f'教学本金 {p["capital"]:,.0f} 元，单次损失预算 {p["budget_rate"]:.0%}（{p["budget"]:,.0f} 元）。'
+        f'使用率达到 {p["notice_at"]:.0%} 提示，达到 100% 超限。'
+        '预算只比较模拟净损失，独立于市场分级。Gamma 单列，不计入一阶波动率损益。',
+        f'测试输入版本 {sim["version"]}，教学规则 {p["policy_id"]}。案例只在同源模拟历史中检索。'
+    ]
+    if sim["degraded"]:
+        lines += ["【降级数据】部分数据不足，不以零替代缺失值。"
+                  + ("标准合约 Gamma 缺失，截面集中度及正式市场等级留空。"
+                     if "missing_concentration" in doc["quality_flags"] else "详见质量标记。")]
+    if check := sim.get("check"):
+        def grade(value):
+            return "留空" if value is None else f"{value} 级"
+        expected = check["expected"]
+        lines += [f'标准用例 {check["suite"]} / {check["id"]}，比对{"通过" if check["passed"] else "失败"}。'
+                  f'预期市场等级 {grade(expected["level"])}，持仓状态{POSITION_STATUS[expected["status"]]}，'
+                  f'模拟损益 {expected["scenario_pnl"]:,.2f} 元。' + " ".join(check["errors"])]
+    lines.extend(["", "### 分区域持仓归因", "",
+                  "占比按持仓腿的绝对贡献计算，与标准合约截面占比分列。"])
+    for row in p["buckets"]:
+        shares = [("缺失" if x is None else f"{x:.2%}") for x in (row["gamma_share"], row["vega_share"])]
+        lines.append(f'- {row["bucket"]}，{row["count"]} 笔，Gamma 占比 {shares[0]}，Vega 占比 {shares[1]}，'
+                     f'模拟损益 {display(row["scenario_pnl"])} 元。')
+    lines.extend(["", "### 逐腿局部冲击", "",
+                  "按绝对损益排序的主要贡献合约为 " + ("、".join(p["main_contributors"]) or "无") + "。", "",
+                  "| 模拟合约 | 剩余天数 | 行权价 | 张数 | 乘数 | 正常 IV | 场景 IV | 变化（百分点） | Gamma | Vega | 损益（元） |",
+                  "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
+    for leg in p["positions"]:
+        def value(key, fmt):
+            return format(leg[key], fmt) if leg.get(key) is not None else "缺失"
+        shock = leg.get("iv_shock")
+        delta = f"{shock*100:+.5f}" if shock is not None else "缺失"
+        lines.append(f'| {leg["contract_id"]} | {leg["days"]} | {leg["strike"]} | {leg["quantity"]} | '
+                     f'{display(leg["multiplier"])} | {value("base_iv",".5%")} | {value("iv",".5%")} | {delta} | '
+                     f'{value("gamma",".4f")} | {value("vega",".4f")} | {value("scenario_pnl",".2f")} |')
+    return lines
+
+
 def as_markdown(doc: dict) -> str:
     grade = "不可评估" if doc["alert_level"] is None else f'{doc["alert_level"]} 级'
     kind = "真实市场" if doc["source"] == "real" else "模拟场景"
     parts = ["# 50ETF 期权风险分析", "", f'{doc["as_of"]} · {kind} · {grade}', "",
              doc["summary"], "", "## 触发依据", "",
              "触发项：" + ("、".join(FEATURE_NAMES.get(s,s) for s in doc["triggers"]) or "无"), ""]
+    if sim := doc.get("simulation"):
+        parts[0] = "# 【模拟测试】" + ("【降级数据】" if sim["degraded"] else "") + "50ETF 期权风险分析"
+    if doc.get("rule_version") == "50etf-daily-v4":
+        base = doc["baseline"]
+        parts.extend(["## 分级口径", "",
+                      "IV 节点取此前 60 个交易日，至少 40 个有效观测且 MAD 非零。"
+                      "五项分位取此前完整 500 个交易日，每条序列至少 250 个有效观测。"
+                      "缺失不补零，不从窗外递补。历史分位只计严格小于当日比较值的观测。",
+                      "90%、95%、99% 为单项分级下限。五项均有等级才取最高值，保留并列非零触发项。"
+                      "单项 99% 阈值不代表综合 3 级预警率为 1%。",
+                      f'本次分位窗口 {base["start"] or "缺失"} 至 {base["end"] or "缺失"}，'
+                      f'共 {base["count"]} 个交易日。', "", "## 指标明细", ""])
     for key, ft in doc["features"].items():
         location = ft.get("location")
         if key == "concentration" and ft.get("coverage"):
             location = location["region"] if location else None
         parts.append(f'- {FEATURE_NAMES.get(key,key)}：{display(ft.get("value"))}，等级 {display(ft.get("level"))}，'
                      f'位置 {display(location)}。')
+        if doc.get("rule_version") == "50etf-daily-v4":
+            basis = {"change": "利差日变化幅度", "spread": "利差倒挂水平"}.get(ft.get("ranking_basis"), "指标强度")
+            pct = "缺失" if ft["percentile"] is None else f'{ft["percentile"]:.2%}'
+            parts.append(f'  {basis}分位 {pct}，历史有效观测 {ft["baseline_count"]} 个。')
     concentration = doc["features"].get("concentration", {})
     if "coverage" in concentration:
         counts = concentration["coverage"]
@@ -139,14 +202,31 @@ def as_markdown(doc: dict) -> str:
         parts.append(f'- {item["as_of"]}，{FEATURE_NAMES.get(item["indicator"],item["indicator"])}，'
                      f'方向 {item["direction"]}，分位距离 {display(item["distance"])}。')
     portfolio = doc["portfolio"]
+    pnl = portfolio.get("scenario_pnl")
+    rendered_pnl = f"{pnl:,.2f}" if doc.get("simulation") and pnl is not None else display(pnl)
     parts.extend(["", "## 模拟持仓及情景损益", "", portfolio.get("assumption","带符号模拟持仓"),
                   f'组合 Gamma：{display(portfolio.get("gamma"))}。组合 Vega：{display(portfolio.get("vega"))}。',
-                  f'一阶情景损益（元）：{display(portfolio.get("scenario_pnl"))}。'])
+                  f'一阶情景损益（元）：{rendered_pnl}。'])
     if portfolio.get("limitation"):
         parts.append(portfolio["limitation"])
-    for position in portfolio.get("positions", []):
+    if doc.get("simulation"):
+        parts.extend(["", *_simulation_detail(doc)])
+    for position in ([] if doc.get("simulation") else portfolio.get("positions", [])):
         parts.append(f'- 合约 {position["contract_id"]}，模拟持仓 {position["quantity"]} 张，'
                      f'IV 冲击 {display(position.get("iv_shock"))}，情景损益 {display(position.get("scenario_pnl"))} 元。')
+    if analysis := doc.get("analysis"):
+        parts.extend(["", "## 分析重点", "", analysis["intent"], ""])
+        for section in analysis["highlights"]:
+            parts.extend(["### " + section["title"], "", section["text"], ""])
+        parts.extend(["## 模型与调用", "",
+                      f'厂商 {analysis["provider"]}，请求模型 {analysis["requested_model"]}，'
+                      f'推理档位 {analysis.get("reasoning_effort") or "未记录"}。',
+                      f'共 {display(analysis["tokens"])} tokens，模型调用共 {display(analysis["latency_ms"])} ms。'])
+        for call in analysis["model_calls"]:
+            parts.append(f'- {call["stage"]}，接口返回模型 {call.get("actual_model") or "未提供"}，'
+                         f'{display(call["total_tokens"])} tokens，{display(call["latency_ms"])} ms。')
+        for skill in analysis["skills"]:
+            parts.append(f'- {skill} · {analysis["skill_reasons"][skill]}')
     parts.extend(["","## 模型解释","",doc["narrative"],"","## 数据与追溯","",
                   "质量标记：" + ("、".join(doc["quality_flags"]) or "无"),
                   f'数据来源：{doc["provider"]}', f'规则版本：{doc.get("rule_version","未记录")}',

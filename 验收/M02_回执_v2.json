@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "d0073252-06c1-4b52-a6b3-259307a12985",
+  "status": "SUCCESS",
+  "response": "**M02 业务工具精简（T03）第2轮补证独立验收意见**\n\n仅依随附源码、`result.json`、Uvicorn 日志、SQLite 全表及 SHA-256 核查，首轮阻断 B1–B4 均已闭环，按四项标准逐项裁决如下：\n\n**标准1：通过**\n- **依据**：正式 `config/gateway.yaml` 白名单与 `service_plugins.py`、`services.py` 均已移除 `inspect_service`，仅保留四项业务工具；`check_t03.py` 仅替换随机端口并断言白名单未改（B2 闭环）。`startup_directory`、`discovery.tools`、`/api/gateway/tools` 及 `/api/gateway/refresh` 均仅含该四项；`removed` 证实四服务原名经网关拒返“工具不在白名单”（`trace_events` #3–6 为 `tool/denied`），直连拒返“业务服务未注册此工具”。\n- **阻断/可选**：均无。\n\n**标准2：通过**\n- **依据**：`services.py` 将原诊断改为本机 `GET /internal/health`（`stack.log`/`local_bindings` 证实6进程仅绑 `127.0.0.1`），受 `ServiceAuth`（`RISK_SERVICE_KEY`）鉴权且带 `Cache-Control: no-store`。`health` 显示四服务无/错/外层凭证均 `401`，内层凭证 `200` 返 `status/service/pid`，四服务 PID（39576/39704/39908/39696）互异且与 `processes`、`stack.log`、`uvicorn_pids` 逐一吻合。`gateway.py` 强制下游路径 `/mcp` 且无健康转发路由；`no_forward` 实测 Web `404/404`、网关无/内层凭证 `401`、外层凭证 `404`；`invalid_route` 改配指向 `/internal/health` 返 `400` 且目录不变。`run_stack.py` 剔除 Web 的 `RISK_SERVICE_KEY`，同 PID 记录的 `processes.web` 为 `has_service_key:false, has_gateway_key:true`（PID 40076 对齐日志，B1 闭环）。\n- **阻断/可选**：均无。\n\n**标准3：通过**\n- **依据**：模拟样本（56条合约、无历史输入）置于独立 `data_dir`；`allowed_calls` 与 `restored_call` 经 `verified_call` 以同一 `same_request` 对真实 `market__get_iv_surface`、`risk__assess_market` 校验网关转发与直连，9字段 `fields_equal` 全 `true` 且 SHA-256 完全一致（`2fc9703f…`、`a645c02f…`）；无历史基线时正式等级留空符合 `business_tools.py` 预期（B4 闭环）。`AliasFixture`/`alias_check` 在独立配置、端口（`fixture.log`: 63575–63577）、库与进程（PID 40664/37516）将两真实函数重命名为 `sample`，经正式网关路由为 `market__sample`/`risk__sample`，`isolated_aliases` 证实 PID 互异、摘要不同且与直连全字段及 SHA-256 一致，正式路径无该别名。\n- **阻断/可选**：无阻断；可选在 `allowed_calls` 增列脱敏 `row_count`/`alert_level`/`quality_flags` 便于离线直读。\n\n**标准4：通过**\n- **依据**：延续外层网关与管理共用 `GATEWAY_API_KEY`、内层四服务独立 `RISK_SERVICE_KEY`（无第三密钥，脚本断言二者不等）。`auth_checks`（6入口×3类共18项，含跨层互拒）均 `401` + `invalid_service_key`（B3 闭环）。写盘禁用 `risk` 后未授权刷新 `401` 且 `directory_after_unauthorized_refresh` 仍含四项；合法刷新 `200` 后 `risk` 变 `disabled` 且调用报“当前目录中没有可用的目标服务”；恢复并合法刷新 `200` 后目录恢复且 `restored_call` 通过。SQLite 全表显示 `tasks` 主任务 `completed`（8266ms），`trace_events` #3–16 按序落库4次拒绝、2次成功、6次鉴权拒绝、1次禁用失败与1次恢复成功。\n- **阻断/可选**：无阻断；可选优化：1）`tasks` 全表中网关对无 `X-Trace-ID` 的401请求（#1–2）生成的 `gateway-*` 占位行长期滞留 `running`，建议解耦或置终态以免干扰 `/api/tasks`；2）`app.py` 的 `/api/gateway/refresh` 仅捕 `GatewayError`，而 `GatewayClient.refresh()` 遇网关 `400` 抛 `HTTPStatusError`，建议统一转 `GatewayError`。\n\n**复测方法**\n1. 项目根目录执行 `.venv/Scripts/python.exe -X utf8 tools/check_t03.py`，核验退出码 `0` 及新目录 `var/checks/t03-<id>/`。\n2. 核对文件 SHA-256；校验 `result.json` 目录仅4项、`removed` 8项均拒、`no_forward` 为 `404/404/401/404/401`、`invalid_route` 返 `400` 且目录不变、`processes.web.has_service_key` 为 `false`。\n3. 对照 `health`/`processes`/`stack.log` 与 `isolated_aliases`/`fixture.log` 的 PID；核验 `auth_checks`（18项）与 `health.*.rejected`（12项）全 `401`，转发与直连 `fields_equal` 全 `true` 且 SHA-256 相等；只读核对新 SQLite 双表14条主事件时序。\n\n**业务总裁决：通过**\n四项标准全部通过，首轮 B1–B4 已闭环且无阻断项，确认联调工具已彻底从 MCP 移除并安全保留独立本地诊断与隔离同名路由验证能力；可选项留待后续迭代。M03 UI 详情及 M04–07 综合金融工作流另行审查。\n",
+  "usage": {
+    "input_tokens": 44970,
+    "output_tokens": 18556,
+    "thinking_tokens": 17000,
+    "cache_read_tokens": 0,
+    "total_tokens": 63526
+  },
+  "duration_seconds": 131.9370003,
+  "num_turns": 1,
+  "input_sha256": "a3a5579957eff833e1e5485073b46b5663f8e30f84f2df65d491a8d7aebb013f",
+  "received_at": "2026-12-14T05:40:39.585508+00:00"
+}

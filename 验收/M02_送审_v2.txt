@@ -1,0 +1,2064 @@
+M02 业务工具精简（T03）第2轮补证，请作为独立验收员，仅以随附实证按四项标准逐项裁决“通过／须整改／待补证”，每项引用证据，区分阻断与可选，给复测方法及业务总裁决。回答建议不超过1300字。M03 UI 详情及 M04–07 的综合金融工作流另行审查，此处仅检查联调工具是否已彻底从 MCP 移除并保留原检查能力。
+标准1 从所有正式服务注册及网关配置移除 inspect_service；网关启动和刷新仅四项业务工具，原名的网关调用、直连均不可用。
+标准2 原诊断改为独立本地鉴权 HTTP，核对实际服务身份、存活、PID，网关及 Web 不转发健康路由，Web 不持有内层服务凭证。
+标准3 模拟样本用真实 Market 和 Risk 工具经网关转发，与同一请求的直连结果逐字段校验；同名路由能力保留于独立测试。
+标准4 网关、下游和管理鉴权、刷新启停与SQLite双表追踪均继续工作。既有项目采用外层网关和管理接口共用会话凭证、独立内层服务凭证。无第三个管理密钥。此处不改变原权限模型。
+首轮评语“待补证”，针对四项阻断 B1–B4 和可选项已补测：
+B1：见 no_forward、invalid_route、processes（启动时在同一 PID 记录密钥字段是否存在，见 ObservedStack，直接沿用 LocalStack.launch 的环境过滤），Web 和网关真实路径测试，配置尝试 /internal/health 失败且目录不变。源码全部在下方。
+B2：见正式 config/gateway.yaml，脚本只改随机端口，不替换正式白名单；service_plugins.py 和 services.py 是实际子服务代码。
+B3：见各 credential 情形、risk_disabled_before_checks 到 directory_after_unauthorized_refresh、authorized_refresh_http、禁用→恢复、恢复后再调用的真实时序。auth_checks 为 6 入口 × 3 类，health 另测四服务鉴权。gateway_and_admin 代表同一个本轮真正生效的外层凭证，internal 为本轮真正生效的内层凭证。源代码中 invalid、t03-invalid 等仅错误测试占位符。
+B4：见 data_dir、allowed_calls 和 isolated_aliases 含相同的脱敏请求、传输后全字段比较和完整结果 SHA-256，见 verified_call。模拟样本56条合约，无历史输入，因此正式等级留空是预期结果。夹具只在新建的隔离进程中给不同的实际业务处理函数赋同一名称 sample，独立临时配置、端口和数据库，正式路径完全没有这种别名。
+
+复现：项目根 .venv/Scripts/python.exe -X utf8 tools/check_t03.py，实测退出0。独立目录 var/checks/t03-cd1ddac2104b497585d19993ad900ef9。每次运行会新建唯一证据目录。端口、PID 和 trace_id 每次不同。Windows 虚拟环境 launcher_pids 和实际 Uvicorn PID 可能不同，实证以 processes 中实际 PID 对照日志为准。出于凭证保护，材料仅含凭证变量名与是否存在的布尔值，无实际凭证、原始请求头或外部模型数据。
+SHA-256
+{"config/gateway.yaml":"774c081bb46bc1c70b9cffe94a331f36e409c363f9492a1c6947bd2a3b965269","riskapp/services.py":"603dba07c6352aeb84ec40ed222b940f764862fff974fd4a37a0c7983785e2e6","riskapp/service_plugins.py":"cf1dedbaefd9aaa30a427c90c37d7e317ffa3c7533d484934e20024a51b3653c","riskapp/gateway.py":"e76bb9c1bc17f4b42d487c70c1e2969090d49e177510cbcb3b59321544b776ae","riskapp/gateway_transport.py":"53fe868b4c01cb4c449c74c61d99001a7342da1f1b5907ad2641f2c83c088eb6","riskapp/gateway_client.py":"bf429fa5c344187942847809be4f571449e8cd1cb7fd9bf38a047ac613d229a3","run_stack.py":"824d29151d8bf3c2eee01ca9e5690dc6dcb87675dcba5b945073b1b64d749832","run.py":"e12a0e513c9aa6be6f1935c819a8a417ba28d912348bb2e352830e1d9b851a32","riskapp/app.py":"7c9427b66c87073c0f490140bd55105324700e81fe75d34f5a38e9f0c04f1107","riskapp/web_tasks.py":"fb93b736c93075f014c6f326e1326ed441ad0b4351c4ebf7461cd831884c15bd","riskapp/business_tools.py":"7a9c2a869cc5034448742a8177aaba85067cc4d13c46f0a953cbd398f8b21128","tools/check_t03.py":"9c97dc9b22844eb9dcc8824def891375d3edcadbcf21d65fd213cc97a2d7219d","var\\checks\\t03-cd1ddac2104b497585d19993ad900ef9\\result.json":"ad950d38a718cd50f6d52c5a24a319da63559d736e2a983870121806f11a4d5c"}
+本轮完整 result.json
+{
+  "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+  "sdk": "1.30.0",
+  "source": "simulated",
+  "config": {
+    "services": {
+      "market": {
+        "url": "http://127.0.0.1:59798/mcp",
+        "timeout": 10
+      },
+      "risk": {
+        "url": "http://127.0.0.1:59799/mcp",
+        "timeout": 30,
+        "enabled": true
+      },
+      "case": {
+        "url": "http://127.0.0.1:59800/mcp",
+        "timeout": 10
+      },
+      "report": {
+        "url": "http://127.0.0.1:59801/mcp",
+        "timeout": 15
+      }
+    },
+    "allowlist": [
+      "market__get_iv_surface",
+      "risk__assess_market",
+      "case__search_cases",
+      "report__save_report"
+    ]
+  },
+  "data_dir": "var/checks/t03-cd1ddac2104b497585d19993ad900ef9",
+  "commands": [
+    ".venv/Scripts/python.exe -X utf8 tools/check_t03.py"
+  ],
+  "launcher_pids": {
+    "case": 39340,
+    "market": 39444,
+    "report": 39368,
+    "risk": 39916,
+    "gateway": 39184,
+    "web": 40056
+  },
+  "processes": {
+    "case": {
+      "pid": 39908,
+      "has_service_key": true,
+      "has_gateway_key": false
+    },
+    "market": {
+      "pid": 39576,
+      "has_service_key": true,
+      "has_gateway_key": false
+    },
+    "report": {
+      "pid": 39696,
+      "has_service_key": true,
+      "has_gateway_key": false
+    },
+    "risk": {
+      "pid": 39704,
+      "has_service_key": true,
+      "has_gateway_key": false
+    },
+    "gateway": {
+      "pid": 37748,
+      "has_service_key": true,
+      "has_gateway_key": true
+    },
+    "web": {
+      "pid": 40076,
+      "has_service_key": false,
+      "has_gateway_key": true
+    }
+  },
+  "startup_directory": [
+    "case__search_cases",
+    "market__get_iv_surface",
+    "report__save_report",
+    "risk__assess_market"
+  ],
+  "discovery": {
+    "services": {
+      "case": {
+        "status": "online",
+        "tool_count": 1
+      },
+      "report": {
+        "status": "online",
+        "tool_count": 1
+      },
+      "risk": {
+        "status": "online",
+        "tool_count": 1
+      },
+      "market": {
+        "status": "online",
+        "tool_count": 1
+      }
+    },
+    "tools": [
+      "case__search_cases",
+      "market__get_iv_surface",
+      "report__save_report",
+      "risk__assess_market"
+    ]
+  },
+  "health": {
+    "market": {
+      "status": "ok",
+      "service": "market",
+      "pid": 39576,
+      "rejected": {
+        "missing": 401,
+        "wrong": 401,
+        "gateway_and_admin": 401
+      },
+      "tools": [
+        "get_iv_surface"
+      ],
+      "authorized": 200
+    },
+    "risk": {
+      "status": "ok",
+      "service": "risk",
+      "pid": 39704,
+      "rejected": {
+        "missing": 401,
+        "wrong": 401,
+        "gateway_and_admin": 401
+      },
+      "tools": [
+        "assess_market"
+      ],
+      "authorized": 200
+    },
+    "case": {
+      "status": "ok",
+      "service": "case",
+      "pid": 39908,
+      "rejected": {
+        "missing": 401,
+        "wrong": 401,
+        "gateway_and_admin": 401
+      },
+      "tools": [
+        "search_cases"
+      ],
+      "authorized": 200
+    },
+    "report": {
+      "status": "ok",
+      "service": "report",
+      "pid": 39696,
+      "rejected": {
+        "missing": 401,
+        "wrong": 401,
+        "gateway_and_admin": 401
+      },
+      "tools": [
+        "save_report"
+      ],
+      "authorized": 200
+    }
+  },
+  "removed": {
+    "market": {
+      "gateway": "工具不在白名单",
+      "direct": "业务服务未注册此工具"
+    },
+    "risk": {
+      "gateway": "工具不在白名单",
+      "direct": "业务服务未注册此工具"
+    },
+    "case": {
+      "gateway": "工具不在白名单",
+      "direct": "业务服务未注册此工具"
+    },
+    "report": {
+      "gateway": "工具不在白名单",
+      "direct": "业务服务未注册此工具"
+    }
+  },
+  "allowed_calls": [
+    {
+      "tool": "market__get_iv_surface",
+      "summary": "读取 50ETF 期权合约 56 条。",
+      "gateway_sha256": "2fc9703f0e917bec3023ec8accdb8bd05891d587b65713f8f6d6f077b44c79f3",
+      "direct_sha256": "2fc9703f0e917bec3023ec8accdb8bd05891d587b65713f8f6d6f077b44c79f3",
+      "fields_equal": {
+        "trace_id": true,
+        "tool": true,
+        "as_of": true,
+        "source": true,
+        "data_id": true,
+        "summary": true,
+        "alert_level": true,
+        "quality_flags": true,
+        "payload": true
+      },
+      "same_request": {
+        "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+        "tool": "market__get_iv_surface",
+        "as_of": "2026-11-13",
+        "source": "simulated",
+        "data_id": "mkt-simulated-20261113-8f17cd432229e706a98920c058ebee24a77bbedff7fd20be5979ac2dde3298e1",
+        "arguments": {}
+      }
+    },
+    {
+      "tool": "risk__assess_market",
+      "summary": "关键指标或历史基线不足，正式等级留空。",
+      "gateway_sha256": "a645c02f4d7d6de483b85dbc1b374b08de35045580e63b4760d2c195e4dda742",
+      "direct_sha256": "a645c02f4d7d6de483b85dbc1b374b08de35045580e63b4760d2c195e4dda742",
+      "fields_equal": {
+        "trace_id": true,
+        "tool": true,
+        "as_of": true,
+        "source": true,
+        "data_id": true,
+        "summary": true,
+        "alert_level": true,
+        "quality_flags": true,
+        "payload": true
+      },
+      "same_request": {
+        "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+        "tool": "risk__assess_market",
+        "as_of": "2026-11-13",
+        "source": "simulated",
+        "data_id": "mkt-simulated-20261113-8f17cd432229e706a98920c058ebee24a77bbedff7fd20be5979ac2dde3298e1",
+        "arguments": {}
+      }
+    }
+  ],
+  "no_forward": {
+    "web": 404,
+    "web_outer": 404,
+    "gateway": 401,
+    "gateway_outer": 404,
+    "gateway_inner": 401
+  },
+  "/api/gateway/tools": [
+    "case__search_cases",
+    "market__get_iv_surface",
+    "report__save_report",
+    "risk__assess_market"
+  ],
+  "/api/gateway/refresh": [
+    "case__search_cases",
+    "market__get_iv_surface",
+    "report__save_report",
+    "risk__assess_market"
+  ],
+  "invalid_route": {
+    "target": "http://127.0.0.1:59798/internal/health",
+    "status": 400,
+    "detail": {
+      "error": "服务配置无效，保留上次目录"
+    },
+    "directory": [
+      "case__search_cases",
+      "market__get_iv_surface",
+      "report__save_report",
+      "risk__assess_market"
+    ]
+  },
+  "risk_disabled_before_checks": {
+    "enabled": false,
+    "timeout": 30,
+    "url": "http://127.0.0.1:59799/mcp"
+  },
+  "auth_checks": [
+    {
+      "endpoint": "gateway",
+      "mode": "missing",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "gateway",
+      "mode": "wrong",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "gateway",
+      "mode": "internal",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "admin",
+      "mode": "missing",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "admin",
+      "mode": "wrong",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "admin",
+      "mode": "internal",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "market",
+      "mode": "missing",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "market",
+      "mode": "wrong",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "market",
+      "mode": "gateway_and_admin",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "risk",
+      "mode": "missing",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "risk",
+      "mode": "wrong",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "risk",
+      "mode": "gateway_and_admin",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "case",
+      "mode": "missing",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "case",
+      "mode": "wrong",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "case",
+      "mode": "gateway_and_admin",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "report",
+      "mode": "missing",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "report",
+      "mode": "wrong",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "report",
+      "mode": "gateway_and_admin",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    }
+  ],
+  "directory_after_unauthorized_refresh": [
+    "case__search_cases",
+    "market__get_iv_surface",
+    "report__save_report",
+    "risk__assess_market"
+  ],
+  "authorized_refresh_http": 200,
+  "disabled_call": "当前目录中没有可用的目标服务",
+  "restore_http": 200,
+  "restored_call": {
+    "tool": "risk__assess_market",
+    "summary": "关键指标或历史基线不足，正式等级留空。",
+    "gateway_sha256": "a645c02f4d7d6de483b85dbc1b374b08de35045580e63b4760d2c195e4dda742",
+    "direct_sha256": "a645c02f4d7d6de483b85dbc1b374b08de35045580e63b4760d2c195e4dda742",
+    "fields_equal": {
+      "trace_id": true,
+      "tool": true,
+      "as_of": true,
+      "source": true,
+      "data_id": true,
+      "summary": true,
+      "alert_level": true,
+      "quality_flags": true,
+      "payload": true
+    },
+    "same_request": {
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "tool": "risk__assess_market",
+      "as_of": "2026-11-13",
+      "source": "simulated",
+      "data_id": "mkt-simulated-20261113-8f17cd432229e706a98920c058ebee24a77bbedff7fd20be5979ac2dde3298e1",
+      "arguments": {}
+    }
+  },
+  "disabled_then_restored": [
+    {
+      "services": {
+        "risk": {
+          "status": "disabled",
+          "tool_count": 0
+        },
+        "report": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "case": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "market": {
+          "status": "online",
+          "tool_count": 1
+        }
+      },
+      "tools": [
+        "case__search_cases",
+        "market__get_iv_surface",
+        "report__save_report"
+      ]
+    },
+    {
+      "services": {
+        "case": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "market": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "report": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "risk": {
+          "status": "online",
+          "tool_count": 1
+        }
+      },
+      "tools": [
+        "case__search_cases",
+        "market__get_iv_surface",
+        "report__save_report",
+        "risk__assess_market"
+      ]
+    }
+  ],
+  "tasks": {
+    "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+    "inputs": {
+      "test": "T03",
+      "source": "simulated"
+    },
+    "model": null,
+    "plan": null,
+    "status": "completed",
+    "result": null,
+    "report_path": null,
+    "elapsed_ms": 8266,
+    "tokens": null,
+    "created_at": "2026-12-14T05:37:19.947+00:00",
+    "updated_at": "2026-12-14T05:37:28.161+00:00"
+  },
+  "trace_events": [
+    {
+      "event_id": 3,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "tool",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": "market__inspect_service",
+      "data_id": null,
+      "summary": "工具不在白名单",
+      "elapsed_ms": null,
+      "created_at": "2026-12-14T05:37:26.837+00:00"
+    },
+    {
+      "event_id": 4,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "tool",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": "risk__inspect_service",
+      "data_id": null,
+      "summary": "工具不在白名单",
+      "elapsed_ms": null,
+      "created_at": "2026-12-14T05:37:26.959+00:00"
+    },
+    {
+      "event_id": 5,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "tool",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": "case__inspect_service",
+      "data_id": null,
+      "summary": "工具不在白名单",
+      "elapsed_ms": null,
+      "created_at": "2026-12-14T05:37:27.070+00:00"
+    },
+    {
+      "event_id": 6,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "tool",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": "report__inspect_service",
+      "data_id": null,
+      "summary": "工具不在白名单",
+      "elapsed_ms": null,
+      "created_at": "2026-12-14T05:37:27.194+00:00"
+    },
+    {
+      "event_id": 7,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "tool",
+      "status": "ok",
+      "step_index": null,
+      "service": "market",
+      "tool": "market__get_iv_surface",
+      "data_id": "mkt-simulated-20261113-8f17cd432229e706a98920c058ebee24a77bbedff7fd20be5979ac2dde3298e1",
+      "summary": "读取 50ETF 期权合约 56 条。",
+      "elapsed_ms": 47,
+      "created_at": "2026-12-14T05:37:27.325+00:00"
+    },
+    {
+      "event_id": 8,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "tool",
+      "status": "ok",
+      "step_index": null,
+      "service": "risk",
+      "tool": "risk__assess_market",
+      "data_id": "mkt-simulated-20261113-8f17cd432229e706a98920c058ebee24a77bbedff7fd20be5979ac2dde3298e1",
+      "summary": "关键指标或历史基线不足，正式等级留空。",
+      "elapsed_ms": 62,
+      "created_at": "2026-12-14T05:37:27.484+00:00"
+    },
+    {
+      "event_id": 9,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "auth",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": null,
+      "data_id": null,
+      "summary": "/mcp 无凭证",
+      "elapsed_ms": null,
+      "created_at": "2026-12-14T05:37:27.572+00:00"
+    },
+    {
+      "event_id": 10,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "auth",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": null,
+      "data_id": null,
+      "summary": "/mcp 凭证不匹配",
+      "elapsed_ms": null,
+      "created_at": "2026-12-14T05:37:27.589+00:00"
+    },
+    {
+      "event_id": 11,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "auth",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": null,
+      "data_id": null,
+      "summary": "/mcp 凭证不匹配",
+      "elapsed_ms": null,
+      "created_at": "2026-12-14T05:37:27.605+00:00"
+    },
+    {
+      "event_id": 12,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "auth",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": null,
+      "data_id": null,
+      "summary": "/admin/refresh 无凭证",
+      "elapsed_ms": null,
+      "created_at": "2026-12-14T05:37:27.621+00:00"
+    },
+    {
+      "event_id": 13,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "auth",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": null,
+      "data_id": null,
+      "summary": "/admin/refresh 凭证不匹配",
+      "elapsed_ms": null,
+      "created_at": "2026-12-14T05:37:27.638+00:00"
+    },
+    {
+      "event_id": 14,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "auth",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": null,
+      "data_id": null,
+      "summary": "/admin/refresh 凭证不匹配",
+      "elapsed_ms": null,
+      "created_at": "2026-12-14T05:37:27.654+00:00"
+    },
+    {
+      "event_id": 15,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "tool",
+      "status": "failed",
+      "step_index": null,
+      "service": "risk",
+      "tool": "risk__assess_market",
+      "data_id": null,
+      "summary": "当前目录中没有可用的目标服务",
+      "elapsed_ms": 0,
+      "created_at": "2026-12-14T05:37:27.842+00:00"
+    },
+    {
+      "event_id": 16,
+      "trace_id": "t03-cd1ddac2104b497585d19993ad900ef9",
+      "event_type": "tool",
+      "status": "ok",
+      "step_index": null,
+      "service": "risk",
+      "tool": "risk__assess_market",
+      "data_id": "mkt-simulated-20261113-8f17cd432229e706a98920c058ebee24a77bbedff7fd20be5979ac2dde3298e1",
+      "summary": "关键指标或历史基线不足，正式等级留空。",
+      "elapsed_ms": 47,
+      "created_at": "2026-12-14T05:37:28.068+00:00"
+    }
+  ],
+  "local_bindings": [
+    "http://127.0.0.1:59801",
+    "http://127.0.0.1:59800",
+    "http://127.0.0.1:59799",
+    "http://127.0.0.1:59798",
+    "http://127.0.0.1:59802",
+    "http://127.0.0.1:59803"
+  ],
+  "isolated_aliases": {
+    "pids": {
+      "market": 40664,
+      "risk": 37516
+    },
+    "calls": [
+      {
+        "tool": "market__sample",
+        "summary": "读取 50ETF 期权合约 56 条。",
+        "gateway_sha256": "d15cc00ebb4e6ff76a3193a6dc7743dd1885d843bea285c0e0a0ea5a6c60f598",
+        "direct_sha256": "d15cc00ebb4e6ff76a3193a6dc7743dd1885d843bea285c0e0a0ea5a6c60f598",
+        "fields_equal": {
+          "trace_id": true,
+          "tool": true,
+          "as_of": true,
+          "source": true,
+          "data_id": true,
+          "summary": true,
+          "alert_level": true,
+          "quality_flags": true,
+          "payload": true
+        },
+        "same_request": {
+          "trace_id": "fixture-e60f195df594463a9ee1e4b83163b60c",
+          "tool": "market__sample",
+          "as_of": "2026-11-13",
+          "source": "simulated",
+          "data_id": "mkt-simulated-20261113-8f17cd432229e706a98920c058ebee24a77bbedff7fd20be5979ac2dde3298e1",
+          "arguments": {}
+        }
+      },
+      {
+        "tool": "risk__sample",
+        "summary": "关键指标或历史基线不足，正式等级留空。",
+        "gateway_sha256": "0422e6fc6745418c0dffc576af67aa44c5fc4d5bb6d629cc7905fe733f5082e4",
+        "direct_sha256": "0422e6fc6745418c0dffc576af67aa44c5fc4d5bb6d629cc7905fe733f5082e4",
+        "fields_equal": {
+          "trace_id": true,
+          "tool": true,
+          "as_of": true,
+          "source": true,
+          "data_id": true,
+          "summary": true,
+          "alert_level": true,
+          "quality_flags": true,
+          "payload": true
+        },
+        "same_request": {
+          "trace_id": "fixture-f332bdcde8c14b48bb86119b8dc3bbbc",
+          "tool": "risk__sample",
+          "as_of": "2026-11-13",
+          "source": "simulated",
+          "data_id": "mkt-simulated-20261113-8f17cd432229e706a98920c058ebee24a77bbedff7fd20be5979ac2dde3298e1",
+          "arguments": {}
+        }
+      }
+    ]
+  },
+  "uvicorn_pids": [
+    "39696",
+    "39908",
+    "39704",
+    "39576",
+    "37748",
+    "40076"
+  ]
+}
+实际 Uvicorn 绑定日志
+stack.log
+INFO:     Started server process [39696]
+INFO:     Started server process [39908]
+INFO:     Started server process [39704]
+INFO:     Started server process [39576]
+INFO:     Uvicorn running on http://127.0.0.1:59801 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://127.0.0.1:59800 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://127.0.0.1:59799 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://127.0.0.1:59798 (Press CTRL+C to quit)
+INFO:     Started server process [37748]
+INFO:     Uvicorn running on http://127.0.0.1:59802 (Press CTRL+C to quit)
+INFO:     Started server process [40076]
+INFO:     Uvicorn running on http://127.0.0.1:59803 (Press CTRL+C to quit)
+fixture.log
+INFO:     Started server process [40664]
+INFO:     Started server process [37516]
+INFO:     Uvicorn running on http://127.0.0.1:63575 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://127.0.0.1:63576 (Press CTRL+C to quit)
+INFO:     Started server process [32956]
+INFO:     Uvicorn running on http://127.0.0.1:63577 (Press CTRL+C to quit)
+tasks 来自本次 SQLite 全表只读结果
+[{"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","inputs":"{\"test\": \"T03\", \"source\": \"simulated\"}","model":null,"plan":null,"status":"completed","result":"null","report_path":null,"elapsed_ms":8266,"tokens":null,"created_at":"2026-12-14T05:37:19.947+00:00","updated_at":"2026-12-14T05:37:28.161+00:00"},{"trace_id":"gateway-52676759ae3e40558b5c79b23e94c689","inputs":"{}","model":null,"plan":null,"status":"running","result":null,"report_path":null,"elapsed_ms":null,"tokens":null,"created_at":"2026-12-14T05:37:26.254+00:00","updated_at":"2026-12-14T05:37:26.254+00:00"},{"trace_id":"gateway-8986130fb3664cb284d1853c714c7db9","inputs":"{}","model":null,"plan":null,"status":"running","result":null,"report_path":null,"elapsed_ms":null,"tokens":null,"created_at":"2026-12-14T05:37:26.374+00:00","updated_at":"2026-12-14T05:37:26.374+00:00"}]
+trace_events 来自本次 SQLite 全表只读结果
+[{"event_id":1,"trace_id":"gateway-52676759ae3e40558b5c79b23e94c689","event_type":"auth","status":"denied","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"其他入口 无凭证","elapsed_ms":null,"created_at":"2026-12-14T05:37:26.254+00:00"},{"event_id":2,"trace_id":"gateway-8986130fb3664cb284d1853c714c7db9","event_type":"auth","status":"denied","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"其他入口 凭证不匹配","elapsed_ms":null,"created_at":"2026-12-14T05:37:26.374+00:00"},{"event_id":3,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"tool","status":"denied","step_index":null,"service":null,"tool":"market__inspect_service","data_id":null,"summary":"工具不在白名单","elapsed_ms":null,"created_at":"2026-12-14T05:37:26.837+00:00"},{"event_id":4,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"tool","status":"denied","step_index":null,"service":null,"tool":"risk__inspect_service","data_id":null,"summary":"工具不在白名单","elapsed_ms":null,"created_at":"2026-12-14T05:37:26.959+00:00"},{"event_id":5,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"tool","status":"denied","step_index":null,"service":null,"tool":"case__inspect_service","data_id":null,"summary":"工具不在白名单","elapsed_ms":null,"created_at":"2026-12-14T05:37:27.070+00:00"},{"event_id":6,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"tool","status":"denied","step_index":null,"service":null,"tool":"report__inspect_service","data_id":null,"summary":"工具不在白名单","elapsed_ms":null,"created_at":"2026-12-14T05:37:27.194+00:00"},{"event_id":7,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"tool","status":"ok","step_index":null,"service":"market","tool":"market__get_iv_surface","data_id":"mkt-simulated-20261113-8f17cd432229e706a98920c058ebee24a77bbedff7fd20be5979ac2dde3298e1","summary":"读取 50ETF 期权合约 56 条。","elapsed_ms":47,"created_at":"2026-12-14T05:37:27.325+00:00"},{"event_id":8,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"tool","status":"ok","step_index":null,"service":"risk","tool":"risk__assess_market","data_id":"mkt-simulated-20261113-8f17cd432229e706a98920c058ebee24a77bbedff7fd20be5979ac2dde3298e1","summary":"关键指标或历史基线不足，正式等级留空。","elapsed_ms":62,"created_at":"2026-12-14T05:37:27.484+00:00"},{"event_id":9,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"auth","status":"denied","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"/mcp 无凭证","elapsed_ms":null,"created_at":"2026-12-14T05:37:27.572+00:00"},{"event_id":10,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"auth","status":"denied","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"/mcp 凭证不匹配","elapsed_ms":null,"created_at":"2026-12-14T05:37:27.589+00:00"},{"event_id":11,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"auth","status":"denied","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"/mcp 凭证不匹配","elapsed_ms":null,"created_at":"2026-12-14T05:37:27.605+00:00"},{"event_id":12,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"auth","status":"denied","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"/admin/refresh 无凭证","elapsed_ms":null,"created_at":"2026-12-14T05:37:27.621+00:00"},{"event_id":13,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"auth","status":"denied","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"/admin/refresh 凭证不匹配","elapsed_ms":null,"created_at":"2026-12-14T05:37:27.638+00:00"},{"event_id":14,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"auth","status":"denied","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"/admin/refresh 凭证不匹配","elapsed_ms":null,"created_at":"2026-12-14T05:37:27.654+00:00"},{"event_id":15,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"tool","status":"failed","step_index":null,"service":"risk","tool":"risk__assess_market","data_id":null,"summary":"当前目录中没有可用的目标服务","elapsed_ms":0,"created_at":"2026-12-14T05:37:27.842+00:00"},{"event_id":16,"trace_id":"t03-cd1ddac2104b497585d19993ad900ef9","event_type":"tool","status":"ok","step_index":null,"service":"risk","tool":"risk__assess_market","data_id":"mkt-simulated-20261113-8f17cd432229e706a98920c058ebee24a77bbedff7fd20be5979ac2dde3298e1","summary":"关键指标或历史基线不足，正式等级留空。","elapsed_ms":47,"created_at":"2026-12-14T05:37:28.068+00:00"}]
+
+--- config/gateway.yaml 全文 ---
+services:
+  market: {url: "http://127.0.0.1:8771/mcp", timeout: 10}
+  risk: {url: "http://127.0.0.1:8772/mcp", timeout: 30}
+  case: {url: "http://127.0.0.1:8773/mcp", timeout: 10}
+  report: {url: "http://127.0.0.1:8774/mcp", timeout: 15}
+allowlist:
+  - market__get_iv_surface
+  - risk__assess_market
+  - case__search_cases
+  - report__save_report
+
+
+--- riskapp/services.py 全文 ---
+"""四个独立 MCP 业务进程的共同入口。"""
+import argparse
+import os
+
+import anyio
+import uvicorn
+from mcp import types
+from mcp.server import Server
+from pydantic import ValidationError
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from riskapp.gateway_transport import ServiceAuth, mcp_app
+from riskapp.gateway_types import GatewayError, GatewayResult, RequestArguments
+from riskapp.service_plugins import BUSINESS_TOOLS
+
+
+def build_service(service):
+    handlers = BUSINESS_TOOLS[service]
+    server = Server(f"risk-{service}")
+
+    async def health(request):
+        """只用于本机联调。与 MCP 共用服务鉴权，网关不会转发此路径。"""
+        return JSONResponse({"status": "ok", "service": service, "pid": os.getpid()},
+                            headers={"Cache-Control": "no-store"})
+
+    @server.list_tools()
+    async def list_tools():
+        return [types.Tool(name=name, description=description, inputSchema=RequestArguments.model_json_schema())
+                for name, (description, _) in handlers.items()]
+
+    @server.call_tool(validate_input=False)
+    async def call_tool(name, arguments):
+        if name not in handlers:
+            raise GatewayError("业务服务未注册此工具")
+        try:
+            request = RequestArguments.model_validate(arguments).request
+            if request.tool != f"{service}__{name}":
+                raise GatewayError("工具名与请求不一致")
+            data = await anyio.to_thread.run_sync(handlers[name][1], request)
+            return GatewayResult.model_validate(data).model_dump(mode="json")
+        except ValidationError:
+            raise GatewayError("服务输入或输出未通过契约校验") from None
+        except GatewayError:
+            raise
+        except Exception as exc:
+            raise GatewayError(f"业务处理失败（{type(exc).__name__}）") from None
+
+    routes = [Route("/internal/health", health, methods=["GET"])]
+    return ServiceAuth(mcp_app(server, routes=routes), os.environ.get("RISK_SERVICE_KEY"))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="启动单个 MCP 业务服务")
+    parser.add_argument("service", choices=BUSINESS_TOOLS)
+    parser.add_argument("--port", type=int, required=True)
+    args = parser.parse_args()
+    uvicorn.run(build_service(args.service), host="127.0.0.1", port=args.port, access_log=False)
+
+
+--- riskapp/service_plugins.py 全文 ---
+"""业务工具目录。每个处理函数接收 ToolRequest，返回可经 GatewayResult 校验的结果。"""
+from riskapp.business_tools import assess_market, get_iv_surface, save_report, search_cases
+
+BUSINESS_TOOLS = {
+    "market": {"get_iv_surface": ("按日期及来源读取一份本地 50ETF 期权快照，返回数据引用与质量摘要。", get_iv_surface)},
+    "risk": {"assess_market": ("按本次快照和历史基线计算风险特征、模拟持仓与正式等级。", assess_market)},
+    "case": {"search_cases": ("按触发指标和方向查询该交易日以前的相似事件。", search_cases)},
+    "report": {"save_report": ("校验量化依据，归档同源 JSON 和中文 Markdown。", save_report)},
+}
+
+
+--- riskapp/gateway.py 全文 ---
+"""根据 YAML 发现工具，从同一目录执行白名单检查与路由。"""
+import argparse
+import asyncio
+import os
+import re
+import time
+import uuid
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import uvicorn
+import yaml
+from mcp.server import Server
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from riskapp.gateway_client import discover, invoke, transport_error
+from riskapp.gateway_transport import ServiceAuth, mcp_app
+from riskapp.gateway_types import GatewayError, RequestArguments
+from riskapp.tracing import TraceStore
+
+
+class Service(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: str
+    enabled: bool = True
+    timeout: float = Field(default=10, gt=0, le=120)
+
+    @field_validator("url")
+    @classmethod
+    def check_local_url(cls, value):
+        url = urlsplit(value)
+        if (url.scheme != "http" or url.hostname not in {"127.0.0.1", "localhost"}
+                or not url.port or url.username or url.password or url.query or url.fragment or url.path != "/mcp"):
+            raise ValueError("服务地址必须为本机 http://127.0.0.1:端口/mcp")
+        return value
+
+
+class Registry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    services: dict[str, Service]
+    allowlist: set[str]
+
+    @field_validator("services")
+    @classmethod
+    def check_names(cls, values):
+        if any(not re.fullmatch(r"[a-z][a-z0-9]*", name) for name in values):
+            raise ValueError("服务名仅允许小写字母和数字")
+        return values
+
+
+def read_config(path):
+    # YAML 的重复键默认会被覆盖，此处明确拒绝以免同一服务意外重定向。
+    class UniqueKeys(yaml.SafeLoader):
+        def construct_mapping(self, node, deep=False):
+            keys = [self.construct_object(key) for key, _ in node.value]
+            if len(set(keys)) != len(keys):
+                raise ValueError("配置存在重复键")
+            return super().construct_mapping(node, deep)
+
+    return Registry.model_validate(yaml.load(Path(path).read_text(encoding="utf-8-sig"), Loader=UniqueKeys))
+
+
+def trace_for(raw):
+    if isinstance(raw, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", raw):
+        return raw
+    return "gateway-" + uuid.uuid4().hex
+
+
+def build_gateway(config_path, key, traces, service_key):
+    if not key:
+        raise ValueError("缺少 GATEWAY_API_KEY")
+    if not service_key:
+        raise ValueError("缺少 RISK_SERVICE_KEY")
+    outbound_headers = {"Authorization": "Bearer " + service_key}
+    server = Server("option-risk-gateway")
+    refresh_lock = asyncio.Lock()
+    routes = {}
+    allowed = set()
+
+    async def refresh():
+        nonlocal routes, allowed
+        async with refresh_lock:
+            config = read_config(config_path)
+            new_routes = {}
+            status = {}
+
+            async def scan(name, service):
+                if not service.enabled:
+                    status[name] = {"status": "disabled", "tool_count": 0}
+                    return
+                try:
+                    tools = await discover(service.url, headers=outbound_headers, timeout=service.timeout)
+                    for tool in tools:
+                        alias = name + "__" + tool.name
+                        new_routes[alias] = (service, name, tool)
+                    status[name] = {"status": "online", "tool_count": len(tools)}
+                except Exception as exc:
+                    status[name] = {"status": "unavailable", "error": transport_error(exc), "tool_count": 0}
+
+            await asyncio.gather(*(scan(name, service) for name, service in config.services.items()))
+            routes, allowed = new_routes, config.allowlist
+            return {"services": status, "tools": sorted(routes.keys() & allowed)}
+
+    @server.list_tools()
+    async def list_tools():
+        return [routes[alias][2].model_copy(update={"name": alias}) for alias in sorted(routes.keys() & allowed)]
+
+    @server.call_tool(validate_input=False)
+    async def call_tool(name, arguments):
+        raw = arguments.get("request", {})
+        trace_id = trace_for(raw.get("trace_id") if isinstance(raw, dict) else None)
+        if name not in allowed:
+            label = name if re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", name) else None
+            traces.event(trace_id, "tool", "denied", tool=label, summary="工具不在白名单")
+            raise GatewayError("工具不在白名单")
+        started = time.monotonic()
+        service_name = name.split("__", 1)[0]
+        try:
+            request = RequestArguments.model_validate(arguments).request
+            if request.tool != name or request.trace_id != trace_id:
+                raise GatewayError("调用工具名或追踪编号与约定不符")
+            if name not in routes:
+                raise GatewayError("当前目录中没有可用的目标服务")
+            service, service_name, tool = routes[name]
+            result = await invoke(service.url, tool.name, request, headers=outbound_headers, timeout=service.timeout)
+        except Exception as exc:
+            if isinstance(exc, GatewayError):
+                note = str(exc)
+            elif isinstance(exc, ValidationError):
+                note = "工具输入或输出不符合约定"
+            else:
+                note = f"下游服务不可用（{transport_error(exc)}）"
+            traces.event(trace_id, "tool", "failed", service=service_name, tool=name,
+                         summary=note, elapsed_ms=round(1000 * (time.monotonic() - started)))
+            raise GatewayError(note) from None
+        traces.event(trace_id, "tool", "ok", service=service_name, tool=name,
+                     data_id=result.data_id, summary=result.summary[:500],
+                     elapsed_ms=round(1000 * (time.monotonic() - started)))
+        return result.model_dump(mode="json")
+
+    async def refresh_http(request):
+        try:
+            return JSONResponse(await refresh())
+        except (OSError, ValueError, yaml.YAMLError):
+            return JSONResponse({"error": "服务配置无效，保留上次目录"}, status_code=400)
+
+    def audit_denial(trace_id, path, supplied):
+        endpoint = path if path in {"/mcp", "/admin/refresh"} else "其他入口"
+        reason = "凭证不匹配" if supplied else "无凭证"
+        traces.event(trace_for(trace_id), "auth", "denied", summary=f"{endpoint} {reason}")
+
+    app = mcp_app(server, on_start=refresh, routes=[Route("/admin/refresh", refresh_http, methods=["POST"])])
+    return ServiceAuth(app, key, audit_denial)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="启动统一 MCP Gateway")
+    parser.add_argument("--config", default="config/gateway.yaml")
+    parser.add_argument("--port", type=int, default=8770)
+    args = parser.parse_args()
+    uvicorn.run(build_gateway(args.config, os.environ.get("GATEWAY_API_KEY"), TraceStore(),
+                              os.environ.get("RISK_SERVICE_KEY")),
+                host="127.0.0.1", port=args.port, access_log=False)
+
+
+--- riskapp/gateway_transport.py 全文 ---
+"""将 MCP Python SDK 的 Streamable HTTP 传输接入本地 ASGI 进程。"""
+from contextlib import asynccontextmanager
+from hmac import compare_digest
+
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.applications import Starlette
+from starlette.datastructures import Headers
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+
+class ServiceAuth:
+    """同一中间件保护 MCP 和刷新接口。下游凭证只在本地服务进程间使用。"""
+    def __init__(self, app, key, on_denied=None):
+        if not key:
+            raise ValueError("未设置本地服务凭证")
+        self.app = app
+        self.expected = ("Bearer " + key).encode("utf-8")
+        self.on_denied = on_denied
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            headers = Headers(scope=scope)
+            supplied = headers.get("authorization", "")
+            if not compare_digest(self.expected, supplied.encode("utf-8")):
+                if self.on_denied is not None:
+                    self.on_denied(headers.get("X-Trace-ID"), scope["path"], bool(supplied))
+                response = JSONResponse({"error": "invalid_service_key"}, status_code=401,
+                                        headers={"WWW-Authenticate": "Bearer"})
+                return await response(scope, receive, send)
+        return await self.app(scope, receive, send)
+
+
+class Endpoint:
+    def __init__(self, manager):
+        self.manager = manager
+
+    async def __call__(self, scope, receive, send):
+        await self.manager.handle_request(scope, receive, send)
+
+
+def mcp_app(server, *, on_start=None, routes=()):
+    manager = StreamableHTTPSessionManager(
+        server, stateless=True, json_response=True,
+        security_settings=TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=["127.0.0.1:*", "localhost:*"],
+            allowed_origins=["http://127.0.0.1:*", "http://localhost:*"],
+        ),
+    )
+
+    @asynccontextmanager
+    async def lifespan(app):
+        async with manager.run():
+            if on_start is not None:
+                await on_start()
+            yield
+
+    endpoint = Route("/mcp", Endpoint(manager), methods=["POST", "GET", "DELETE"])
+    return Starlette(routes=[endpoint, *routes], lifespan=lifespan)
+
+
+--- riskapp/gateway_client.py 全文 ---
+"""Agent 连接统一网关；网关使用同一传输方式访问本地子服务。"""
+import asyncio
+import os
+from contextlib import asynccontextmanager
+from datetime import timedelta
+
+import httpx
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
+from riskapp.contracts import ToolRequest
+from riskapp.gateway_types import GatewayError, GatewayResult
+
+
+DEFAULT_URL = "http://127.0.0.1:8770/mcp"
+
+
+@asynccontextmanager
+async def session(url, *, headers=None, timeout=30):
+    async with asyncio.timeout(timeout):
+        async with httpx.AsyncClient(headers=headers, timeout=timeout, trust_env=False) as http:
+            async with streamable_http_client(url, http_client=http) as (read, write, _):
+                async with ClientSession(read, write, read_timeout_seconds=timedelta(seconds=timeout)) as client:
+                    await client.initialize()
+                    yield client
+
+
+async def discover(url, *, headers=None, timeout=30):
+    tools = []
+    async with session(url, headers=headers, timeout=timeout) as client:
+        page = await client.list_tools()
+        tools.extend(page.tools)
+        while page.nextCursor:
+            page = await client.list_tools(cursor=page.nextCursor)
+            tools.extend(page.tools)
+    return tools
+
+
+def transport_error(exc: BaseException) -> str:
+    if isinstance(exc, BaseExceptionGroup):
+        return transport_error(exc.exceptions[0])
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTP {exc.response.status_code}"
+    if isinstance(exc, (httpx.TimeoutException, TimeoutError)):
+        return "连接超时"
+    return type(exc).__name__
+
+
+async def invoke(url, name, request, *, headers=None, timeout=30):
+    async with session(url, headers=headers, timeout=timeout) as client:
+        response = await client.call_tool(name, {"request": request.model_dump(mode="json")})
+    if response.isError:
+        note = next((part.text for part in response.content if part.type == "text"), "工具返回错误")
+        raise GatewayError(note[:400])
+    result = GatewayResult.model_validate(response.structuredContent)
+    if (result.trace_id, result.as_of, result.tool, result.source) != (
+        request.trace_id, request.as_of, request.tool, request.source
+    ):
+        raise GatewayError("工具响应与请求的任务上下文不一致")
+    return result
+
+
+class GatewayClient:
+    def __init__(self, url=None, key=None, timeout=45):
+        self.url = url or os.environ.get("GATEWAY_URL", DEFAULT_URL)
+        self.key = os.environ.get("GATEWAY_API_KEY") if key is None else key
+        self.timeout = timeout
+
+    def headers(self):
+        if not self.key:
+            raise GatewayError("缺少本地 GATEWAY_API_KEY")
+        return {"Authorization": f"Bearer {self.key}"}
+
+    async def list_tools(self):
+        try:
+            tools = await discover(self.url, headers=self.headers(), timeout=self.timeout)
+        except GatewayError:
+            raise
+        except Exception as exc:
+            raise GatewayError(f"网关目录读取失败（{transport_error(exc)}）") from None
+        return [tool.model_dump(mode="json", exclude_none=True) for tool in tools]
+
+    async def call(self, request: ToolRequest) -> GatewayResult:
+        headers = self.headers()
+        headers["X-Trace-ID"] = request.trace_id
+        try:
+            return await invoke(self.url, request.tool, request, headers=headers, timeout=self.timeout)
+        except GatewayError:
+            raise
+        except Exception as exc:
+            raise GatewayError(f"网关调用失败（{transport_error(exc)}）") from None
+
+    async def refresh(self):
+        async with httpx.AsyncClient(trust_env=False, timeout=self.timeout) as http:
+            reply = await http.post(self.url.rsplit("/", 1)[0] + "/admin/refresh", headers=self.headers())
+            reply.raise_for_status()
+            return reply.json()
+
+
+--- run_stack.py 全文 ---
+"""一次启动本地业务服务、统一网关和网页。按 Ctrl+C 退出。"""
+import argparse
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from riskapp.gateway import read_config
+
+
+ROOT = Path(__file__).resolve().parent
+
+
+class LocalStack:
+    def __init__(self, config="config/gateway.yaml", gateway_port=8770, web_port=8765,
+                 *, key=None, db_path=None, log=None):
+        self.config = Path(config).resolve()
+        self.gateway_port = gateway_port
+        self.web_port = web_port
+        self.log = log
+        self.children = {}
+        self.env = os.environ.copy()
+        self.env["GATEWAY_API_KEY"] = key or self.env.get("GATEWAY_API_KEY") or secrets.token_urlsafe(32)
+        self.env["RISK_SERVICE_KEY"] = self.env.get("RISK_SERVICE_KEY") or secrets.token_urlsafe(32)
+        self.env["GATEWAY_URL"] = f"http://127.0.0.1:{gateway_port}/mcp"
+        if db_path is not None:
+            self.env["RISK_DB_PATH"] = str(Path(db_path).resolve())
+
+    def launch(self, name, *args):
+        env = self.env.copy()
+        if name != "web":
+            for secret in ("OPENAI_API_KEY", "DEEPSEEK_API_KEY", "KIMI_API_KEY", "MOONSHOT_API_KEY"):
+                env.pop(secret, None)
+        if name not in {"web", "gateway"}:
+            env.pop("GATEWAY_API_KEY", None)
+        if name == "web":
+            env.pop("RISK_SERVICE_KEY", None)
+        self.children[name] = subprocess.Popen([sys.executable, *args], cwd=ROOT, env=env,
+                                               stdout=self.log, stderr=self.log)
+
+    def ready(self, name, port):
+        end = time.monotonic() + 90
+        while time.monotonic() < end:
+            if self.children[name].poll() is not None:
+                raise RuntimeError(f"{name} 启动失败，请检查日志及端口 {port}")
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                    return
+            except OSError:
+                time.sleep(0.1)
+        raise TimeoutError(f"{name} 在端口 {port} 未就绪")
+
+    def __enter__(self):
+        ports = {name: urlsplit(service.url).port for name, service in
+                 read_config(self.config).services.items() if service.enabled}
+        all_ports = [*ports.values(), self.gateway_port]
+        if self.web_port is not None:
+            all_ports.append(self.web_port)
+        if len(set(all_ports)) != len(all_ports):
+            raise ValueError("服务、网关及网页端口须互不相同")
+        for port in all_ports:
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", port))
+        try:
+            for name, port in ports.items():
+                self.launch(name, "-m", "riskapp.services", name, "--port", str(port))
+            for name, port in ports.items():
+                self.ready(name, port)
+            self.launch("gateway", "-m", "riskapp.gateway", "--config", str(self.config),
+                        "--port", str(self.gateway_port))
+            self.ready("gateway", self.gateway_port)
+            if self.web_port is not None:
+                self.launch("web", "run.py", "--port", str(self.web_port))
+                self.ready("web", self.web_port)
+            return self
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        children = list(reversed(self.children.values()))
+        for child in children:
+            if child.poll() is None:
+                child.terminate()
+        for child in children:
+            try:
+                child.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", default="config/gateway.yaml")
+    parser.add_argument("--gateway-port", type=int, default=8770)
+    parser.add_argument("--web-port", type=int, default=int(os.getenv("APP_PORT", "8765")))
+    args = parser.parse_args()
+    try:
+        with LocalStack(args.config, args.gateway_port, args.web_port):
+            print(f"网页 http://127.0.0.1:{args.web_port}  |  网关 http://127.0.0.1:{args.gateway_port}/mcp",
+                  flush=True)
+            while True:
+                time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+
+
+--- run.py 全文 ---
+"""启动本地 Web 应用，按 Ctrl+C 退出。"""
+import argparse
+import os
+
+import uvicorn
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="启动 50ETF 期权风险分析应用")
+    parser.add_argument("--port", type=int, default=os.environ.get("APP_PORT", "8765"))
+    args = parser.parse_args()
+    if not 0 <= args.port <= 65535:
+        parser.error("端口需在 0 到 65535 之间，0 表示由系统分配")
+    uvicorn.run("riskapp.app:app", host="127.0.0.1", port=args.port)
+
+
+if __name__ == "__main__":
+    main()
+
+
+--- riskapp/app.py 全文 ---
+"""本地 Web 应用入口与各模块共用的接口样例。"""
+import json
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from riskapp.contracts import ToolRequest, ToolResult
+from riskapp.market import list_snapshots, load_snapshot
+from riskapp.skill_catalog import load_catalog, tool_directory
+from riskapp.gateway_client import GatewayClient
+from riskapp.gateway_types import GatewayError
+from riskapp.web_tasks import lifespan, require_local_action, router
+from pydantic import BaseModel
+
+
+class ContractExample(BaseModel):
+    request: ToolRequest
+    result: ToolResult
+
+
+app = FastAPI(title="50ETF 期权风险分析", version="0.2.0", lifespan=lifespan)
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "contract.json"
+STATIC = Path(__file__).resolve().with_name("static")
+app.include_router(router)
+app.mount("/static", StaticFiles(directory=STATIC, check_dir=False), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(STATIC / "index.html", media_type="text/html")
+
+
+@app.get("/api/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "service": "option-risk-web"}
+
+
+@app.get("/api/contract-example", response_model=ContractExample)
+def contract_example() -> ContractExample:
+    """返回经共享类型校验的模拟消息，供三个模块进行本地联调。"""
+    return ContractExample.model_validate(json.loads(EXAMPLE.read_text(encoding="utf-8")))
+
+
+@app.get("/api/models")
+def models():
+    from riskapp.models import provider_catalog
+    return provider_catalog()
+
+
+@app.get("/api/skills")
+def skill_list():
+    try:
+        return [item.public() for item in load_catalog().values()]
+    except ValueError as exc:
+        raise HTTPException(503, str(exc)) from None
+
+
+@app.get("/api/snapshots")
+def snapshots():
+    return list_snapshots()
+
+
+@app.get("/api/snapshots/{data_id}")
+def snapshot(data_id: str):
+    try:
+        return load_snapshot(data_id)
+    except (ValueError, FileNotFoundError):
+        raise HTTPException(404, "找不到对应的数据快照") from None
+
+
+@app.get("/api/gateway/tools")
+async def gateway_tools():
+    try:
+        return tool_directory(await GatewayClient().list_tools())
+    except (GatewayError, ValueError) as exc:
+        raise HTTPException(503, str(exc)) from None
+
+
+@app.post("/api/gateway/refresh")
+async def refresh_gateway(request: Request):
+    require_local_action(request)
+    try:
+        return await GatewayClient().refresh()
+    except GatewayError as exc:
+        raise HTTPException(503, str(exc)) from None
+
+
+--- riskapp/web_tasks.py 全文 ---
+"""网页任务接口。SQLite 保存任务与事件，报告和输入按已有本地引用读取。"""
+import asyncio
+import json
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal
+from uuid import uuid4
+
+from fastapi import APIRouter, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from riskapp.executor import execute_task
+from riskapp.market import list_snapshots, load_snapshot
+from riskapp.models import provider_status, resolve_selection, ModelAccessError
+from riskapp.coverage import FIRST, LAST
+from riskapp.risk_archive import data_root, report_directory
+from riskapp.scenarios import SCENARIOS
+from riskapp.tracing import TraceStore
+
+
+router = APIRouter(prefix="/api")
+TERMINAL = {"completed", "partial", "failed"}
+MAX_EVENT_ID = 2**63 - 1
+
+
+class TaskInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    data_id: str = Field(min_length=1, max_length=200)
+    provider: Literal["deepseek", "kimi", "gpt"]
+    # 兼容原综合分析请求，网页任务始终保留全部指标。
+    mode: Literal["comprehensive"] = "comprehensive"
+    model: str | None = Field(default=None, min_length=1, max_length=128)
+    reasoning_effort: str | None = Field(default=None, min_length=1, max_length=24)
+    goal: str = Field(default="", max_length=2000)
+
+
+def require_local_action(request: Request):
+    origin = request.headers.get("origin")
+    if origin is not None and origin != str(request.base_url).rstrip("/"):
+        raise HTTPException(403, "请从当前本地页面发起操作")
+
+
+@asynccontextmanager
+async def lifespan(app):
+    app.state.traces = TraceStore()
+    app.state.workers = set()
+    try:
+        yield
+    finally:
+        workers = list(app.state.workers)
+        for worker in workers:
+            worker.cancel()
+        await asyncio.gather(*workers, return_exceptions=True)
+
+
+def read_task(store, trace_id):
+    row = store.get_task(trace_id)
+    if row is None:
+        raise HTTPException(404, "未找到此任务")
+    return row
+
+
+@router.get("/samples")
+def samples():
+    selected = []
+    manifest = data_root() / "scenarios_v4.json"
+    if not manifest.is_file():
+        manifest = data_root() / "scenarios.json"
+    if manifest.is_file():
+        refs = json.loads(manifest.read_bytes())
+        for scenario, label in SCENARIOS.items():
+            if scenario in refs:
+                doc = load_snapshot(refs[scenario])
+                selected.append({"data_id": doc["data_id"], "as_of": doc["as_of"], "source": doc["source"],
+                                 "label": label, "scenario": scenario})
+    # 索引已按日期和保存时间升序排列。同日选最新版本，界面按日期倒序展示。
+    by_date = {row["as_of"]: row for row in list_snapshots(source="real")}
+    for day, info in reversed(by_date.items()):
+        if not FIRST <= day <= LAST:
+            continue
+        selected.append({"data_id": info["data_id"], "as_of": day, "source": "real", "label": f"{day} 真实市场"})
+    return selected
+
+
+async def run_submitted(store, trace_id, inputs, provider):
+    try:
+        await execute_task(store=store, trace_id=trace_id, provider=provider, **inputs)
+    except (Exception, asyncio.CancelledError) as exc:
+        # execute_task 会保存工具和模型错误；也要处理启动前异常、服务正常关闭造成的取消。
+        if store.status(trace_id) not in TERMINAL:
+            reason = "网页服务已关闭，任务中断。" if isinstance(exc, asyncio.CancelledError) else "任务执行器启动失败。"
+            store.event(trace_id, "task", "failed", data_id=inputs["data_id"], summary=reason)
+            store.finish_task(trace_id, "failed", result={"error": reason, "data_id": inputs["data_id"]})
+        if isinstance(exc, asyncio.CancelledError):
+            raise
+
+
+@router.post("/tasks", status_code=202)
+async def create_task(body: TaskInput, request: Request):
+    require_local_action(request)
+    if not provider_status(body.provider)["configured"]:
+        raise HTTPException(503, f"{body.provider} 尚未配置 API Key，请选择已配置的模型。")
+    try:
+        snap = await asyncio.to_thread(load_snapshot, body.data_id)
+    except (FileNotFoundError, ValueError):
+        raise HTTPException(404, "找不到对应的数据快照") from None
+    if not FIRST <= snap["as_of"] <= LAST:
+        raise HTTPException(422, "预热数据不能用作网页研究日期")
+    try:
+        choice = resolve_selection(body.provider, body.model, body.reasoning_effort)
+    except ModelAccessError as exc:
+        raise HTTPException(422, str(exc)) from None
+    trace_id = "web-" + uuid4().hex
+    inputs = {"as_of": snap["as_of"], "source": snap["source"], "data_id": body.data_id,
+              "mode": body.mode, "goal": body.goal, "model": choice["model"],
+              "reasoning_effort": choice["reasoning_effort"]}
+    store = request.app.state.traces
+    store.queue_task(trace_id, dict(inputs, provider=body.provider), body.provider)
+    worker = asyncio.create_task(run_submitted(store, trace_id, inputs, body.provider))
+    workers = request.app.state.workers
+    workers.add(worker)
+    worker.add_done_callback(workers.discard)
+    return {"trace_id": trace_id}
+
+
+@router.get("/tasks")
+def recent_tasks(request: Request, limit: Annotated[int, Query(ge=1, le=500)] = 50):
+    return request.app.state.traces.recent(limit)
+
+
+@router.get("/tasks/{trace_id}")
+def task(trace_id: str, request: Request):
+    return read_task(request.app.state.traces, trace_id)
+
+
+@router.get("/tasks/{trace_id}/timeline")
+def timeline(trace_id: str, request: Request):
+    store = request.app.state.traces
+    if store.status(trace_id) is None:
+        raise HTTPException(404, "未找到此任务")
+    return store.events(trace_id)
+
+
+@router.get("/tasks/{trace_id}/events")
+async def events(trace_id: str, request: Request, after: Annotated[int, Query(ge=0, le=MAX_EVENT_ID)] = 0,
+                 last_event_id: Annotated[int | None, Header(ge=0, le=MAX_EVENT_ID, alias="Last-Event-ID")] = None):
+    store = request.app.state.traces
+    if store.status(trace_id) is None:
+        raise HTTPException(404, "未找到此任务")
+
+    async def stream():
+        cursor = max(after, last_event_id or 0)
+        yield ": connected\n\n"
+        while True:
+            # 先读状态，再读事件，避免在末条事件提交后、读取终态前出现漏帧。
+            status = store.status(trace_id)
+            rows = store.events(trace_id, cursor)
+            for row in rows:
+                cursor = row["event_id"]
+                yield f"id: {cursor}\nevent: trace\ndata: {json.dumps(row, ensure_ascii=False)}\n\n"
+            if status in TERMINAL:
+                yield f"event: done\ndata: {json.dumps({'status': status})}\n\n"
+                return
+            await asyncio.sleep(0.25)
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/tasks/{trace_id}/report.{fmt}")
+def report(trace_id: str, fmt: Literal["json", "md"], request: Request):
+    row = read_task(request.app.state.traces, trace_id)
+    directory = report_directory(trace_id)
+    stored = (directory / "report.json").relative_to(data_root()).as_posix()
+    path = directory / f"report.{fmt}"
+    if row["report_path"] != stored or not path.is_file():
+        raise HTTPException(404, "此任务尚无可读取的归档报告")
+    return FileResponse(path, media_type="application/json" if fmt == "json" else "text/markdown")
+
+
+--- riskapp/business_tools.py 全文 ---
+"""可通过网关调用的本地业务工具。"""
+from riskapp.contracts import ToolRequest
+from riskapp.gateway_types import GatewayError, GatewayResult
+from riskapp.market import list_snapshots, load_snapshot
+from riskapp.risk_archive import archive_report, assessment_for, similar_cases, store_assessment
+
+
+def get_iv_surface(request: ToolRequest) -> GatewayResult:
+    if request.arguments:
+        raise GatewayError("Market 的日期和来源应由任务上下文提供")
+    as_of = request.as_of.isoformat()
+    data_id = request.data_id
+    if data_id is None:
+        available = list_snapshots(as_of=as_of, source=request.source)
+        if len(available) != 1:
+            raise GatewayError("请从指定日期及来源选择一份市场快照")
+        data_id = available[0]["data_id"]
+    snapshot = load_snapshot(data_id)
+    if snapshot["as_of"] != as_of or snapshot["source"] != request.source:
+        raise GatewayError("选定快照与本次任务的日期或来源不一致")
+    count = len(snapshot["rows"])
+    return GatewayResult(trace_id=request.trace_id, as_of=request.as_of, source=request.source,
+                         tool=request.tool, data_id=data_id, summary=f"读取 50ETF 期权合约 {count} 条。",
+                         payload={"underlying": snapshot["underlying"], "provider": snapshot["provider"],
+                                  "spot": snapshot.get("spot"), "row_count": count, "quality": snapshot["quality"]})
+
+
+def history_for(snapshot: dict):
+    """优先使用模拟场景指定的基线；真实历史在本次评估时固定为输入引用。"""
+    from riskapp.quant import history_slots
+    if snapshot["source"] == "simulated":
+        refs = snapshot.get("history_ids", [])
+    else:
+        by_day = {s["as_of"]: s["data_id"] for s in list_snapshots(source="real") if s["as_of"] < snapshot["as_of"]}
+        refs = [by_day[day] for day in history_slots(snapshot, by_day) if day in by_day]
+    result = [load_snapshot(ref) for ref in refs]
+    if any(s["source"] != snapshot["source"] or s["as_of"] >= snapshot["as_of"] for s in result):
+        raise GatewayError("基线包含分析日之后、当日或来源不一致的数据")
+    if len({s["as_of"] for s in result}) != len(result):
+        raise GatewayError("单个基线含重复交易日")
+    return result
+
+
+def assess_market(request):
+    from riskapp.quant import assess, history_slots
+
+    if set(request.arguments) - {"mode"} or request.arguments.get("mode", "comprehensive") not in {
+        "comprehensive","surface","portfolio","report"}:
+        raise GatewayError("Risk 分析模式无效")
+    if not request.data_id:
+        raise GatewayError("Risk 缺少本次任务的快照引用")
+    snap = load_snapshot(request.data_id)
+    if snap["as_of"] != request.as_of.isoformat() or snap["source"] != request.source:
+        raise GatewayError("Risk 快照与请求不一致")
+    history = history_for(snap)
+    risk = assess(snap, history, mode=request.arguments.get("mode","comprehensive"))
+    events = risk.pop("_history_events", [])
+    grade = risk["alert_level"]
+    summary = f"市场预警等级为 {grade} 级。" if grade is not None else "关键指标或历史基线不足，正式等级留空。"
+    record = {**risk, "summary": summary, "trace_id": request.trace_id, "data_id": request.data_id,
+              "as_of": snap["as_of"], "source": snap["source"], "provider": snap["provider"]}
+    by_day = {s["as_of"]: s["data_id"] for s in history}
+    days = history_slots(snap, by_day)
+    ref = store_assessment({**record, "history_ids": [by_day.get(day) for day in days],
+                            "history_days": days, "history_events": events})
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary=summary, alert_level=grade,
+                         quality_flags=risk["quality_flags"], payload={**record, "evidence_ref":ref})
+
+
+def search_cases(request):
+    record = assessment_for(request, request.arguments["risk"])
+    matches = similar_cases(record, record["history_events"], record["history_days"])
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary=f"匹配历史事件 {len(matches)} 个。",
+                         payload={"matches": matches})
+
+
+def save_report(request):
+    supplied = request.arguments
+    record = assessment_for(request, supplied["risk"])
+    case = supplied.get("case")
+    if not isinstance(case, dict):
+        raise GatewayError("归档缺少案例检索状态")
+    status = case.get("status")
+    matches = case.get("matches", [])
+    grade = record["alert_level"]
+    if status in ("matched", "no_match"):
+        expected = similar_cases(record, record["history_events"], record["history_days"])
+        if not grade or status != ("matched" if expected else "no_match") or case.get("matches") != expected:
+            raise GatewayError("归档的案例与可核对的事件不一致")
+    else:
+        # 单独请求报告时跳过 Case。综合分析则根据量化等级跳过，或记录实际服务故障。
+        skipped = "unevaluable" if grade is None else "no_alert" if grade == 0 else "unavailable"
+        if status not in ("not_requested", skipped) or matches != []:
+            raise GatewayError("归档的案例状态与正式预警等级或案例列表不一致")
+    result = {k:v for k,v in record.items() if k not in {"history_days","history_events","history_ids"}}
+    result.update(case=case, narrative=supplied["narrative"], model=supplied["model"],
+                  evidence_ref=supplied["risk"]["evidence_ref"])
+    if "analysis" in supplied:
+        result["analysis"] = supplied["analysis"]
+    path = archive_report(result)
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary="已归档中文风险报告。",
+                         alert_level=result["alert_level"], payload={"report":result, "report_path":path})
+
+
+--- tools/check_t03.py 全文 ---
+"""在独立端口和数据库上验收真实 MCP 发现、路由、鉴权和追踪。"""
+import asyncio
+import json
+from datetime import date
+from hashlib import sha256
+from unittest.mock import patch
+import re
+import secrets
+import socket
+import sys
+import time
+import uuid
+from contextlib import ExitStack
+from importlib.metadata import version
+from pathlib import Path
+
+import httpx
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from riskapp.contracts import ToolRequest
+from riskapp.gateway_client import GatewayClient, discover, invoke
+from riskapp.market import save_snapshot
+from riskapp.scenarios import simulated_day
+from riskapp.gateway_types import GatewayError
+from riskapp.tracing import TraceStore
+from run_stack import LocalStack
+
+
+def free_ports(count):
+    with ExitStack() as sockets:
+        held = [sockets.enter_context(socket.socket()) for _ in range(count)]
+        for sock in held:
+            sock.bind(("127.0.0.1", 0))
+        return [sock.getsockname()[1] for sock in held]
+
+
+def sample(dest):
+    """仅在本轮证据目录创建模拟数据，避免改动原数据库和历史快照。"""
+    import os
+    with patch.dict(os.environ, RISKAPP_DATA_DIR=str(dest)):
+        return save_snapshot(simulated_day(date(2026, 11, 13), .61, "left", history_ids=[]))
+
+
+async def verified_call(client, url, headers, req):
+    result = await client.call(req)
+    direct = await invoke(url, req.tool.split("__")[1], req, headers=headers)
+    assert direct == result and result.data_id == req.data_id
+    def digest(response):
+        payload = json.dumps(response.model_dump(mode="json"), sort_keys=True).encode()
+        return sha256(payload).hexdigest()
+    fields = {key: value == getattr(direct,key) for key, value in result}
+    assert all(fields.values())
+    return {"tool": req.tool, "summary": result.summary, "gateway_sha256": digest(result),
+            "direct_sha256": digest(direct), "fields_equal": fields,
+            "same_request": req.model_dump(mode="json")}
+
+
+async def rejected(awaitable, reason):
+    try:
+        await awaitable
+    except GatewayError as exc:
+        assert reason in str(exc), str(exc)
+        return str(exc)
+    raise AssertionError("应被拒绝的工具调用成功")
+
+
+class ObservedStack(LocalStack):
+    """在同一个解释器启动入口前只记录环境项是否存在以及角色与 PID，不记录值。"""
+    def launch(self, name, *args):
+        code = (
+            "import os,sys,runpy,json,pathlib; "
+            "meta={'pid':os.getpid(),'has_service_key':'RISK_SERVICE_KEY' in os.environ,"
+            "'has_gateway_key':'GATEWAY_API_KEY' in os.environ}; "
+            f"pathlib.Path(os.environ['RISKAPP_DATA_DIR'], 'env-{name}.json').write_text(json.dumps(meta)); "
+            "sys.argv=sys.argv[1:]; "
+            "runpy.run_module(sys.argv.pop(1),run_name='__main__',alter_sys=True) "
+            "if sys.argv[0]=='-m' else runpy.run_path(sys.argv[0],run_name='__main__')"
+        )
+        super().launch(name, "-c", code, *args)
+
+
+class AliasFixture(LocalStack):
+    """仅子测试进程将两种业务处理函数重命名为同一局部名，复用正式网关。"""
+    def launch(self, name, *args):
+        if name in ("market", "risk"):
+            return super().launch(name, "tools/check_t03.py", "--fixture", name, args[-1])
+        super().launch(name, *args)
+
+
+def fixture_main(name, port):
+    import uvicorn
+    from riskapp.services import build_service
+    from riskapp.service_plugins import BUSINESS_TOOLS
+    original = next(iter(BUSINESS_TOOLS[name].values()))
+    BUSINESS_TOOLS[name] = {"sample": original}
+    uvicorn.run(build_service(name), host="127.0.0.1", port=int(port), access_log=False)
+
+
+async def alias_check(dest, template, data_id):
+    """在独立目录、端口和独立进程验证 market__sample / risk__sample 的命名空间。"""
+    config = {"services": {}, "allowlist": ["market__sample", "risk__sample"]}
+    ports = free_ports(3)
+    for name, port in zip(("market", "risk"), ports):
+        config["services"][name] = {"url":f"http://127.0.0.1:{port}/mcp"}
+    cfg = dest / "fixture.yaml"
+    cfg.write_text(yaml.safe_dump(config), encoding="utf8")
+    with (dest / "fixture.log").open("w", encoding="utf8") as log:
+        stack = AliasFixture(cfg, ports[-1], None, db_path=dest / "fixture.sqlite3", log=log)
+        stack.env["RISKAPP_DATA_DIR"] = str(dest)
+        with stack:
+            client = GatewayClient(url=stack.env["GATEWAY_URL"], key=stack.env["GATEWAY_API_KEY"])
+            auth = {"Authorization": "Bearer " + stack.env["RISK_SERVICE_KEY"]}
+            assert sorted(t["name"] for t in await client.list_tools()) == config["allowlist"]
+            replies, pids = [], {}
+            for name in config["allowlist"]:
+                service = name.split("__")[0]
+                url = config["services"][service]["url"]
+                async with httpx.AsyncClient(trust_env=False) as http:
+                    identity = (await http.get(url.replace("/mcp", "/internal/health"), headers=auth)).json()
+                    assert identity["service"] == service
+                    pids[service] = identity["pid"]
+                req = template.model_copy(update={"trace_id":"fixture-"+uuid.uuid4().hex,
+                                                   "tool":name,"data_id":data_id})
+                replies.append(await verified_call(client, url, auth, req))
+            assert len(set(pids.values())) == 2 and replies[0]["summary"] != replies[1]["summary"]
+            return {"pids":pids, "calls":replies}
+
+
+async def check():
+    started = time.monotonic()
+    trace_id = "t03-" + uuid.uuid4().hex
+    dest = ROOT / "var" / "checks" / trace_id
+    dest.mkdir(parents=True)
+    config = yaml.safe_load((ROOT / "config/gateway.yaml").read_text(encoding="utf-8"))
+    names = ["market", "risk", "case", "report"]
+    ports = free_ports(6)
+    gateway_port, web_port = ports[-2:]
+    for name, port in zip(names, ports):
+        config["services"][name]["url"] = f"http://127.0.0.1:{port}/mcp"
+    assert set(config["allowlist"]) == {
+        "market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"}
+    data_id = sample(dest)
+    config_path = dest / "gateway.yaml"
+    def save():
+        config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    save()
+    key = secrets.token_urlsafe(32)
+    evidence = {"trace_id": trace_id, "sdk": version("mcp"), "source": "simulated",
+                "config": config, "data_dir": dest.relative_to(ROOT).as_posix(),
+                "commands": [".venv/Scripts/python.exe -X utf8 tools/check_t03.py"]}
+    store = TraceStore(dest / "tasks.sqlite3")
+    store.start_task(trace_id, {"test": "T03", "source": "simulated"})
+    with (dest / "stack.log").open("w", encoding="utf-8") as log, ExitStack() as scope:
+        stack = ObservedStack(config_path, gateway_port, web_port, key=key, db_path=store.path, log=log)
+        stack.env["RISKAPP_DATA_DIR"] = str(dest)
+        stack.env["RISK_SERVICE_KEY"] = secrets.token_urlsafe(32)
+        assert stack.env["RISK_SERVICE_KEY"] != key
+        scope.enter_context(stack)
+        ds = {name: process.pid for name, process in stack.children.items()}
+        assert set(ds) == set(names) | {"gateway","web"} and len(set(ds.values())) == 6
+        evidence["launcher_pids"] = ds
+        env = {name:json.loads((dest/f"env-{name}.json").read_bytes()) for name in ds}
+        assert all(item["has_service_key"] == (name != "web") and
+                   item["has_gateway_key"] == (name in {"gateway","web"}) for name,item in env.items())
+        evidence["processes"] = env
+        url = f"http://127.0.0.1:{gateway_port}/mcp"
+        client = GatewayClient(url=url, key=key)
+        before = sorted(tool["name"] for tool in await client.list_tools())
+        assert before == sorted(config["allowlist"])
+        evidence["startup_directory"] = before
+        status = await client.refresh()
+        assert all(item["status"] == "online" for item in status["services"].values())
+        evidence["discovery"] = status
+        backend_headers = {"Authorization": "Bearer " + stack.env["RISK_SERVICE_KEY"]}
+        evidence["health"], evidence["removed"], evidence["allowed_calls"] = {}, {}, []
+        req = ToolRequest(trace_id=trace_id, tool="market__get_iv_surface", as_of="2026-11-13",
+                          source="simulated", data_id=data_id)
+        async with httpx.AsyncClient(trust_env=False) as http:
+            gw = url.removesuffix("/mcp")
+            site = f"http://127.0.0.1:{web_port}"
+            checks = {"web":(site,{}),"web_outer":(site,client.headers()),
+                      "gateway":(gw,{}),"gateway_outer":(gw,client.headers()),
+                      "gateway_inner":(gw,backend_headers)}
+            codes = {name:(await http.get(base+"/internal/health",headers=h)).status_code
+                     for name,(base,h) in checks.items()}
+            assert codes == {"web":404,"web_outer":404,"gateway":401,"gateway_outer":404,"gateway_inner":401}
+            evidence["no_forward"] = codes
+            assert (await http.get(site+"/api/health")).status_code == 200
+            for path in ("/api/gateway/tools", "/api/gateway/refresh"):
+                reply = await (http.get(site+path) if path.endswith("tools") else http.post(site+path))
+                content = reply.json()
+                assert reply.status_code == 200
+                listing = sorted(t["name"] for t in content) if isinstance(content,list) else content["tools"]
+                assert listing == before
+                evidence[path] = listing
+            previous = config["services"]["market"]["url"]
+            config["services"]["market"]["url"] = previous.replace("/mcp", "/internal/health")
+            save()
+            invalid = await http.post(gw+"/admin/refresh", headers=client.headers())
+            assert invalid.status_code == 400
+            assert sorted(t["name"] for t in await client.list_tools()) == before
+            evidence["invalid_route"] = {"target":config["services"]["market"]["url"],"status":400,
+                                         "detail":invalid.json(),"directory":before}
+            config["services"]["market"]["url"] = previous
+            save()
+            for service in names:
+                url = config["services"][service]["url"]
+                path = url.replace("/mcp","/internal/health")
+                auth = {"missing":{}, "wrong":{"Authorization":"Bearer invalid"},
+                        "gateway_and_admin":client.headers()}
+                codes = {name:(await http.get(path, headers=h)).status_code for name,h in auth.items()}
+                assert set(codes.values()) == {401}
+                reply = await http.get(path, headers=backend_headers)
+                identity = reply.json()
+                assert reply.status_code == 200 and identity["pid"] == env[service]["pid"]
+                assert identity == {"status":"ok", "service":service, "pid":identity["pid"]}
+                assert identity["pid"] > 0
+                directory = [t.name for t in await discover(url, headers=backend_headers)]
+                assert [service+"__"+n for n in directory] == [n for n in before if n.startswith(service+"__")]
+                evidence["health"][service] = {**identity, "rejected":codes,"tools":directory,
+                                               "authorized":reply.status_code}
+                old = req.model_copy(update={"tool":service+"__inspect_service", "data_id":None})
+                evidence["removed"][service] = {
+                    "gateway":await rejected(client.call(old), "白名单"),
+                    "direct":await rejected(invoke(url, "inspect_service", old, headers=backend_headers), "未注册")}
+        assert len({item["pid"] for item in evidence["health"].values()}) == 4
+        for service in ("market", "risk"):
+            name = next(n for n in before if n.startswith(service+"__"))
+            req = req.model_copy(update={"tool":name})
+            evidence["allowed_calls"].append(await verified_call(
+                client, config["services"][service]["url"], backend_headers, req))
+        url = client.url
+        config["services"]["risk"]["enabled"] = False
+        save()
+        evidence["risk_disabled_before_checks"] = yaml.safe_load(config_path.read_bytes())["services"]["risk"]
+        admin_url = f"http://127.0.0.1:{gateway_port}/admin/refresh"
+        evidence["auth_checks"] = []
+        async with httpx.AsyncClient(trust_env=False) as http:
+            for endpoint, target in [("gateway", url), ("admin", admin_url),
+                                     *((n, config["services"][n]["url"]) for n in names)]:
+                other_credential = ("gateway_and_admin",key) if endpoint in names else (
+                    "internal",stack.env["RISK_SERVICE_KEY"])
+                for label, token in (("missing", None), ("wrong", "t03-invalid"), other_credential):
+                    headers = {"X-Trace-ID": trace_id}
+                    if token is not None:
+                        headers["Authorization"] = "Bearer " + token
+                    response = await http.post(target, json={"jsonrpc":"2.0", "id":1, "method":"tools/list"},
+                                               headers=headers)
+                    assert response.status_code == 401 and response.json() == {"error": "invalid_service_key"}
+                    evidence["auth_checks"].append({"endpoint": endpoint, "mode": label,
+                                                    "status": response.status_code, "body": response.json()})
+            # 已将新 YAML 写盘，未授权刷新后内存目录仍应含 risk。
+            assert sorted(tool["name"] for tool in await client.list_tools()) == before
+            evidence["directory_after_unauthorized_refresh"] = before
+            accepted = await http.post(admin_url, headers=client.headers())
+            assert accepted.status_code == 200
+            evidence["authorized_refresh_http"] = accepted.status_code
+            removed = accepted.json()
+        other = [name for name in before if name != "risk__assess_market"]
+        assert removed["services"]["risk"]["status"] == "disabled" and removed["tools"] == other
+        assert sorted(tool["name"] for tool in await client.list_tools()) == other
+        try:
+            await client.call(req)
+        except GatewayError as exc:
+            assert "没有可用" in str(exc)
+            evidence["disabled_call"] = str(exc)
+        else:
+            raise AssertionError("已禁用的路由仍被转发")
+        config["services"]["risk"]["enabled"] = True
+        save()
+        async with httpx.AsyncClient(trust_env=False) as http:
+            response = await http.post(admin_url, headers=client.headers())
+            assert response.status_code == 200
+            evidence["restore_http"] = response.status_code
+            restored = response.json()
+        assert restored["tools"] == before
+        assert sorted(tool["name"] for tool in await client.list_tools()) == before
+        evidence["restored_call"] = await verified_call(
+            client,config["services"]["risk"]["url"],backend_headers,req)
+        evidence["disabled_then_restored"] = [removed, restored]
+        store.finish_task(trace_id, "completed", elapsed_ms=round(1000 * (time.monotonic() - started)))
+        events = store.events(trace_id)
+        assert [(e["event_type"], e["status"]) for e in events] == [
+            *([("tool","denied")] * 4), ("tool","ok"), ("tool","ok"), *([("auth","denied")] * 6),
+            ("tool","failed"),("tool","ok")]
+        evidence["tasks"] = store.get_task(trace_id)
+        evidence["trace_events"] = events
+    startup_log = (dest / "stack.log").read_text(encoding="utf-8")
+    evidence["local_bindings"] = re.findall(r"Uvicorn running on (http://127\.0\.0\.1:\d+)", startup_log)
+    assert set(evidence["local_bindings"]) == {f"http://127.0.0.1:{port}" for port in ports}
+    uvicorn_pids = re.findall(r"Started server process \[(\d+)\]", startup_log)
+    assert set(uvicorn_pids) == {str(item["pid"]) for item in env.values()}
+    evidence["isolated_aliases"] = await alias_check(dest, req, data_id)
+    evidence["uvicorn_pids"] = uvicorn_pids
+    out = dest / "result.json"
+    out.write_text(json.dumps(evidence, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"通过：网关、四项服务及 Web；目录与刷新、独立诊断、同名隔离、实际转发、鉴权与双表追踪。\n{out}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--fixture":
+        fixture_main(*sys.argv[2:])
+    else:
+        asyncio.run(check())
+

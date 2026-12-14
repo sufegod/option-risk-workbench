@@ -27,10 +27,9 @@ def underlying_close(as_of: str) -> float | None:
     return _load_prices(CLOSE_FILE, stamp).get(as_of)
 
 
-def collect() -> int:
+def collect(*, first=date(2022, 1, 1), last=date(2026, 11, 30), output=CLOSE_FILE) -> int:
     import akshare as ak
 
-    first, last = date(2022, 1, 1), date(2026, 11, 30)
     frame = ak.stock_zh_a_hist_tx(symbol="sh510050", adjust="",
                                   start_date=first.strftime("%Y%m%d"), end_date=last.strftime("%Y%m%d"))
     prices = {}
@@ -44,14 +43,14 @@ def collect() -> int:
         prices[day] = price
     if not prices:
         raise ValueError("AKShare 返回空序列")
-    CLOSE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=CLOSE_FILE.parent, mode="w", encoding="utf-8",
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=output.parent, mode="w", encoding="utf-8",
                                      newline="", delete=False) as temp:
         writer = csv.writer(temp)
         writer.writerow(["date", "close"])
         writer.writerows(sorted(prices.items()))
     try:
-        os.replace(temp.name, CLOSE_FILE)
+        os.replace(temp.name, output)
     finally:
         Path(temp.name).unlink(missing_ok=True)
     return len(prices)

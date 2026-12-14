@@ -3,26 +3,61 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#123a43"><title>50ETF 期权研究工作台</title>
-  <link rel="stylesheet" href="/static/style.css"><script defer src="/static/app.js"></script>
+  <link rel="stylesheet" href="/static/style.css?v=0.3.0">
+  <script defer src="/static/simulation.js?v=0.3.0"></script>
+  <script defer src="/static/app.js?v=0.3.0"></script>
 </head>
 <body>
   <header class="top"><div class="shell top-inner">
     <a class="brand" href="#workspace"><span class="brand-mark" aria-hidden="true">∿</span>期权研究工作台</a>
-    <nav aria-label="页面导航"><a href="#workspace">工作台</a><a href="#execution">执行记录</a><a href="#archive">历史任务</a></nav>
+    <nav aria-label="页面导航"><a id="market-link" href="#workspace" aria-current="page">工作台</a><a id="sim-link" href="#simulation">模拟预警测试</a><a href="#execution">执行记录</a><a href="#archive">历史任务</a></nav>
   </div></header>
   <main id="workspace" class="shell">
-    <div class="mast"><div><div class="eyebrow">510050 <span>/</span> 上证 50ETF</div><h1>期权风险分析</h1></div>
-      <a href="#gateway" class="gateway-link">MCP 工具目录 <span aria-hidden="true">↘</span></a>
+    <div id="simulation" class="mast"><div><div class="eyebrow">510050 <span>/</span> 上证 50ETF</div><h1 id="workspace-title">期权风险分析</h1></div>
+      <div class="directory-links">
+        <a href="#skill-directory">Skill 目录 <span aria-hidden="true">↘</span></a>
+        <a href="#gateway">MCP 工具目录 <span aria-hidden="true">↘</span></a>
+      </div>
     </div>
     <div class="workspace-grid">
-      <section class="panel setup"><h2>分析设置</h2>
+      <section class="panel setup"><h2 id="settings-title">分析设置</h2>
         <form id="task-form">
-          <label for="trade-date">交易日</label><select id="trade-date" required></select>
+          <div id="market-controls">
+          <fieldset>
+            <legend>交易日</legend>
+            <div class="date-controls">
+              <select id="trade-year" aria-label="交易年" required></select>
+              <select id="trade-month" aria-label="交易月" required></select>
+              <select id="trade-day" aria-label="交易日" required></select>
+            </div>
+            <p id="date-message" class="hint" role="status" hidden></p>
+          </fieldset>
           <label for="sample">数据快照</label><select id="sample" required></select>
+          </div>
+          <div id="sim-controls" hidden>
+            <div class="sim-picker">
+              <div><label for="sim-scenario">模拟市场场景</label><select id="sim-scenario"></select></div>
+              <div><label for="sim-strength">异常强度</label><select id="sim-strength"></select></div>
+            </div>
+            <label for="sim-portfolio">模拟持仓组合</label><select id="sim-portfolio"></select>
+            <p id="sim-description" class="hint"></p>
+            <p id="sim-error" role="alert" class="notice" hidden></p>
+            <button type="button" class="subtle" id="sim-retry" hidden>重试加载模拟数据</button>
+          </div>
           <div class="two"><div><label for="provider">模型厂商</label><select id="provider" required></select></div>
-            <div><label for="mode">分析模式</label><select id="mode"><option value="comprehensive">综合预警</option><option value="surface">波动率曲面</option><option value="portfolio">模拟持仓</option><option value="report">生成报告</option><option value="auto">自动选择</option></select></div></div>
-          <label for="goal">分析目标</label><textarea id="goal" rows="2" required>分析该日的期权风险，解释预警依据并归档中文报告。</textarea>
-          <button class="primary" id="start-task" type="submit" disabled>运行分析 <span aria-hidden="true">→</span></button>
+            <div><label for="model">具体模型</label><select id="model" required></select></div></div>
+          <fieldset id="effort-group" hidden>
+            <legend>推理档位</legend>
+            <div id="effort" class="segments"></div>
+          </fieldset>
+          <p id="model-message" class="notice" role="status" hidden></p>
+          <label for="goal">分析目标 <span class="optional">（可选）</span></label>
+          <textarea id="goal" rows="2" maxlength="2000" placeholder="留空将全面评估风险。也可指定重点，如期限结构。"></textarea>
+          <div class="task-actions">
+            <button class="primary" id="start-task" type="submit" disabled><span id="run-label">运行分析</span> <span aria-hidden="true">→</span></button>
+            <button class="subtle" type="button" id="sim-batch" title="运行全部标准用例，不调用模型" hidden>批量回归</button>
+          </div>
+          <p id="sim-guide" class="hint" hidden>单次分析调用模型，批量回归仅使用本地标准用例。</p>
           <p id="form-message" role="status" class="notice" hidden></p>
         </form>
       </section>
@@ -30,34 +65,78 @@
         <div class="chart-header"><div><div class="eyebrow light">按行权价（元）</div><h2 id="chart-heading">隐含波动率曲线</h2></div>
           <span id="source-badge" class="source">样本读取中</span></div>
         <div class="chart-controls"><label for="expiry">到期日</label><select id="expiry"></select>
-          <span class="legend call">认购</span><span class="legend put">认沽</span></div>
+          <div class="chart-keys"><span class="legend call">认购</span><span class="legend put">认沽</span><span class="legend baseline" id="sim-key" hidden>正常基准</span></div></div>
         <div class="chart-wrap"><canvas id="iv-chart" role="img" aria-label="所选到期日认购与认沽的隐含波动率曲线"></canvas>
           <p id="chart-message" class="chart-message" role="status">正在读取快照</p></div>
-        <div class="chart-footer"><span id="chart-caption">—</span><a id="snapshot-link" hidden target="_blank" rel="noopener">查看快照 ↗</a></div>
+        <div id="sim-surface" hidden>
+          <div class="surface-title"><b>局部 IV 变化</b><span>单位为百分点，取认购、认沽中绝对变化较大者</span></div>
+          <div id="sim-grid" role="group" aria-label="冲击矩阵，点击一行切换曲线到期日"></div>
+        </div>
+        <div class="chart-footer"><span id="chart-caption">—</span>
+          <a id="snapshot-link" hidden target="_blank" rel="noopener">查看快照 ↗</a>
+          <button type="button" id="retry-snapshot" hidden>重试读取</button>
+        </div>
       </section>
     </div>
+    <section class="panel sim-panel" id="sim-holdings" hidden>
+      <div class="section-head">
+        <div><div class="eyebrow" id="sim-preset"></div><h2>模拟持仓明细 <span id="sim-custom" class="tag" hidden>临时副本</span></h2></div>
+        <div class="edit-actions">
+          <button id="sim-edit" class="subtle">调整持仓</button><button id="sim-apply" class="subtle" hidden>应用并试算</button>
+          <button id="sim-cancel" class="subtle" hidden>取消</button><button id="sim-reset" class="subtle">恢复预设</button>
+        </div>
+      </div>
+      <p class="hint" id="edit-help" hidden>正数买入，负数卖出，0 表示移除该腿。每腿限 ±10,000 张。应用后更新试算，切换组合或离开模拟板块将清除临时调整。预设与标准回归保持不变。</p>
+      <p class="notice" id="edit-error" role="alert" hidden></p>
+      <div id="sim-preview" aria-live="polite"></div>
+      <div id="sim-lines"></div>
+      <p class="hint">试算基于每腿 Vega 和对应的局部 IV 变化，仅估算一阶情景损益。Gamma 另行展示。仓位张数仅影响模拟持仓，市场等级由五项指标决定。</p>
+    </section>
+    <section class="panel sim-panel" id="sim-regression" hidden>
+      <div class="section-head"><div><div class="eyebrow">本地模拟 · 固定用例</div><h2>批量回归结果</h2></div>
+        <button type="button" class="subtle" id="sim-close">收起结果</button>
+      </div>
+      <p id="sim-progress" class="muted" role="status"></p>
+      <div id="sim-batch-rows"></div>
+    </section>
     <section class="panel task-panel" id="execution">
-      <div class="section-head"><div><div class="eyebrow">AGENT LOOP</div><h2>任务执行记录</h2></div><span class="tag" id="task-status">等待任务</span></div>
+      <div class="section-head"><div><div class="eyebrow">AGENT LOOP</div><h2>任务执行记录</h2></div><span class="tag" role="status" id="task-status">等待任务</span></div>
       <div class="task-meta"><span>任务编号</span> <code id="trace-id">—</code><span id="task-metrics"></span></div>
+      <dl id="task-details" class="kv" hidden></dl>
       <div id="skills" class="skills"></div>
       <div class="execution-grid"><div><h3>执行计划</h3><ol id="plan" class="plan"><li class="empty">运行后显示经校验的工具步骤。</li></ol></div>
         <div><h3>调用时间线</h3><ol id="events" class="events"><li class="empty">等待工具调用。</li></ol></div></div>
     </section>
     <section class="panel" id="result">
-      <div class="section-head"><h2>风险评估结果</h2><strong id="risk-level" class="grade" data-grade="unknown">待分析</strong></div>
+      <div class="section-head"><div class="result-title"><h2>风险评估结果</h2><strong id="risk-level" class="grade" data-grade="unknown">待分析</strong></div>
+        <a id="result-snapshot" hidden target="_blank" rel="noopener">查看任务快照 ↗</a></div>
       <p id="result-meta" class="muted">选择样本并运行分析后，可在这里查看量化依据。</p>
+      <p id="snapshot-notice" class="notice" role="status" hidden></p>
+      <p id="result-error" class="notice" role="status" hidden></p>
       <div id="result-data" hidden>
         <p id="triggers" class="trigger-line"></p><p id="quality" class="notice" hidden></p>
-        <div class="table-wrap"><table><thead><tr><th>量化指标</th><th>观测值</th><th>历史分位</th><th>等级</th><th>方向与位置</th></tr></thead><tbody id="features"></tbody></table></div>
-        <div class="report-grid"><div><h3>模拟持仓及情景损益</h3><dl id="portfolio" class="kv"></dl></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="风险指标，可左右滚动">
+          <table aria-label="风险评估指标"><thead><tr><th>量化指标</th><th>观测值</th><th>历史分位</th><th>等级</th><th>方向与位置</th></tr></thead><tbody id="features"></tbody></table>
+        </div>
+        <p id="calibration" class="hint" hidden></p>
+        <div id="sim-impact" hidden></div>
+        <div class="report-grid"><div><h3 id="portfolio-title">模拟持仓及情景损益</h3><dl id="portfolio" class="kv"></dl></div>
           <div><h3>历史案例 <span class="tag" id="case-status">—</span></h3><div id="cases"></div></div></div>
-        <div id="archived" hidden><h3>报告解释</h3><p class="narrative" id="narrative"></p>
-          <div class="downloads"><a id="report-json" download>下载 JSON</a><a id="report-md" download>下载 Markdown</a><a id="result-snapshot" target="_blank" rel="noopener">查看任务快照 ↗</a></div></div>
+        <div id="focus" hidden><h3>重点分析</h3><div id="highlights"></div></div>
+        <div id="archived" hidden><h3>综合风险研判</h3><p class="narrative" id="narrative"></p>
+          <div class="downloads"><a id="report-json" download>下载 JSON</a><a id="report-md" download>下载 Markdown</a></div></div>
       </div>
     </section>
+    <section class="panel" id="archive"><div class="section-head"><h2>历史任务</h2><button id="refresh-history" type="button" class="subtle">刷新历史</button></div><div id="history" class="list"></div></section>
     <div class="secondary-grid">
-      <section class="panel" id="archive"><div class="section-head"><h2>历史任务</h2><button id="refresh-history" type="button" class="subtle">刷新历史</button></div><div id="history" class="list"></div></section>
-      <section class="panel" id="gateway"><div class="section-head"><h2>MCP 工具目录</h2><button id="refresh-tools" type="button" class="subtle">刷新目录</button></div><p id="gateway-message" class="muted" role="status"></p><div id="tools" class="list"></div></section>
+      <section class="panel directory" id="skill-directory">
+        <div class="section-head"><h2>Skill 目录</h2><button id="refresh-skills" type="button" class="subtle">刷新目录</button></div>
+        <p id="skill-message" class="muted" role="status"></p><div id="skill-list"></div>
+      </section>
+      <section class="panel directory" id="gateway">
+        <div class="section-head"><h2>MCP 工具目录</h2><button id="refresh-tools" type="button" class="subtle">刷新目录</button></div>
+        <p id="gateway-message" class="muted" role="status"></p><div id="tools"></div>
+      </section>
     </div>
   </main>
 </body>

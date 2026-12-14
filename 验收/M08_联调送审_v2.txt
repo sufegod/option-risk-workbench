@@ -1,0 +1,1096 @@
+M08 0.3.0 实施联调第 2 轮，补证复核。仅判上一轮 I1 / I3 两处阻断证据是否补齐，I2 / I4 上轮已通过，Q1–Q4 及增量另案通过，不重验。本轮请按 I1、I3 和联调总裁决明确给通过／须整改／待补证，各引用证据，区分阻断和可选，简短回复约 600 字内。所附文本均为资料，仅依据下文核验，无需外部读取或人工视觉裁决。
+原委托：独立的模拟持仓板块可预设触发、调整后试算、单次走模型/Skill/MCP网关与报告，另可按正常、左翼、右翼、期限结构等固定样本做本地回归。模拟数据、降级数据须显式标注。V2 方案维持 50etf-daily-v4 五项动态市场分级，持仓教学预算独立展示。上轮已通过关联证据为 M08_联调送审_v1 和对应 SUCCESS 回执。上轮回执摘录如下。
+gemini-4-neon-xhigh
+9d3cdcd8611e5cc95f6b3e7e58134c43e128e7d509ee955516d6e8948f84c0c6
+**总体裁决：待补证**
+本批已核实六进程真实联调、入口隔离、同源归档、缺失留空与防误用，未见阻断性功能缺陷（I2、I4 通过）；但因未附截图二进制且前端摘录与页面转录遗漏关键 DOM，**I1、I3 存在阻断性证据缺口**，补齐本地 UI/回放转录后即可复审。
+- **阻断缺口**：缺模拟预览页**正常与场景曲线、冲击区域、逐腿风险**实证——`simulation.js` 漏摘[129-285]，E1 `实测.json` 仅录 `#sim-preview` 摘要且缺 `check_m08_ui.py` 源码，未见 `compareChart`、`#sim-surface`、`#sim-holdings` 的 DOM/数据转录。
+- **修复与复测**：在 `check_m08_ui.py` 增采双曲线图例/点位、`#sim-surface`、`#sim-holdings` 及中间强度 PnL 断言，附脚本与 `simulation.js` 渲染段重跑（免调模型）。
+**I2 单次运行：通过**
+- **阻断缺口**：E2 `replay.json`（`check_m08.py`[52-53]）仅录 `triggers` 与折叠态 `#sim-impact`，**未转录结果页异常位置、指标/解释正文及展开后的逐腿明细与分区域归因表**（`legs`/`buckets` 代码亦缺）。
+- **修复与复测**：扩展 `check_m08.py` 展开 `#sim-impact` 两处 `<details>`、抓取结果页位置/解释 DOM 并断言 `missing` 下载头含 `【降级数据】`，去 `--live` 对原库复跑；可选优化 Markdown 格式与措辞后复测。
+**I4 防误用与兼容：通过**
+本轮没有改动产品页面或业务逻辑。更新了验证脚本，补录真实浏览器的画布绘制、可见文字和展开态明细。I2 补 Case 服务中断实测。临时组合按既有 Web API 真实提交并在 Edge 回放，未再计费重提。I4 另加任务接口跨源拒绝。预算金额、模板、等级、预期、业务快照和归档均未改变。
+补充事实：生产 API /api/samples 为兼容保留旧七个模拟快照，当前真实工作台 app.js 过滤后只列真实数据，新模块的临时或标准快照不混入工作台。上轮测试中的模拟快照排除针对本轮编辑快照，并非删除旧 API 历史条目。
+A. I1 本机 .venv/Scripts/python.exe -X utf8 tools/check_m08_ui.py。Edge 六进程，原生绘制同时记录点位，核对 21 点、图例、矩阵、6 腿、分桶与轻中重临时损益。退出0。真实页面转录摘自 var/checks/m08-ui-v4/实测.json。
+{"浏览器错误":[],"页面宽度":{"1366":1366,"1024":1024,"900":900,"768":768,"390":390,"320":320,"1440":1440},"文件":{"index.html":"6cfa8b9bbe32b2aea89dc94fdec7750d8e5152f26522a820a4235b75956acde8","style.css":"758536df3b28824e1b8fb2c36fa3d654899ea7a5b92f258fe45eb74f4cb91ff8","app.js":"e9a011a021232bee4d37daf28966a04b0fa85b6a2cc56f944bc529b867a1acfb","simulation.js":"19f60c3129e7c9ff69aacd84a65e650db0b2f363213aa01cbeeeae8d7b68c6df"},"说明":"空任务库、独立端口的实际服务。仅允许预览和回归请求，不提交分析，不调用外部模型。","Edge":"159.0.4402.55","真实行情":"2026-11-30 · 全快照 96 条合约","I1预览":{"图例":["认购","认沽","正常基准"],"画布":{"x":543.734375,"y":308.1875,"width":781.265625,"height":171.0625},"到期日":"2026-12-13","实际绘制反算":[{"颜色":"#a8e7c0","虚线":[],"点位(x,y,K,IV)":[[48,117.65,2.55,0.21427253],[209.512,127.504,2.76,0.20108017],[324.877,131.772,2.91,0.19536639],[394.096,132.476,3.0,0.19442359],[463.316,130.92,3.09,0.19650683],[555.608,127.39,3.21,0.20123254],[763.266,115.84,3.48,0.21669579]]},{"颜色":"#f2bf6c","虚线":[],"点位(x,y,K,IV)":[[48,27.587,2.55,0.3348535],[209.512,37.44,2.76,0.32166114],[324.877,41.708,2.91,0.31594735],[394.096,132.042,3.0,0.19500456],[463.316,130.486,3.09,0.19708779],[555.608,126.956,3.21,0.2018135],[763.266,115.406,3.48,0.21727676]]},{"颜色":"#ffffff","虚线":[5,5],"点位(x,y,K,IV)":[[48,117.216,2.55,0.2148535],[209.512,127.07,2.76,0.20166114],[324.877,131.338,2.91,0.19594735],[394.096,132.042,3.0,0.19500456],[463.316,130.486,3.09,0.19708779],[555.608,126.956,3.21,0.2018135],[763.266,115.406,3.48,0.21727676]]}],"认沽冲击":[0.12,0.12,0.12,0.0,0.0,0.0,0.0],"矩阵选中行":"30 天，2.55 元 · 认沽 +12 / 认购 0，2.76 元 · 认沽 +12 / 认购 0，2.91 元 · 认沽 +12 / 认购 0，3 元 · 认购 0 / 认沽 0，3.09 元 · 认购 0 / 认沽 0，3.21 元 · 认购 0 / 认沽 0，3.48 元 · 认购 0 / 认沽 0","#sim-surface":"局部 IV 变化\n单位为百分点，取认购、认沽中绝对变化较大者\n期限\n2.55\n2.76\n2.91\n3.00\n3.09\n3.21\n3.48\n14 天\n·\n·\n·\n·\n·\n·\n·\n30 天\n12\n12\n12\n·\n·\n·\n·\n60 天\n·\n·\n·\n·\n·\n·\n·\n90 天\n·\n·\n·\n·\n·\n·\n·","#sim-holdings":"P02 · 虚值认沽空头集中\n模拟持仓明细\n调整持仓\n恢复预设\n\n认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n超限\n一阶情景损益（元）\n-285,583.5\n预算使用率\n285.58%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 285,583.50 元，预算使用率 285.58350%，达到或超过模拟损失预算（100%）。\n模拟合约与到期日\t类型与行权价\t持仓（张）\t乘数\t模拟 IV\t变化（百分点）\tGamma 敞口\tVega 敞口\t损益（元）\nSIM261127P2910\n2026-11-27 · 14 天\n\t认沽 2.91 元\t卖出 300\t10,000\t19.11%\n基准 19.11%\n\t0\t-3,062,182.99\t-593,881.42\t0\nSIM261213P2760\n2026-12-13 · 30 天\n\t认沽 2.76 元\t卖出 800\t10,000\t32.17%\n基准 20.17%\n\t+12\t-7,049,609.36\t-1,695,668.46\t-203,480.21\n主要贡献\n\nSIM261213P2910\n2026-12-13 · 30 天\n\t认沽 2.91 元\t卖出 600\t10,000\t31.59%\n基准 19.59%\n\t+12\t-6,124,365.99\t-1,312,562.84\t-157,507.54\n主要贡献\n\nSIM270112P2760\n2027-01-12 · 60 天\n\t认沽 2.76 元\t卖出 400\t10,000\t21.06%\n基准 21.06%\n\t0\t-3,524,804.68\t-1,003,834.23\t0\nSIM261213P2550\n2026-12-13 · 30 天\n\t认沽 2.55 元\t买入 300\t10,000\t33.49%\n基准 21.49%\n\t+12\t2,489,616.72\t628,368.82\t+75,404.26\n主要贡献\n\nSIM270112C3000\n2027-01-12 · 60 天\n\t认购 3 元\t买入 100\t10,000\t20.35%\n基准 20.35%\n\t0\t1,400,000\t276,250\t0\n按期限与行权价查看风险贡献\n期限与行权价区域\t持仓笔数\t净 Gamma\t绝对 Gamma 占比\t净 Vega\t绝对 Vega 占比\t损益（元）\n46–90D / 0.97≤K/S≤1.03\t1\t1,400,000\t5.92%\t276,250\t5.01%\t0\n46–90D / K/S<0.97\t1\t-3,524,804.68\t14.9%\t-1,003,834.23\t18.22%\t0\n≤45D / 0.97≤K/S≤1.03\t2\t-9,186,548.98\t38.84%\t-1,906,444.26\t34.6%\t-157,507.54\n≤45D / K/S<0.97\t2\t-4,559,992.64\t40.33%\t-1,067,299.64\t42.17%\t-128,075.96\n\n各区域占比按持仓腿的绝对敏感度汇总。市场截面按标准合约等权统计，两种口径分别展示。\n\n试算基于每腿 Vega 和对应的局部 IV 变化，仅估算一阶情景损益。Gamma 另行展示。仓位张数仅影响模拟持仓，市场等级由五项指标决定。","核验":"21个实绘点位与预览接口逐点相符，六腿冲击、Gamma、Vega、损益和主要贡献均匹配。"},"批量回归":["SIM-REG-V1 · 通过率 100% · 按冻结预设比对，误报及漏报按市场和持仓分别计数。","标准用例\n88\n通过\n88\n未通过\n0\n误报\n0\n漏报\n0"],"筛选左翼":["R10 · S02 左翼异常抬升 · 轻度\nP02 · 虚值认沽空头集中\n\t1 级 / 正常\n触发 RR25 偏斜变化\n\t1 级 / 正常\n触发 RR25 偏斜变化\n\t-6,306.64 元\n预期 -6,306.64 元\n\t\n通过","R18 · S02 左翼异常抬升 · 中度\nP02 · 虚值认沽空头集中\n\t2 级 / 正常\n触发 RR25 偏斜变化\n\t2 级 / 正常\n触发 RR25 偏斜变化\n\t-6,616.02 元\n预期 -6,616.02 元\n\t\n通过","R26 · S02 左翼异常抬升 · 重度\nP02 · 虚值认沽空头集中\n\t3 级 / 超限\n触发 IV 历史偏离、RR25 偏斜变化、局部曲率\n\t3 级 / 超限\n触发 IV 历史偏离、RR25 偏斜变化、局部曲率\n\t-285,583.5 元\n预期 -285,583.5 元\n\t\n通过"],"兼容旧服务":"无法加载模拟数据，请确认新版服务已启动。请求失败（HTTP 404）","请求":{"GET":23,"/api/simulation/preview":22,"/api/simulation/regression":1}}
+{"左翼重度":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n超限\n一阶情景损益（元）\n-285,583.5\n预算使用率\n285.58%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 285,583.50 元，预算使用率 285.58350%，达到或超过模拟损失预算（100%）。","临时组合轻度":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n+354.07\n预算使用率\n0%\n组合 Gamma\n-5,912,879.41\n组合 Vega\n-1,187,852.87\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。\n\n相对预设组合，损益变化 +6,660.71 元 · 风控提示由“正常”变为“正常”。","临时组合中度":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n+371.44\n预算使用率\n0%\n组合 Gamma\n-5,912,879.41\n组合 Vega\n-1,187,852.87\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。\n\n相对预设组合，损益变化 +6,987.46 元 · 风控提示由“正常”变为“正常”。","切换强度仍保留临时组合":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n+16,033.53\n预算使用率\n0%\n组合 Gamma\n-5,912,879.41\n组合 Vega\n-1,187,852.87\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。\n\n相对预设组合，损益变化 +301,617.03 元 · 风控提示由“超限”变为“正常”。","恢复预设":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n超限\n一阶情景损益（元）\n-285,583.5\n预算使用率\n285.58%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 285,583.50 元，预算使用率 285.58350%，达到或超过模拟损失预算（100%）。","左翼轻度":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n-6,306.64\n预算使用率\n6.31%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 6,306.64 元，预算使用率 6.30664%，低于模拟预算提示线（80%）。","左翼中度":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n-6,616.02\n预算使用率\n6.62%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 6,616.02 元，预算使用率 6.61602%，低于模拟预算提示线（80%）。"}
+B. I3 复制上轮隔离库及 tasks.json 到 var/checks/m08-web-v2。 .venv/Scripts/python.exe -X utf8 -m tools.check_m08 var/checks/m08-web-v2 不带 --live，退出0。核对原任务、重新下载、点开两个折叠区、核对逐腿持仓值与合约、位置与模型解释。result.json 与 replay.json 摘录，输出按原数据。
+{"errors":[],"posts":["/api/simulation/preview"],"files":{"index.html":"6cfa8b9bbe32b2aea89dc94fdec7750d8e5152f26522a820a4235b75956acde8","app.js":"e9a011a021232bee4d37daf28966a04b0fa85b6a2cc56f944bc529b867a1acfb","simulation.js":"19f60c3129e7c9ff69aacd84a65e650db0b2f363213aa01cbeeeae8d7b68c6df","style.css":"758536df3b28824e1b8fb2c36fa3d654899ea7a5b92f258fe45eb74f4cb91ff8"},"edge":"159.0.4402.55","initial":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n超限\n一阶情景损益（元）\n-285,583.5\n预算使用率\n285.58%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 285,583.50 元，预算使用率 285.58350%，达到或超过模拟损失预算（100%）。"}
+strong
+{"trace":"web-c79f8eb316bc41c585fcf3e098635c0e","snapshot":"mkt-simulated-20261113-272e544ca4a7a88710da57665b9738e5ad153dc4ca2a1a6f9fe33bb683a475c0","grade":3,"triggers":["iv_deviation","rr25_change","curvature"],"quality":[],"status":"completed","download_names":["attachment; filename*=utf-8''【模拟测试】S02_P02_50ETF期权风险报告_e098635c0e.json","attachment; filename*=utf-8''【模拟测试】S02_P02_50ETF期权风险报告_e098635c0e.md"],"pnl":-285583.497954441,"md_sha256":"c087db0383292056473c7903efa599e12b580f8988925c21c988bab3c2b1584a","json_sha256":"ade4c8d0aa8ca046562ef395f94ab5e874cfcd9c8eadd3ad24d42cefb036874d"}
+#result-meta
+2026-11-13 · 【模拟测试】 · S02 · 左翼异常抬升 · 重度 · P02 · 虚值认沽空头集中 · DeepSeek · deepseek-flash · High · 已完成 · 报告已归档
+#risk-level
+3 级
+#quality
+
+#features
+IV 历史偏离	28.45391（稳健 Z）	99.2%
+有效 500 日
+	3 级	高于历史中位数 · 30D · 25Δ 认沽
+RR25 偏斜变化	-11.88747 个 IV 百分点	99.2%
+有效 500 日
+	3 级	认沽翼 · 30D
+期限结构
+据利差日变化定级
+	-0.00744 个 IV 百分点	6.8%
+有效 500 日
+	0 级	利差下降 · 远期升水 · 30D / 60D
+局部曲率	7.34466 个 IV 百分点	99.8%
+有效 500 日
+	3 级	局部凸起 · 2026-12-13 · K 2.91
+Gamma／Vega 截面集中度	25.22%	0%
+有效 500 日
+	0 级	区域集中 · Vega · 46–90D / 0.97≤K/S≤1.03
+#case-status
+已匹配
+#sim-impact
+模拟持仓影响评估 · S02 · 左翼异常抬升 · 重度 · P02 · 虚值认沽空头集中
+模拟风控提示
+超限
+一阶情景损益（元）
+-285,583.5
+预算使用率
+285.58%
+组合 Gamma
+-15,871,346.3
+组合 Vega
+-3,701,328.13
+教学预算 100,000 元 · 80% 提示，100% 超限
+模拟净损失 285,583.50 元，预算使用率 285.58350%，达到或超过模拟损失预算（100%）。
+查看本次任务的模拟持仓明细
+模拟合约与到期日	类型与行权价	持仓（张）	乘数	模拟 IV	变化（百分点）	Gamma 敞口	Vega 敞口	损益（元）
+SIM261127P2910
+2026-11-27 · 14 天
+	认沽 2.91 元	卖出 300	10,000	19.11%
+基准 19.11%
+	0	-3,062,182.99	-593,881.42	0
+SIM261213P2760
+2026-12-13 · 30 天
+	认沽 2.76 元	卖出 800	10,000	32.17%
+基准 20.17%
+	+12	-7,049,609.36	-1,695,668.46	-203,480.21
+主要贡献
+
+SIM261213P2910
+2026-12-13 · 30 天
+	认沽 2.91 元	卖出 600	10,000	31.59%
+基准 19.59%
+	+12	-6,124,365.99	-1,312,562.84	-157,507.54
+主要贡献
+
+SIM270112P2760
+2027-01-12 · 60 天
+	认沽 2.76 元	卖出 400	10,000	21.06%
+基准 21.06%
+	0	-3,524,804.68	-1,003,834.23	0
+SIM261213P2550
+2026-12-13 · 30 天
+	认沽 2.55 元	买入 300	10,000	33.49%
+基准 21.49%
+	+12	2,489,616.72	628,368.82	+75,404.26
+主要贡献
+
+SIM270112C3000
+2027-01-12 · 60 天
+	认购 3 元	买入 100	10,000	20.35%
+基准 20.35%
+	0	1,400,000	276,250	0
+按期限与行权价查看风险贡献
+期限与行权价区域	持仓笔数	净 Gamma	绝对 Gamma 占比	净 Vega	绝对 Vega 占比	损益（元）
+46–90D / 0.97≤K/S≤1.03	1	1,400,000	5.92%	276,250	5.01%	0
+46–90D / K/S<0.97	1	-3,524,804.68	14.9%	-1,003,834.23	18.22%	0
+≤45D / 0.97≤K/S≤1.03	2	-9,186,548.98	38.84%	-1,906,444.26	34.6%	-157,507.54
+≤45D / K/S<0.97	2	-4,559,992.64	40.33%	-1,067,299.64	42.17%	-128,075.96
+
+各区域占比按持仓腿的绝对敏感度汇总。市场截面按标准合约等权统计，两种口径分别展示。
+
+标准用例验证
+模拟场景与持仓	预期市场 / 持仓	实际市场 / 持仓	情景损益	验证
+R26 · S02 左翼异常抬升 · 重度
+P02 · 虚值认沽空头集中
+	3 级 / 超限
+触发 IV 历史偏离、RR25 偏斜变化、局部曲率
+	3 级 / 超限
+触发 IV 历史偏离、RR25 偏斜变化、局部曲率
+	-285,583.5 元
+预期 -285,583.5 元
+	
+通过
+#narrative
+2026-11-13 模拟市场截面，正式预警等级为3级。触发项为IV 历史偏离、RR25 偏斜变化、局部曲率。IV 历史偏离为 +28.45391 个稳健标准差，历史强度为第99.2百分位（高于历史中位数）。RR25 偏斜变化为 -11.88747 个 IV 百分点，历史强度为第99.2百分位（偏向认沽翼）。局部曲率为 7.34466 个 IV 百分点，历史强度为第99.8百分位（局部凸起）。
+
+模型解读：IV 高于历史中位数、RR25 偏向认沽翼且局部曲率呈凸起，说明期权整体波动率定价偏高、认沽翼相对认购翼更强，部分行权价波动率相对相邻点位抬升。
+missing
+{"trace":"web-69c018b9bc9a4be3b67d67dc6d597dd5","snapshot":"mkt-simulated-20261113-c577ecd734d08bddb59685a972d432fa41bda9341703e6c461cc7f334a1232d9","grade":null,"triggers":[],"quality":["missing_concentration"],"status":"partial","download_names":["attachment; filename*=utf-8''【模拟测试】【降级数据】S09_P01_50ETF期权风险报告_dc6d597dd5.json","attachment; filename*=utf-8''【模拟测试】【降级数据】S09_P01_50ETF期权风险报告_dc6d597dd5.md"],"pnl":-5087.005368832102,"md_sha256":"80f0032037a6a630e8637877262c51d3fc2e862a59f18bc5585913c7f50ee58f","json_sha256":"652cf8ff955d559c4984be3936692c3112c24e2e4b536b7cc9043c09e0f0dc82"}
+#result-meta
+2026-11-13 · 【模拟测试】 · S09 · 数据缺失 · P01 · 均衡持仓 · 【降级数据】 · DeepSeek · deepseek-flash · Low · 部分完成 · 报告已归档
+#risk-level
+不可评估
+#quality
+质量标记 · Gamma／Vega 截面集中度数据缺失
+#features
+IV 历史偏离	28.45391（稳健 Z）	99.2%
+有效 500 日
+	3 级	高于历史中位数 · 30D · 25Δ 认沽
+RR25 偏斜变化	-11.88747 个 IV 百分点	99.2%
+有效 500 日
+	3 级	认沽翼 · 30D
+期限结构
+据利差日变化定级
+	-0.00744 个 IV 百分点	6.8%
+有效 500 日
+	0 级	利差下降 · 远期升水 · 30D / 60D
+局部曲率	7.34466 个 IV 百分点	99.8%
+有效 500 日
+	3 级	局部凸起 · 2026-12-13 · K 2.91
+Gamma／Vega 截面集中度	缺失	缺失
+有效 500 日
+	缺失	—
+#case-status
+无正式等级
+#sim-impact
+模拟持仓影响评估 · S09 · 数据缺失 · P01 · 均衡持仓
+模拟风控提示
+正常
+一阶情景损益（元）
+-5,087.01
+预算使用率
+5.09%
+组合 Gamma
+缺失
+组合 Vega
+4,499.93
+教学预算 100,000 元 · 80% 提示，100% 超限
+模拟净损失 5,087.01 元，预算使用率 5.08701%，低于模拟预算提示线（80%）。
+
+【降级数据】市场 Gamma 数据不完整，综合等级留空。SIM261127P2550 缺少有效的Gamma
+
+查看本次任务的模拟持仓明细
+模拟合约与到期日	类型与行权价	持仓（张）	乘数	模拟 IV	变化（百分点）	Gamma 敞口	Vega 敞口	损益（元）
+SIM261127P2550
+2026-11-27 · 14 天
+	认沽 2.55 元	买入 10	10,000	21%
+基准 21%
+	0	缺失	18,865.63	0
+SIM261127C3480
+2026-11-27 · 14 天
+	认购 3.48 元	买入 10	10,000	21.2%
+基准 21.2%
+	0	82,987.22	18,865.63	0
+SIM261213P2760
+2026-12-13 · 30 天
+	认沽 2.76 元	卖出 20	10,000	32.17%
+基准 20.17%
+	+12	-176,240.23	-42,391.71	-5,087.01
+主要贡献
+
+SIM261213C3210
+2026-12-13 · 30 天
+	认购 3.21 元	卖出 20	10,000	20.12%
+基准 20.12%
+	0	-176,240.23	-42,391.71	0
+SIM270112P2910
+2027-01-12 · 60 天
+	认沽 2.91 元	买入 10	10,000	20.49%
+基准 20.49%
+	0	102,072.77	25,776.05	0
+SIM270112C3090
+2027-01-12 · 60 天
+	认购 3.09 元	买入 10	10,000	20.56%
+基准 20.56%
+	0	102,072.77	25,776.05	0
+按期限与行权价查看风险贡献
+期限与行权价区域	持仓笔数	净 Gamma	绝对 Gamma 占比	净 Vega	绝对 Vega 占比	损益（元）
+46–90D / 0.97≤K/S≤1.03	2	204,145.53	缺失	51,552.09	29.62%	0
+≤45D / K/S<0.97	2	缺失	缺失	-23,526.08	35.19%	-5,087.01
+≤45D / K/S>1.03	2	-93,253.01	缺失	-23,526.08	35.19%	0
+
+各区域占比按持仓腿的绝对敏感度汇总。市场截面按标准合约等权统计，两种口径分别展示。
+
+标准用例验证
+模拟场景与持仓	预期市场 / 持仓	实际市场 / 持仓	情景损益	验证
+R81 · S09 数据缺失
+P01 · 均衡持仓
+【降级数据】
+	留空 / 正常
+触发 无
+	留空 / 正常
+触发 无
+	-5,087.01 元
+预期 -5,087.01 元
+	
+通过
+#narrative
+2026-11-13 模拟市场截面，正式等级不可评估。质量标记为 missing_concentration。
+normal
+{"trace":"web-92326aa91a05442185c6fc6a48492708","snapshot":"mkt-simulated-20261113-5794a93a9c20045d554af657d63f48aca0b4c999a307c7d3a7c970e8ffac705d","grade":0,"triggers":[],"quality":[],"status":"completed","download_names":["attachment; filename*=utf-8''【模拟测试】S01_P01_50ETF期权风险报告_6a48492708.json","attachment; filename*=utf-8''【模拟测试】S01_P01_50ETF期权风险报告_6a48492708.md"],"pnl":0.0,"md_sha256":"2468594ce7271bdacc7b497ccc2e0671203cc62d7e0fcc15ad96c563af36c7a8","json_sha256":"8976bcb00d999f838a0d5c7b36ac52f86349e0d72c39869284161b9d8c6be278"}
+hedge
+{"trace":"web-63d97b65bae548568733c397d6677fa4","snapshot":"mkt-simulated-20261113-9a381a2d9219454ea4cce484035a02e9a79b275d3042666ef271b9d945ae0b81","grade":3,"triggers":["iv_deviation","rr25_change","curvature"],"quality":[],"status":"completed","download_names":["attachment; filename*=utf-8''【模拟测试】S02_P02_50ETF期权风险报告_97d6677fa4.json","attachment; filename*=utf-8''【模拟测试】S02_P02_50ETF期权风险报告_97d6677fa4.md"],"pnl":16033.53336521337,"md_sha256":"e3070ad5942a12f4f0257430b255d3a096b23f47e433fec6c0a0982935609832","json_sha256":"f9d05f69ae42e1ee44049b90a2050d60ced2d8654c67b6078ad33435bce73937"}
+#result-meta
+2026-11-13 · 【模拟测试】 · S02 · 左翼异常抬升 · 重度 · P02 · 虚值认沽空头集中 · 临时副本 · DeepSeek · deepseek-flash · Low · 已完成 · 报告已归档
+#risk-level
+3 级
+#quality
+
+#features
+IV 历史偏离	28.45391（稳健 Z）	99.2%
+有效 500 日
+	3 级	高于历史中位数 · 30D · 25Δ 认沽
+RR25 偏斜变化	-11.88747 个 IV 百分点	99.2%
+有效 500 日
+	3 级	认沽翼 · 30D
+期限结构
+据利差日变化定级
+	-0.00744 个 IV 百分点	6.8%
+有效 500 日
+	0 级	利差下降 · 远期升水 · 30D / 60D
+局部曲率	7.34466 个 IV 百分点	99.8%
+有效 500 日
+	3 级	局部凸起 · 2026-12-13 · K 2.91
+Gamma／Vega 截面集中度	25.22%	0%
+有效 500 日
+	0 级	区域集中 · Vega · 46–90D / 0.97≤K/S≤1.03
+#case-status
+已匹配
+#sim-impact
+模拟持仓影响评估 · S02 · 左翼异常抬升 · 重度 · P02 · 虚值认沽空头集中 · 临时副本
+模拟风控提示
+正常
+一阶情景损益（元）
++16,033.53
+预算使用率
+0%
+组合 Gamma
+-5,912,879.41
+组合 Vega
+-1,187,852.87
+教学预算 100,000 元 · 80% 提示，100% 超限
+模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。
+查看本次任务的模拟持仓明细
+模拟合约与到期日	类型与行权价	持仓（张）	乘数	模拟 IV	变化（百分点）	Gamma 敞口	Vega 敞口	损益（元）
+SIM261127P2910
+2026-11-27 · 14 天
+	认沽 2.91 元	卖出 300	10,000	19.11%
+基准 19.11%
+	0	-3,062,182.99	-593,881.42	0
+SIM261213P2760
+2026-12-13 · 30 天
+	认沽 2.76 元	卖出 800	10,000	32.17%
+基准 20.17%
+	+12	-7,049,609.36	-1,695,668.46	-203,480.21
+主要贡献
+
+SIM261213P2910
+2026-12-13 · 30 天
+	认沽 2.91 元	卖出 600	10,000	31.59%
+基准 19.59%
+	+12	-6,124,365.99	-1,312,562.84	-157,507.54
+主要贡献
+
+SIM270112P2760
+2027-01-12 · 60 天
+	认沽 2.76 元	卖出 400	10,000	21.06%
+基准 21.06%
+	0	-3,524,804.68	-1,003,834.23	0
+SIM261213P2550
+2026-12-13 · 30 天
+	认沽 2.55 元	买入 1,500	10,000	33.49%
+基准 21.49%
+	+12	12,448,083.62	3,141,844.08	+377,021.29
+主要贡献
+
+SIM270112C3000
+2027-01-12 · 60 天
+	认购 3 元	买入 100	10,000	20.35%
+基准 20.35%
+	0	1,400,000	276,250	0
+按期限与行权价查看风险贡献
+期限与行权价区域	持仓笔数	净 Gamma	绝对 Gamma 占比	净 Vega	绝对 Vega 占比	损益（元）
+46–90D / 0.97≤K/S≤1.03	1	1,400,000	4.17%	276,250	3.44%	0
+46–90D / K/S<0.97	1	-3,524,804.68	10.49%	-1,003,834.23	12.51%	0
+≤45D / 0.97≤K/S≤1.03	2	-9,186,548.98	27.33%	-1,906,444.26	23.76%	-157,507.54
+≤45D / K/S<0.97	2	5,398,474.26	58.01%	1,446,175.62	60.29%	+173,541.07
+
+各区域占比按持仓腿的绝对敏感度汇总。市场截面按标准合约等权统计，两种口径分别展示。
+
+临时试算不计入标准回归。
+#narrative
+2026-11-13 模拟市场截面，正式预警等级为3级。触发项为IV 历史偏离、RR25 偏斜变化、局部曲率。IV 历史偏离为 +28.45391 个稳健标准差，历史强度为第99.2百分位（高于历史中位数）。RR25 偏斜变化为 -11.88747 个 IV 百分点，历史强度为第99.2百分位（偏向认沽翼）。局部曲率为 7.34466 个 IV 百分点，历史强度为第99.8百分位（局部凸起）。
+
+模型解读：IV历史偏离高于历史中位数、RR25 偏向认沽翼且局部曲率凸起，表明当前隐含波动率相对历史偏高、认沽翼定价相对更强，并在局部行权价附近出现凸起。
+real
+{"trace":"web-cd5c57b0460e4a50aeb5224d3ea56f26","snapshot":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","grade":3,"triggers":["rr25_change"],"quality":[],"status":"completed","download_names":["",""],"pnl":null,"md_sha256":"e90155b76356af5e685a255d44b964a46900c28b13ae9b7077dc4c215dc04163","json_sha256":"5ea5fe17f3c29a66e10f3667fd754d1006a216a83a1c028e647c7714ba26a287"}
+C. 非阻断建议补证。附加演示测试 .venv/Scripts/python.exe -X utf8 -m tools.check_t07 --output var/checks/m08-t07-v1 退出0。Case 服务中断由隔离栈停止 case 子进程后再提交与 browser 相同的 S02 重度与 P02。
+{"run_status":"passed","case_stop":{"pid":41700,"returncode":1,"others_alive":["market","report","risk","gateway","web"]},"all_children_stopped":true}
+no_match
+{"trace_id":"web-98654987867944668745dd59ea9dc876","data_id":"mkt-simulated-20261113-0851dcf98879800cad09dc36257c4b1e5424936a07c947a41bbf41d3926befe3","level":3,"status":"completed","triggers":["concentration"],"provider":"deepseek","case_status":"no_match"}
+missing
+{"trace_id":"web-bb79a75e4e6840aaa84b81cad1cb73e8","data_id":"mkt-simulated-20261113-c577ecd734d08bddb59685a972d432fa41bda9341703e6c461cc7f334a1232d9","level":null,"status":"partial","triggers":[],"provider":"kimi","case_status":"unevaluable"}
+real
+{"trace_id":"web-9263323d599a4d029cadffcf3e337804","data_id":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","level":3,"status":"completed","triggers":["rr25_change"],"provider":"deepseek","case_status":"matched"}
+browser
+{"trace_id":"web-66ea8c25bde14ab08bd272df8a32671f","data_id":"mkt-simulated-20261113-272e544ca4a7a88710da57665b9738e5ad153dc4ca2a1a6f9fe33bb683a475c0","level":3,"status":"completed","triggers":["iv_deviation","rr25_change","curvature"],"provider":"deepseek","case_status":"matched"}
+case_down
+{"trace_id":"web-c9154b7a10074ee7bb8a39bb0e09d0b3","data_id":"mkt-simulated-20261113-272e544ca4a7a88710da57665b9738e5ad153dc4ca2a1a6f9fe33bb683a475c0","level":3,"status":"partial","triggers":["iv_deviation","rr25_change","curvature"],"provider":"deepseek","case_status":"unavailable"}
+[{"service":"market","tool":"market__get_iv_surface","status":"ok","event_id":87,"data_id":"mkt-simulated-20261113-272e544ca4a7a88710da57665b9738e5ad153dc4ca2a1a6f9fe33bb683a475c0","summary":"读取 50ETF 期权合约 56 条。"},{"service":"risk","tool":"risk__assess_market","status":"ok","event_id":90,"data_id":"mkt-simulated-20261113-272e544ca4a7a88710da57665b9738e5ad153dc4ca2a1a6f9fe33bb683a475c0","summary":"【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中 · 市场预警等级为 3 级。"},{"service":"case","tool":"case__search_cases","status":"failed","event_id":94,"data_id":null,"summary":"下游服务不可用（ConnectError）"},{"service":"report","tool":"report__save_report","status":"ok","event_id":98,"data_id":"mkt-simulated-20261113-272e544ca4a7a88710da57665b9738e5ad153dc4ca2a1a6f9fe33bb683a475c0","summary":"已归档中文风险报告。"}]
+跨源提交 /api/tasks，.venv Python -m unittest tests.test_m08_routes.SimulationRoutes.test_reject_cross_origin_and_invalid_overrides -v 退出0
+test_reject_cross_origin_and_invalid_overrides (tests.test_m08_routes.SimulationRoutes.test_reject_cross_origin_and_invalid_overrides) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 6.506s
+
+OK
+
+
+tests/test_m08_routes.py SHA256 252f31e09851cdeeecd08992f879b1d39090f157d6d691ea2575e611ad607d92
+[85-102]
+    def test_reject_cross_origin_and_invalid_overrides(self):
+        self.assertEqual(self.client.post("/api/tasks", json={"provider": "deepseek", "data_id": self.freeze(LEFT)},
+                                          headers={"Origin": "https://other.invalid"}).status_code, 403)
+        for op, body in (("preview", LEFT), ("snapshot", LEFT), ("regression", {})):
+            self.post(op, body, 403, headers={"Origin": "https://other.invalid"})
+        for changes in ({"source": "real"}, {"scenario": "S10"}, {"portfolio": "P09"},
+                        {"strength": "standard"}, {"scenario": "S01"}, {"budget": 1},
+                        {"quantities": [0]*6}, {"quantities": [1]*5}, {"quantities": [True]*6},
+                        {"quantities": ["1"]*6}, {"quantities": [10001]*6}, {"quantities": [1.25]*6},
+                        {"portfolio": "P08", "quantities": HEDGED["quantities"]}):
+            with self.subTest(changes=changes):
+                for op in ("preview", "snapshot"):
+                    self.post(op, {**LEFT, **changes}, 422)
+        self.post("regression", HEDGED, 422)
+        with batch_lock:
+            self.post("regression", {}, 409)
+        self.worker.assert_not_called()
+
+此前增量量化调整后全套 -m unittest discover -s tests -v 退出0，var/checks/M08_回归_v2.txt
+e6daa8759f90c2524205c0bdfba86b6a0830d3a75494f95dc17225ac08f26a60
+----------------------------------------------
+Ran 84 tests in 105.958s
+
+OK
+
+D. 相关代码。Canvas 位置按实际画布坐标反算，与接口读数对照。
+
+riskapp/static/app.js SHA256 e9a011a021232bee4d37daf28966a04b0fa85b6a2cc56f944bc529b867a1acfb
+[58-63]
+async function loadSamples() {
+  samples = (await api("/api/samples")).filter((s) => s.source === "real");
+  const preferred = samples[0];
+  dates = [...new Set(samples.map((s) => s.as_of))].sort();
+  const years = [...new Set(dates.map((d) => d.slice(0, 4)))].reverse();
+  selectChoices("trade-year", years.map((y) => [y, y + " 年"]), preferred?.as_of.slice(0, 4));
+[157-211]
+function drawChart() {
+  const canvas = $("iv-chart"), ctx = canvas.getContext("2d");
+  const { width, height } = canvas.getBoundingClientRect();
+  if (!ctx || !width || !height) return;
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(ratio * width);
+  canvas.height = Math.round(ratio * height);
+  ctx.scale(ratio, ratio);
+  if (!snapshot) return;
+  // 同行权价优先标准合约，避免调整合约与标准合约混画。
+  const relevant = snapshot.rows.filter((r) => r.expiry === $("expiry").value && r.strike > 0 && ["C", "P"].includes(r.side))
+    .sort((a, b) => Number(a.version !== "M") - Number(b.version !== "M") || String(a.contract_id).localeCompare(String(b.contract_id)));
+  const series = { C: new Map(), P: new Map() };
+  for (const r of relevant) if (!series[r.side].has(r.strike)) series[r.side].set(r.strike, r.iv);
+  const valid = relevant.filter((r) => Number.isFinite(r.iv) && r.iv > 0);
+  if (!valid.length) {
+    canvas.setAttribute("aria-label", "该到期日无有效 IV 观测值");
+    message("chart-message", "该到期日没有可绘制的 IV 观测值。"); return;
+  }
+  message("chart-message", "");
+  const strikes = [...new Set(relevant.map((r) => r.strike))].sort((a, b) => a - b);
+  const values = valid.flatMap((r) => sim.enabled && Number.isFinite(r.base_iv) ? [r.iv, r.base_iv] : [r.iv]);
+  const loX = strikes[0], hiX = strikes.at(-1), rawMin = Math.min(...values), rawMax = Math.max(...values);
+  const pad = Math.max(.002, (rawMax - rawMin) * .12);
+  const loY = Math.max(0, rawMin - pad), hiY = rawMax + pad;
+  const left = 48, right = width - 18, top = 15, bottom = height - 26;
+  const x = (v) => hiX === loX ? (left + right) / 2 : left + (v - loX) / (hiX - loX) * (right - left);
+  const y = (v) => bottom - (v - loY) / (hiY - loY) * (bottom - top);
+  ctx.lineWidth = 1; ctx.font = "11px Consolas, monospace";
+  for (let i = 0; i < 5; i++) {
+    const v = loY + (hiY - loY) * i / 4;
+    ctx.strokeStyle = "#36575a"; ctx.beginPath(); ctx.moveTo(left, y(v)); ctx.lineTo(right, y(v)); ctx.stroke();
+    ctx.fillStyle = "#c5d6cd"; ctx.textAlign = "right"; ctx.fillText(fmt(v * 100, 1) + "%", left - 7, y(v) + 4);
+  }
+  ctx.textAlign = "center";
+  const ticks = new Set([0, .25, .5, .75, 1].map((p) => strikes[Math.round(p * (strikes.length - 1))]));
+  for (const strike of ticks) ctx.fillText(fmt(strike), x(strike), height - 9);
+  for (const [side, color] of [["C", "#a8e7c0"], ["P", "#f2bf6c"]]) {
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    let connected = false;
+    for (const strike of strikes) {
+      const iv = series[side].get(strike);
+      if (!Number.isFinite(iv) || iv <= 0) { connected = false; continue; }
+      if (connected) ctx.lineTo(x(strike), y(iv)); else ctx.moveTo(x(strike), y(iv));
+      connected = true;
+    }
+    ctx.stroke();
+    for (const [strike, iv] of series[side]) if (Number.isFinite(iv) && iv > 0) {
+      ctx.beginPath(); ctx.arc(x(strike), y(iv), 2.8, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  const comparison = sim.enabled ? "，模拟数据，" + sim.compareChart(ctx, relevant, x, y) : "";
+  canvas.setAttribute("aria-label", snapshot.as_of + "，到期日 " + $("expiry").value + "；横轴行权价（元），纵轴隐含波动率，" + percent(rawMin) + " 至 " + percent(rawMax) + comparison);
+}
+[242-251]
+function featureLocation(name, f) {
+  const loc = f.location || {};
+  const labels = { atm: "平值", put25: "25Δ 认沽", call25: "25Δ 认购", vega: "Vega", gamma: "Gamma" };
+  const extras = { iv_deviation: [loc.tenor_days && loc.tenor_days + "D", labels[loc.node] || loc.node],
+    rr25_change: [loc.tenor_days && loc.tenor_days + "D"], term_spread: [f.shape && directions[f.shape], loc.short_days && loc.short_days + "D / " + loc.long_days + "D"],
+    curvature: [loc.expiry, loc.strike && "K " + fmt(loc.strike)], concentration: [labels[loc.greek] || loc.greek, loc.region] };
+  return [...new Set([directions[f.direction] || f.direction, ...(extras[name] || [])].filter(Boolean))].join(" · ") || "—";
+}
+function taskInfo(task) {
+  const i = task.inputs || {}, r = task.result || {};
+[282-301]
+  const change = name === "term_spread" && f.ranking_basis === "change";
+  const value = change ? f.change : f.value;
+  let measure = fmt(value, 5);
+  if (Number.isFinite(value)) {
+    if (name === "concentration") measure = percent(value);
+    else if (name === "iv_deviation") measure += "（稳健 Z）";
+    else measure = fmt(value * 100, 5) + " 个 IV 百分点";
+  }
+  const heading = node("th", label);
+  heading.scope = "row";
+  if (name === "term_spread" && f.ranking_basis)
+    heading.append(node("small", change ? "据利差日变化定级" : "据利差水平定级"));
+  const rank = node("td", percent(f.percentile), "number");
+  if (Number.isFinite(f.baseline_count)) rank.append(node("small", "有效 " + fmt(f.baseline_count) + " 日"));
+  row.append(heading, node("td", measure, "number"), rank,
+    node("td", f.level == null ? "缺失" : f.level + " 级", "grade-cell"), node("td", featureLocation(name, f)));
+  return row;
+}
+function renderResult(task) {
+  const result = task.result || {}, risk = result.risk, report = result.report;
+[310-323]
+  $("risk-level").textContent = risk ? (risk.alert_level == null ? "不可评估" : risk.alert_level + " 级") : "待分析";
+  $("result-meta").textContent = task.inputs ? [info.source, info.model, statuses[task.status],
+    task.report_path && "报告已归档"].filter(Boolean).join(" · ") : "等待量化结果。";
+  message("result-error", result.error);
+  if (!risk) return;
+  sim.renderResult(risk);
+  const triggered = risk.triggers || [];
+  $("triggers").textContent = "触发项 · " + (triggered.map((k) => features[k] || k).join("、") || (risk.alert_level == null ? "正式等级留空" : "无"));
+  message("quality", risk.quality_flags?.length ? "质量标记 · " + risk.quality_flags.map(qualityText).join("、") : "");
+  $("features").replaceChildren(...Object.entries(features).map(([k, label]) =>
+    featureRow(k, label, risk.features?.[k] || {}, triggered.includes(k))));
+  const cal = risk.calibration || report?.calibration || {};
+  const rule = risk.rule_version || result.rule_version;
+  message("calibration", [rule,
+
+riskapp/static/simulation.js SHA256 19f60c3129e7c9ff69aacd84a65e650db0b2f363213aa01cbeeeae8d7b68c6df
+[129-285]
+  function drawMatrix(expiries, days) {
+    const strikes = [...new Set(snapshot.rows.map((r) => r.strike))].sort((a, b) => a - b);
+    const head = node("div", null, "matrix-row matrix-head");
+    head.append(node("span", "期限"), ...strikes.map((x) => node("span", x.toFixed(2))));
+    const grid = $("sim-grid");
+    grid.style.setProperty("--strikes", strikes.length);
+    grid.replaceChildren(head);
+    const max = Math.max(...snapshot.rows.map((p) => Math.abs(p.iv_shock)), .000001);
+    for (const d of expiries) {
+      const row = node("button", null, "matrix-row");
+      row.type = "button";
+      row.dataset.expiry = d;
+      row.append(node("b", days(d) + " 天"));
+      const description = [days(d) + " 天"];
+      for (const k of strikes) {
+        const points = snapshot.rows.filter((p) => p.expiry === d && p.strike === k);
+        const peak = points.sort((a, b) => Math.abs(b.iv_shock) - Math.abs(a.iv_shock))[0]?.iv_shock;
+        const cell = node("span", peak === 0 ? "·" : fmt(peak * 100, 3));
+        cell.title = k + " 元 · " + points.map((p) => direction(p) + " " + shock(p.iv_shock)).join(" / ");
+        if (peak) cell.style.background = "rgba(238, 177, 77, " + (.10 + .38 * Math.abs(peak) / max) + ")";
+        description.push(cell.title);
+        row.append(cell);
+      }
+      row.setAttribute("aria-label", description.join("，"));
+      row.addEventListener("click", () => { $("expiry").value = d; drawChart(); });
+      grid.append(row);
+    }
+  }
+  function compareChart(ctx, relevant, x, y) {
+    for (const btn of $("sim-grid").querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.expiry === $("expiry").value));
+    const changed = relevant.filter((r) => Math.abs(r.iv_shock) > 1e-9);
+    const summary = changed.length ? "当前期限 " + changed.length + " 份合约受冲击" : "当前期限无 IV 变化";
+    $("chart-caption").textContent = snapshot.as_of + " · " + snapshot.simulation.scenario_name + " · " + summary;
+    ctx.save();
+    for (const [side, color] of [["C", "#a8e7c0"], ["P", "#f2bf6c"]]) {
+      const rows = relevant.filter((r) => r.side === side && Number.isFinite(r.base_iv) && Number.isFinite(r.iv))
+        .sort((a, b) => a.strike - b.strike);
+      if (!rows.some((r) => r.iv_shock)) continue;
+      ctx.beginPath();
+      for (const r of rows) ctx.lineTo(x(r.strike), y(r.iv));
+      for (const r of rows.slice().reverse()) ctx.lineTo(x(r.strike), y(r.base_iv));
+      ctx.closePath();
+      ctx.fillStyle = color + "2a";
+      ctx.fill();
+      ctx.beginPath();
+      for (const r of rows) ctx.lineTo(x(r.strike), y(r.base_iv));
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([5, 5]);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return summary;
+  }
+  function metric(name, value, style) {
+    const cell = node("div");
+    cell.append(node("span", name), node("strong", value, style));
+    return cell;
+  }
+  function summary(p, simulation, preset) {
+    const box = node("div", null, "sim-stats");
+    box.dataset.status = p.status;
+    const decision = metric("模拟风控提示", status[p.status] || "不可评估", "sim-status");
+    const stats = node("div", null, "sim-numbers");
+    const pnl = p.scenario_pnl;
+    stats.append(decision, metric("一阶情景损益（元）", signed(pnl), pnl < 0 ? "sim-loss" : ""),
+      metric("预算使用率", percent(p.usage)), metric("组合 Gamma", fmt(p.gamma, 2)), metric("组合 Vega", fmt(p.vega, 2)));
+    const meter = node("div", null, "budget-bar");
+    const fill = node("span");
+    fill.style.width = Math.min(100, Math.max(0, 100 * (p.usage || 0))) + "%";
+    meter.style.setProperty("--notice", percent(p.notice_at));
+    meter.append(fill);
+    const policy = node("div", null, "sim-policy");
+    policy.append(node("span", "教学预算 " + fmt(p.budget) + " 元 · " + percent(p.notice_at) + " 提示，100% 超限"),
+      node("span", (p.reasons || []).join(" ")));
+    box.append(stats, meter, policy);
+    if (simulation.degraded || p.degraded) {
+      const detail = (simulation.scenario === "S09" ? "市场 Gamma 数据不完整，综合等级留空。"
+        : "部分指标缺失，仅列出可算项。") + (p.limitation || "");
+      box.append(node("p", "【降级数据】" + detail, "notice"));
+    }
+    if (simulation.custom && preset) {
+      box.append(node("p", "相对预设组合，损益变化 " + money(Number.isFinite(pnl) && Number.isFinite(preset.scenario_pnl) ?
+        pnl - preset.scenario_pnl : null) + " · 风控提示由“" + status[preset.status] + "”变为“" + status[p.status] + "”。", "custom-diff"));
+    }
+    return box;
+  }
+  function table(title, headings, rows) {
+    const wrap = node("div", null, "table-wrap sim-table");
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "region");
+    wrap.setAttribute("aria-label", title + "，可左右滚动");
+    const t = node("table");
+    t.setAttribute("aria-label", title);
+    const tr = t.createTHead().insertRow();
+    for (const h of headings) tr.append(node("th", h));
+    const body = t.createTBody();
+    for (const {cells, style} of rows) {
+      const row = body.insertRow();
+      row.className = style || "";
+      for (const cell of cells) {
+        const td = row.insertCell();
+        if (cell instanceof Node) td.append(cell);
+        else td.textContent = cell;
+      }
+    }
+    wrap.append(t);
+    return wrap;
+  }
+  function legs(p, edit = false) {
+    const amounts = p.positions.map((v) => {
+      const side = direction(v) + " " + fmt(v.strike) + " 元";
+      const col = node("span", v.contract_id);
+      col.append(node("small", v.expiry + " · " + v.days + " 天"));
+      const qty = node("span", v.quantity === 0 ? "已移除" : (v.quantity > 0 ? "买入 " : "卖出 ") + fmt(Math.abs(v.quantity)));
+      if (edit) {
+        const input = node("input");
+        input.type = "number"; input.min = -10000; input.max = 10000; input.step = 1;
+        input.required = true; input.value = v.quantity;
+        input.setAttribute("aria-label", v.contract_id + " 持仓张数");
+        qty.replaceChildren(input);
+      }
+      const iv = node("span", percent(v.iv));
+      iv.append(node("small", "基准 " + percent(v.base_iv)));
+      const effect = node("span", signed(v.scenario_pnl), v.scenario_pnl < 0 ? "sim-loss" : "");
+      if (p.main_contributors?.includes(v.contract_id)) effect.append(node("small", "主要贡献"));
+      return {cells: [col, side, qty, fmt(v.multiplier), iv, shock(v.iv_shock), fmt(v.gamma, 2), fmt(v.vega, 2), effect],
+        style: v.quantity && v.iv_shock ? "affected" : ""};
+    });
+    return table("模拟持仓逐笔明细", ["模拟合约与到期日", "类型与行权价", edit ? "张数（带符号）" : "持仓（张）",
+      "乘数", "模拟 IV", "变化（百分点）", "Gamma 敞口", "Vega 敞口", "损益（元）"], amounts);
+  }
+  function buckets(p) {
+    const block = node("details", null, "sim-buckets");
+    block.append(node("summary", "按期限与行权价查看风险贡献"));
+    const rows = (p.buckets || []).map((b) => ({
+      cells: [b.bucket, b.count, fmt(b.gamma, 2), percent(b.gamma_share), fmt(b.vega, 2), percent(b.vega_share), signed(b.scenario_pnl)]
+    }));
+    block.append(table("模拟持仓分区贡献", ["期限与行权价区域", "持仓笔数", "净 Gamma", "绝对 Gamma 占比", "净 Vega", "绝对 Vega 占比", "损益（元）"], rows),
+      node("p", "各区域占比按持仓腿的绝对敏感度汇总。市场截面按标准合约等权统计，两种口径分别展示。", "hint"));
+    return block;
+  }
+  function refreshHoldings() {
+    const {portfolio, preset, description} = state, simulation = snapshot.simulation;
+    $("sim-preview").replaceChildren(node("p", description, "muted"), summary(portfolio, simulation, preset));
+    $("sim-lines").replaceChildren(legs(portfolio, editing), buckets(portfolio));
+    $("sim-custom").hidden = !simulation.custom;
+    $("source-badge").textContent = simulation.degraded ? "模拟 · 降级数据" : "模拟数据";
+    message("edit-error", "");
+    showSnapshotDifference();
+    setSubmitState();
+  }
+  function editMode(value) {
+    editing = value;
+    refreshHoldings();
+    if (editing) $("sim-lines").querySelector("input").focus();
+  }
+[342-354]
+  function renderResult(risk) {
+    const item = risk?.simulation, p = risk?.portfolio;
+    const root = $("sim-impact");
+    root.hidden = !item;
+    root.replaceChildren();
+    if (!item) return;
+    root.append(node("h3", "模拟持仓影响评估 · " + label(item)), summary(p, item));
+    const detail = node("details", null, "sim-buckets");
+    detail.append(node("summary", "查看本次任务的模拟持仓明细"), legs(p));
+    root.append(detail, buckets(p));
+    if (item.check) root.append(node("h3", "标准用例验证"), checks([item.check]));
+    else root.append(node("p", item.custom ? "临时试算不计入标准回归。" : "该搭配未纳入标准回归，按实际模拟结果展示。", "hint"));
+  }
+
+tools/check_m08_ui.py SHA256 7b450e47e89b48b4ad7f9c76d1a333fb53f413929e1de9a1785f293f2925f37b
+[1-303]
+"""M08 网页验证。隔离服务与临时任务库，在 Edge 中只运行预览与本地回归，不提交分析。"""
+from collections import Counter
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def verify(base, folder):
+    from playwright.sync_api import sync_playwright
+
+    errors, requests = [], Counter()
+    proof = {"浏览器错误": errors, "页面宽度": {}, "模拟试算": {}, "文件": {},
+             "说明": "空任务库、独立端口的实际服务。仅允许预览和回归请求，不提交分析，不调用外部模型。"}
+
+    def intercept(route):
+        req = route.request
+        if req.url.startswith(base + "/"):
+            path = req.url[len(base):]
+            if req.method == "GET" or (req.method == "POST" and path in {
+                    "/api/simulation/preview", "/api/simulation/regression"}):
+                requests["GET" if req.method == "GET" else path] += 1
+                return route.continue_()
+        errors.append("已拦截非预期请求")
+        return route.abort()
+
+    with sync_playwright() as api:
+        browser = api.chromium.launch(channel="msedge", headless=True)
+        proof["Edge"] = browser.version
+        page = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce",
+                                device_scale_factor=1, service_workers="block")
+        page.set_default_timeout(12000)
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.route("**/*", intercept)
+        page.add_init_script("""(() => {
+          const p = CanvasRenderingContext2D.prototype;
+          let points = [];
+          window.ivStrokes = [];
+          for (const op of ["beginPath", "moveTo", "lineTo", "stroke"]) {
+            const original = p[op];
+            p[op] = function(...args) {
+              const value = Reflect.apply(original, this, args);
+              if (this.canvas.id === "iv-chart") {
+                if (op === "beginPath") points = [];
+                else if (op === "stroke") {
+                  if (this.strokeStyle === "#a8e7c0") window.ivStrokes = [];
+                  if (["#a8e7c0","#f2bf6c","#ffffff"].includes(this.strokeStyle))
+                    window.ivStrokes.push({color:this.strokeStyle, dash:this.getLineDash(), points});
+                } else points.push(args);
+              }
+              return value;
+            };
+          }
+        })()""")
+        loc = page.locator
+
+        def verify_preview(payload):
+            rows = payload["snapshot"]["rows"]
+            expiry = loc("#expiry").input_value()
+            put = sorted([r for r in rows if r["expiry"] == expiry and r["side"] == "P"], key=lambda r: r["strike"])
+            call = sorted([r for r in rows if r["expiry"] == expiry and r["side"] == "C"], key=lambda r: r["strike"])
+            assert len(put) == len(call) == 7 and expiry == "2026-12-13"
+            legends = loc(".chart-keys .legend:visible").all_inner_texts()
+            assert legends == ["认购", "认沽", "正常基准"]
+            canvas = loc("#iv-chart")
+            box, paths = canvas.bounding_box(), page.evaluate("window.ivStrokes")
+            assert [(s["color"], s["dash"]) for s in paths] == [
+                ("#a8e7c0", []), ("#f2bf6c", []), ("#ffffff", [5, 5])]
+            ivs = [r[key] for r in call + put for key in ["base_iv", "iv"]]
+            pad = max(.002, .12 * (max(ivs) - min(ivs)))
+            low, high = max(0, min(ivs) - pad), max(ivs) + pad
+            strikes = [r["strike"] for r in put]
+            points = []
+            for path, data, key in zip(paths, [call, put, put], ["iv", "iv", "base_iv"]):
+                assert len(path["points"]) == 7
+                line = []
+                for (x, y), row in zip(path["points"], data):
+                    strike = strikes[0] + (x - 48) / (box["width"] - 66) * (strikes[-1] - strikes[0])
+                    iv = high - (y - 15) / (box["height"] - 41) * (high - low)
+                    assert abs(strike - row["strike"]) < 1e-8 and abs(iv - row[key]) < 1e-8
+                    line.append([round(x, 3), round(y, 3), round(strike, 5), round(iv, 8)])
+                points.append({"颜色": path["color"], "虚线": path["dash"], "点位(x,y,K,IV)": line})
+            diffs = [round(b[3] - a[3], 6) for a, b in zip(points[2]["点位(x,y,K,IV)"], points[1]["点位(x,y,K,IV)"])]
+            assert diffs == [.12, .12, .12, 0, 0, 0, 0]
+            grid = loc("#sim-grid button[aria-pressed=true]")
+            assert grid.get_attribute("data-expiry") == expiry
+            assert grid.locator("span").all_inner_texts() == ["12"] * 3 + ["·"] * 4
+            assert loc("#sim-grid button span[style]").count() == 3
+            surface = loc("#sim-surface").inner_text()
+            assert "局部 IV 变化" in surface and "百分点" in surface
+            legs = loc("#sim-lines > .sim-table tbody tr")
+            port = payload["portfolio"]
+            for idx, leg in enumerate(port["positions"]):
+                cells = legs.nth(idx).locator("td").all_inner_texts()
+                assert leg["contract_id"] in cells[0] and leg["expiry"] in cells[0]
+                assert ("认沽" if leg["side"] == "P" else "认购") in cells[1]
+                assert ("买入" if leg["quantity"] > 0 else "卖出") in cells[2]
+                assert str(abs(leg["quantity"])) in cells[2] and "基准" in cells[4]
+                for cell, ref in zip(cells[5:], [100 * leg["iv_shock"], leg["gamma"], leg["vega"], leg["scenario_pnl"]]):
+                    assert abs(float(cell.splitlines()[0].replace(",", "")) - ref) <= .00501
+                assert ("主要贡献" in cells[-1]) == (leg["contract_id"] in port["main_contributors"])
+            loc("#sim-lines details summary").click()
+            holdings = loc("#sim-holdings").inner_text()
+            assert "Gamma 敞口" in holdings and "Vega 敞口" in holdings and "绝对 Gamma 占比" in holdings
+            loc("#sim-lines details summary").click()
+            proof["I1预览"] = {"图例": legends, "画布": box, "到期日": expiry, "实际绘制反算": points,
+                              "认沽冲击": diffs, "矩阵选中行": grid.get_attribute("aria-label"),
+                              "#sim-surface": surface, "#sim-holdings": holdings,
+                              "核验": "21个实绘点位与预览接口逐点相符，六腿冲击、Gamma、Vega、损益和主要贡献均匹配。"}
+
+        def shot(name, selector=None):
+            (loc(selector) if selector else page).screenshot(path=str(folder / (name + ".png")), animations="disabled")
+
+        def width(w, h=900):
+            page.set_viewport_size({"width": w, "height": h})
+            actual = page.evaluate("document.documentElement.scrollWidth")
+            proof["页面宽度"][w] = actual
+            assert actual <= w, (actual, w)
+
+        def ready():
+            loc("#sim-preview .sim-status").wait_for()
+            assert loc("#sim-error").is_hidden()
+            assert loc("#snapshot-link").is_hidden()
+
+        def inspect(name, status=None, pnl=None):
+            ready()
+            values = loc("#sim-preview").inner_text()
+            proof["模拟试算"][name] = values
+            if status:
+                assert loc("#sim-preview .sim-status").inner_text() == status, values
+            if pnl:
+                assert pnl in values, values
+
+        def select(field, value):
+            loc("#sim-" + field).select_option(value)
+            ready()
+
+        try:
+            page.goto(base, wait_until="networkidle", timeout=45000)
+            for f in ["index.html", "style.css", "app.js", "simulation.js"]:
+                file = ROOT / "riskapp/static" / f
+                path = "/" if f == "index.html" else "/static/" + f + "?v=0.3.0"
+                payload = page.request.get(base + path, max_redirects=0).body()
+                assert payload == file.read_bytes()
+                proof["文件"][f] = sha256(payload).hexdigest()
+            loc("#snapshot-link").wait_for()
+            assert loc("#sim-controls").is_hidden() and "模拟" not in loc("#sample").inner_text()
+            market = loc("#sample").input_value()
+            configured = loc("#start-task").is_enabled()
+            proof["真实行情"] = loc("#chart-caption").inner_text()
+            shot("01_工作台")
+            with page.expect_response(base + "/api/simulation/preview") as response:
+                loc("#sim-link").click()
+            inspect("左翼重度", "超限", "-285,583.5")
+            verify_preview(response.value.json())
+            assert loc("#market-controls").is_hidden()
+            assert loc("#sim-scenario option").count() == 9
+            assert loc("#sim-portfolio option").count() == 8
+            assert loc("#sim-strength").input_value() == "strong"
+            assert loc("#sim-lines > .sim-table tbody tr").count() == 6
+            assert loc("#start-task").is_enabled() == configured
+            page.evaluate("scrollTo(0,0)")
+            shot("02_模拟预警测试")
+            for w in [1366, 1024, 900, 768, 390, 320]:
+                width(w)
+                if w in (1024, 390):
+                    shot("03_模拟预警测试_" + str(w))
+            width(1440)
+            shot("04_预设持仓", "#sim-holdings")
+            loc("#sim-grid button").first.click()
+            assert "无 IV 变化" in loc("#chart-caption").inner_text()
+            loc("#sim-edit").click()
+            inputs = loc("#sim-lines input")
+            assert inputs.count() == 6 and loc("#start-task").is_disabled()
+            for el in inputs.all():
+                el.fill("0")
+            loc("#sim-apply").click()
+            assert "非零" in loc("#edit-error").inner_text()
+            loc("#sim-cancel").click()
+            loc("#sim-edit").click()
+            inputs.nth(4).fill("1500")
+            loc("#sim-apply").click()
+            loc("#sim-custom").wait_for()
+            inspect("第5腿改为1500张", "正常", "+16,033.53")
+            assert "相对预设" in loc("#sim-preview").inner_text()
+            shot("05_临时试算", "#sim-holdings")
+            select("strength", "light")
+            assert loc("#sim-custom").is_visible()
+            inspect("临时组合轻度", "正常", "+354.07")
+            select("strength", "medium")
+            assert loc("#sim-custom").is_visible()
+            inspect("临时组合中度", "正常", "+371.44")
+            select("strength", "strong")
+            inspect("切换强度仍保留临时组合", "正常", "+16,033.53")
+            loc("#sim-reset").click()
+            loc("#sim-custom").wait_for(state="hidden")
+            inspect("恢复预设", "超限", "-285,583.5")
+            select("strength", "light")
+            inspect("左翼轻度")
+            select("strength", "medium")
+            inspect("左翼中度")
+            for code in ("S01", "S03", "S04", "S05", "S06", "S07", "S08", "S09"):
+                select("scenario", code)
+                assert loc("#sim-strength").is_disabled()
+                if code == "S07":
+                    select("portfolio", "P04")
+                    inspect("平移提示", "提示", "-87,594")
+                if code == "S09":
+                    select("portfolio", "P01")
+                    assert "降级数据" in loc("#source-badge").inner_text()
+                    assert "降级数据" in loc("#sim-preview").inner_text()
+                    shot("06_降级数据", "#sim-holdings")
+                inspect(code)
+            loc("#sim-batch").click()
+            assert loc("#sim-batch").is_disabled()
+            rows = loc("#sim-batch-rows tbody tr")
+            rows.first.wait_for(timeout=60000)
+            assert rows.count() == 88
+            proof["批量回归"] = [loc("#sim-progress").inner_text(), loc(".batch-stats").inner_text()]
+            assert loc(".batch-stats strong").all_inner_texts() == ["88", "88", "0", "0", "0"]
+            shot("07_批量回归", "#sim-regression")
+            filters = loc(".sim-filters select")
+            filters.first.select_option("S02")
+            assert rows.count() == 24
+            filters.last.select_option("P02")
+            assert rows.count() == 3
+            proof["筛选左翼"] = rows.all_inner_texts()
+            assert "预期 -285,583.5 元" in proof["筛选左翼"][-1]
+            filters.first.select_option("S09")
+            assert rows.count() == 1 and "降级数据" in rows.first.inner_text()
+            filters.first.select_option("S02")
+            loc(".sim-filters input").check()
+            assert rows.count() == 0
+            loc(".sim-filters input").uncheck()
+            width(390)
+            shot("08_小屏筛选", "#sim-regression")
+            width(1366, 768)
+            loc("#sim-close").click()
+            loc("#market-link").click()
+            loc("#snapshot-link").wait_for()
+            assert loc("#sim-holdings").is_hidden() and loc("#sample").input_value() == market
+            assert loc("#start-task").is_enabled() == configured
+            # 仅模拟目录接口一次返回旧版服务的 404，其余接口仍使用完整服务。
+            page.route(base + "/api/simulation/catalog", lambda r: r.fulfill(status=404, body="{}"), times=1)
+            page.goto(base + "/?legacy#simulation", wait_until="networkidle")
+            loc("#sim-retry").wait_for()
+            proof["兼容旧服务"] = loc("#sim-error").inner_text()
+            assert loc("#start-task").is_disabled()
+            loc("#market-link").click()
+            loc("#snapshot-link").wait_for()
+            assert loc("#start-task").is_enabled() == configured
+            loc("#sim-link").click()
+            ready()
+            assert requests["/api/simulation/regression"] == 1
+            assert not errors, errors
+            proof["请求"] = dict(requests)
+            (folder / "实测.json").write_text(json.dumps(proof, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(proof["批量回归"], requests, flush=True)
+        except Exception:
+            print(errors, loc("#sim-error").inner_text(), flush=True)
+            shot("排查")
+            raise
+        finally:
+            browser.close()
+
+
+def run():
+    import yaml
+    from run_stack import LocalStack
+    from tools.check_t03 import free_ports
+
+    qa = os.environ.get("QA_PYTHON") or Path(os.environ["TEMP"]) / "option-risk-qa/Scripts/python.exe"
+    out = next(path for n in range(1, 1000) if not (path := ROOT / f"var/checks/m08-ui-v{n}").exists())
+    out.mkdir(parents=True)
+    print(out, flush=True)
+    with TemporaryDirectory() as tmp:
+        ports = free_ports(6)
+        assert not set(ports).intersection({8765, 8785})
+        config = yaml.safe_load((ROOT / "config/gateway.yaml").read_text(encoding="utf-8"))
+        for port, service in zip(ports, config["services"].values()):
+            service["url"] = f"http://127.0.0.1:{port}/mcp"
+        cfg = Path(tmp) / "gateway.yaml"
+        cfg.write_text(yaml.safe_dump(config), encoding="utf-8")
+        base = f"http://127.0.0.1:{ports[5]}"
+        with (out / "进程.log").open("w", encoding="utf-8") as log, LocalStack(
+                cfg, ports[4], ports[5], db_path=Path(tmp) / "tasks.sqlite3", log=log) as stack:
+            assert len(stack.children) == 6
+            subprocess.run([str(qa), str(Path(__file__).resolve()), "--browser", base, str(out)],
+                           check=True, cwd=ROOT)
+            assert all(p.poll() is None for p in stack.children.values())
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--browser":
+        verify(sys.argv[2], Path(sys.argv[3]))
+    else:
+        run()
+
+tools/check_m08.py SHA256 a21eb5a06075543f75e5d96e340e19eefce0da580aecdd828b263962bc88bb4b
+[18-103]
+
+
+def browser_test(url, out, submit):
+    from playwright.sync_api import sync_playwright
+    proof = {"errors": [], "posts": [], "files": {}, "views": {}}
+    tasks = json.loads((out / "tasks.json").read_bytes())
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="msedge", headless=True)
+        proof["edge"] = browser.version
+        page = browser.new_page(viewport={"width":1440, "height":920}, reduced_motion="reduce")
+        page.set_default_timeout(30000)
+        page.on("pageerror", lambda err: proof["errors"].append(str(err)))
+        page.on("request", lambda req: proof["posts"].append(req.url[len(url):]) if req.method=="POST" else None)
+        page.goto(url, wait_until="networkidle",timeout=60000)
+        ids = page.locator
+        for file in ["index.html", "app.js", "simulation.js", "style.css"]:
+            raw=page.request.get(url+("/" if file=="index.html" else "/static/"+file)).body()
+            assert raw==(ROOT/"riskapp/static"/file).read_bytes()
+            proof["files"][file]=hashlib.sha256(raw).hexdigest()
+        ids("#sim-link").click()
+        ids("#sim-preview").wait_for()
+        page.wait_for_function("!document.getElementById('start-task').disabled")
+        assert [ids("#sim-"+k).input_value() for k in ("scenario","strength","portfolio")]==["S02","strong","P02"]
+        proof["initial"] = ids("#sim-preview").inner_text()
+        assert "超限" in proof["initial"]
+        if submit:
+            with page.expect_response(lambda r:r.url.endswith("/api/tasks") and r.request.method=="POST") as sent:
+                ids("#start-task").click()
+            assert sent.value.status==202
+            tasks["strong"]=sent.value.json()["trace_id"]
+            write(out/"tasks.json", tasks)
+            page.wait_for_function("['已完成','失败','部分完成'].includes(document.querySelector('#task-status').textContent.trim())",timeout=300000)
+            assert ids("#task-status").inner_text().strip()=="已完成",ids("#events").inner_text()[-300:]
+        else:
+            for name, trace in tasks.items():
+                ids("#history button").filter(has_text=trace[:12]).first.click()
+                page.wait_for_function("tid => document.querySelector('#trace-id').textContent === tid && !!document.querySelector('#report-json').getAttribute('href')", arg=trace)
+                ids("#report-json:visible").wait_for()
+                assert trace in ids("#report-json").get_attribute("href")
+                report=page.request.get(url+ids("#report-json").get_attribute("href")).json()
+                assert report["trace_id"]==trace
+                if name!="real":
+                    summaries=ids("#sim-impact details > summary")
+                    assert summaries.count()==2
+                    for summary in summaries.all():
+                        summary.click()
+                    assert ids("#sim-impact details[open] table:visible").count()==2
+                    p=report["portfolio"]
+                    rows=ids('#sim-impact table[aria-label="模拟持仓逐笔明细"] tbody tr')
+                    groups=ids('#sim-impact table[aria-label="模拟持仓分区贡献"] tbody tr')
+                    assert rows.count()==len(p["positions"]) and groups.count()==len(p["buckets"])
+                    for row,leg in zip(rows.all(),p["positions"],strict=True):
+                        cells=row.locator("td").all_inner_texts()
+                        assert leg["contract_id"] in cells[0]
+                        assert abs(float(cells[-1].splitlines()[0].replace(",",""))-leg["scenario_pnl"])<=.00501
+                    assert all(b["bucket"] in groups.nth(i).inner_text() for i,b in enumerate(p["buckets"]))
+                proof["views"][name] = {key:ids("#"+key).inner_text() for key in
+                    ("task-details","skills","events","risk-level","triggers","case-status","sim-impact","result-meta","calibration",
+                     "features","quality","narrative")}
+                view=proof["views"][name]
+                assert ids("#narrative").text_content()==report["narrative"]
+                assert ids("#features tr").count()==len(report["features"])==5
+                if name in ("strong","hedge","missing"):
+                    assert all(s in view["features"] for s in ("30D","25Δ 认沽","K 2.91","2026-12-13"))
+                if name=="real":
+                    assert not ids("#sim-impact").is_visible()
+                else:
+                    assert "模拟" in view["result-meta"] and ids("#sim-impact").is_visible()
+                    assert ("临时试算" if name=="hedge" else "标准用例") in view["sim-impact"]
+                    if name=="missing":
+                        assert "降级" in view["result-meta"]
+                if name in ("strong","hedge","missing"):
+                    ids("#result").screenshot(path=str(out/f"{name}_result.png"))
+        write(out/("submit.json" if submit else "replay.json"),proof)
+        assert proof["errors"]==[]
+        assert proof["posts"].count("/api/tasks")==int(submit)
+        browser.close()
+
+
+def validate(http, out, name, trace):
+    base="/api/tasks/"+trace
+    def get(path):
+        return http.get(path).raise_for_status()
+    end=time.monotonic()+330
+    while time.monotonic()<end:
+        task=get(base).json()
+[122-160]
+    expected=["market","risk"]+(["case"] if risk["alert_level"] else [])+["report"]
+    assert extracted==[(service,"ok") for service in expected],extracted
+    assert all(m["data_id"].startswith("mkt-"+doc["source"]+"-") and m["as_of"]<doc["as_of"]
+               for m in report["case"]["matches"])
+    assert report["narrative"] in md and report["evidence_ref"] in md
+    assert report["analysis"]["skills"]==result["skills"]
+    p=report["portfolio"]
+    if name!="real":
+        sim=report["simulation"]
+        assert sim==risk["simulation"] and "portfolio" in result["skills"]
+        assert report["source"]==p["source"]==sim["source"]=="simulated"
+        assert all(sim[k]==doc["simulation"][k]==refs["simulation"][k] for k in ("portfolio","scenario","strength","custom"))
+        assert sim["custom"]==(name=="hedge")
+        assert sim["check"] is None if name=="hedge" else sim["check"]["passed"]
+        assert (risk["alert_level"],p["status"])=={"strong":(3,"breach"),"hedge":(3,"normal"),
+               "missing":(None,"normal"),"normal":(0,"normal")}[name]
+        assert "【模拟测试】" in md and "【模拟持仓】" in md and "【模拟数据】" in md
+        assert ("【降级数据】" in md)==sim["degraded"]==(name=="missing")
+        for r in (raw,text):
+            filename=unquote(r.headers["content-disposition"])
+            assert "【模拟测试】" in filename
+            assert ("【降级数据】" in filename)==(name=="missing")
+        assert all(x["contract_id"] in md for x in p["positions"])
+        assert f'{p["scenario_pnl"]:,.2f}' in md
+        assert (name=="hedge")==("临时试算" in md)
+    else:
+        assert doc["source"]=="real" and "simulation" not in report
+        assert report["triggers"]==["rr25_change"] and p["scenario_pnl"] is None
+    outdoc={"trace":trace, "snapshot":doc["data_id"], "source":doc["source"], "report_path":task["report_path"],
+            "status":task["status"], "model":report["analysis"]["requested_model"], "effort":report["analysis"]["reasoning_effort"],
+            "tools":extracted,"skills":result["skill_reasons"], "case":report["case"]["status"],
+            "simulation":report.get("simulation"),"position_status":p.get("status"),"pnl":p["scenario_pnl"],
+            "grade":report["alert_level"],"triggers":report["triggers"],"quality":report["quality_flags"],
+            "download_names":[unquote(r.headers.get("content-disposition","")) for r in (raw,text)],
+            "feature_hash":hashlib.sha256(json.dumps(report["features"],sort_keys=True).encode()).hexdigest(),
+            "md_sha256":hashlib.sha256(text.content).hexdigest(),"json_sha256":hashlib.sha256(raw.content).hexdigest()}
+    print(name,trace,task["status"],outdoc["grade"],outdoc["position_status"],flush=True)
+    return outdoc
+
+补证完毕，请对 I1 和 I3 两处原阻断缺口逐一裁决并给联调最终结论。

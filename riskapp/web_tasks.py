@@ -11,7 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from riskapp.executor import execute_task
 from riskapp.market import list_snapshots, load_snapshot
-from riskapp.models import provider_status
+from riskapp.models import provider_status, resolve_selection, ModelAccessError
+from riskapp.coverage import FIRST, LAST
 from riskapp.risk_archive import data_root, report_directory
 from riskapp.scenarios import SCENARIOS
 from riskapp.tracing import TraceStore
@@ -27,8 +28,11 @@ class TaskInput(BaseModel):
 
     data_id: str = Field(min_length=1, max_length=200)
     provider: Literal["deepseek", "kimi", "gpt"]
-    mode: Literal["comprehensive", "surface", "portfolio", "report", "auto"] = "comprehensive"
-    goal: str = Field(min_length=1, max_length=2000)
+    # 兼容原综合分析请求，网页任务始终保留全部指标。
+    mode: Literal["comprehensive"] = "comprehensive"
+    model: str | None = Field(default=None, min_length=1, max_length=128)
+    reasoning_effort: str | None = Field(default=None, min_length=1, max_length=24)
+    goal: str = Field(default="", max_length=2000)
 
 
 def require_local_action(request: Request):
@@ -60,17 +64,23 @@ def read_task(store, trace_id):
 @router.get("/samples")
 def samples():
     selected = []
-    manifest = data_root() / "scenarios.json"
+    manifest = data_root() / "scenarios_v4.json"
+    if not manifest.is_file():
+        manifest = data_root() / "scenarios.json"
     if manifest.is_file():
         refs = json.loads(manifest.read_bytes())
         for scenario, label in SCENARIOS.items():
             if scenario in refs:
                 doc = load_snapshot(refs[scenario])
+                if not FIRST <= doc["as_of"] <= LAST:
+                    continue
                 selected.append({"data_id": doc["data_id"], "as_of": doc["as_of"], "source": doc["source"],
                                  "label": label, "scenario": scenario})
     # 索引已按日期和保存时间升序排列。同日选最新版本，界面按日期倒序展示。
     by_date = {row["as_of"]: row for row in list_snapshots(source="real")}
     for day, info in reversed(by_date.items()):
+        if not FIRST <= day <= LAST:
+            continue
         selected.append({"data_id": info["data_id"], "as_of": day, "source": "real", "label": f"{day} 真实市场"})
     return selected
 
@@ -97,11 +107,21 @@ async def create_task(body: TaskInput, request: Request):
         snap = await asyncio.to_thread(load_snapshot, body.data_id)
     except (FileNotFoundError, ValueError):
         raise HTTPException(404, "找不到对应的数据快照") from None
+    if not FIRST <= snap["as_of"] <= LAST:
+        raise HTTPException(422, "预热数据不能用作网页研究日期")
+    try:
+        choice = resolve_selection(body.provider, body.model, body.reasoning_effort)
+    except ModelAccessError as exc:
+        raise HTTPException(422, str(exc)) from None
     trace_id = "web-" + uuid4().hex
     inputs = {"as_of": snap["as_of"], "source": snap["source"], "data_id": body.data_id,
-              "mode": body.mode, "goal": body.goal}
+              "mode": body.mode, "goal": body.goal, "model": choice["model"],
+              "reasoning_effort": choice["reasoning_effort"]}
     store = request.app.state.traces
-    store.queue_task(trace_id, inputs, body.provider)
+    # 仅从已校验的不可变快照识别模拟测试，浏览器不提供分级、预算或计算结果。
+    if snap.get("simulation") and snap["source"] == "simulated":
+        inputs["simulation"] = snap["simulation"]
+    store.queue_task(trace_id, dict(inputs, provider=body.provider), body.provider)
     worker = asyncio.create_task(run_submitted(store, trace_id, inputs, body.provider))
     workers = request.app.state.workers
     workers.add(worker)
@@ -161,4 +181,10 @@ def report(trace_id: str, fmt: Literal["json", "md"], request: Request):
     path = directory / f"report.{fmt}"
     if row["report_path"] != stored or not path.is_file():
         raise HTTPException(404, "此任务尚无可读取的归档报告")
-    return FileResponse(path, media_type="application/json" if fmt == "json" else "text/markdown")
+    filename = None
+    if sim := row["inputs"].get("simulation"):
+        degraded = "【降级数据】" if row["result"]["risk"]["simulation"]["degraded"] else ""
+        filename = (f'【模拟测试】{degraded}{sim["scenario"]}_{sim["portfolio"]}'
+                    f'_50ETF期权风险报告_{trace_id[-10:]}.{fmt}')
+    return FileResponse(path, media_type="application/json" if fmt == "json" else "text/markdown",
+                        filename=filename)

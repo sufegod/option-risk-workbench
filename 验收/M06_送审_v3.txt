@@ -1,0 +1,106 @@
+M06 三轮定向补证 · 请 Gemini 4 Neon XHigh 独立复核唯一剩余问题，即两份旧任务网页勘误是否由本轮兼容回归产生。上轮已通过的 M04 及 M06 实证其余部分沿用原裁决。请引用证据，明确给出 M06 总体裁决 通过／须整改／待补证，说明阻断、可选项及复测方法，建议 700 字内。仅按材料，不声称亲眼审看过图片或现场。此次只定位，未改动任何应用源码、静态资源或报告。
+V2 原裁决如下。
+审查范围：仅据首轮结论与B1–B5独立复核；网页实证限于Edge转录、接口与程序断言，不主张目视审过图片、投影或现场验收。
+
+一、M04 专业 Skill —— 通过
+证据：首轮核心已证实。B2全套回归升至64/64 OK；B5新增单测证keywords/indicators/focus修改即时生效，空/缺参考资料均抛ExecutionError。B4四组实测input_tokens仍按需递增（规划1033→1793、解读380→1183），结合B1五案，证修订comprehensive/SKILL.md与目录过滤无回归。
+阻断：无。
+可选建议：补comprehensive/SKILL.md正文diff、mode="auto"异常回退及check_t06 35组原日志。
+复测方法：复跑unittest discover -s tests -v，核test_adjustments.py及配置变更日志。
+
+二、M06 后续修正 —— 待补证
+证据（首轮两缺口已闭环）：
+1. 终版DOM闭环：B1/B3锁三静态文件SHA256（HTTP 200一致）；check_t07产5案库（96事件），check_m_replay.py启六进程由Edge 159真实GET回放，新版5/5零勘误、无脚本错、双格式归档一致。web-3155778b的#task-details分列“模型配置”与“接口返回模型”（deepseek-flash），#skills无重复显目标与异常合并，#highlights/#features/#portfolio数值及中文一致，#events 21条中focus显“重点分析”；B3附app.js映射表并补“未提供”回退。
+2. 持仓不变与超时降级：B4附check_m_focus.py及结果，同快照4组跨3模型/档位features_hash（7bd4fd45…）与portfolio_hash（05ae6571…）全一致并附组合原文；B5证Case二次超时降级partial/unavailable并保分级归档。
+阻断（二轮新缺口）：B1回放汇总.json示历史库var/tasks.sqlite3（19条）回放存在“网页勘误数=2”，但未附历史/实测.json明细及判定口径；因本轮改了app.js且旧版兼容属M06，无法排除前端兼容渲染缺陷。
+可选建议：补非零预警跨模型一致性；补终版页直连真后端Edge表单提交及actual_model异名分列样例；report.md技能名改中文。
+复测方法：补历史/实测.json 2条勘误明细、check_m_replay.py口径及原归档片段；若属兼容缺陷，修复锁新哈希重跑新旧库回放至双零勘误。
+
+总体裁决：M04通过；M06首轮两缺口已消除，待补历史库2处网页勘误归因后复裁。
+
+C1. 原版 git show a4937e5ec1fe71e37ccf2a6ec24b277bbde4a8a6:riskapp/static/app.js 整体 SHA256 e7e2df0333daec77a914b86c24e6b3631c7c94f2b53d3a2efb9c946a5da6e8c2。终版磁盘 SHA256 1c52040cb8e5d7a8fcd8ba323184a0eb402d45b19fbd6466e617e0cb00fe54da。实际抽取前后 fmt、percent 和完整勘误代码，统一 LF 后逐字断言相等，以下共用段 SHA256 分别为 b5518782c21a1c1e2b8c40ade8b06fbbfb8d08968b51c84a3569510282df1acd 和 b5518782c21a1c1e2b8c40ade8b06fbbfb8d08968b51c84a3569510282df1acd。
+const fmt = (v, digits = 3) => Number.isFinite(v) ? v.toLocaleString("zh-CN", { maximumFractionDigits: digits }) : "缺失";
+const percent = (v) => Number.isFinite(v) ? fmt(v * 100, 2) + "%" : "缺失";
+    const narrative = report?.narrative || "报告已归档。";
+    const oldSourceMismatch = report?.source === "real" && /模拟(?:证据|市场数据|市场快照)/.test(narrative);
+    const term = risk.features?.term_spread;
+    let explanation = narrative;
+    if (oldSourceMismatch) {
+      explanation = "归档勘误：这份早期报告的模型文字误标了市场来源。输入快照为 AKShare 真实市场数据。正式等级和触发依据见上表。下载文件保留原始记录。";
+    } else if (term?.ranking_basis === "change" && term.change_percentile === 1 && narrative.includes("第1.0百分位")) {
+      explanation = "归档勘误：这份早期报告混淆了期限利差水平和日变化的历史分位。水平分位为 " + percent(term.inversion_percentile)
+        + "，日变化分位为 " + percent(term.change_percentile) + "。分级依据为日变化。下载文件保留原始记录。";
+    }
+    $("narrative").textContent = explanation;
+C2. 工具 tools/check_m_replay.py （SHA256 c886c1f350c975931e891a184e610d4c221064605f9a75460ce71c18ba16a026）的判定实码。用 QA_PYTHON 指向安装了 Playwright 的解释器，运行 .venv/Scripts/python.exe tools/check_m_replay.py var/checks/m-web-v3/tasks.sqlite3。回放用只读复制的数据库，网络和页面为真实 Edge 加六进程，未覆写原数据库。判定为勘误指页面显式勘误文字与早期报告叙述不相等，报告双格式及快照仍独立核对。
+            snap = get(loc("#result-snapshot").get_attribute("href")).json()
+            assert snap["data_id"] == i["data_id"] and snap["as_of"] == i["as_of"]
+            downloaded = {}
+            for key in ("json", "md"):
+                link = loc("#report-" + key).get_attribute("href")
+                assert link == "/api/tasks/" + tid + "/report." + key
+                body = get(link).body()
+                source = ROOT / "var" / Path(item["report_path"]).with_suffix("." + key)
+                assert source.resolve().is_relative_to((ROOT / "var/reports").resolve())
+                assert body == source.read_bytes()
+                downloaded[key] = body
+            report = json.loads(downloaded["json"])
+            md = downloaded["md"].decode("utf-8").replace("\r\n", "\n")
+            narrative = loc("#narrative").text_content()
+            assert report["trace_id"] == tid and report["data_id"] == i["data_id"]
+            assert report["narrative"] == result["report"]["narrative"] and report["narrative"] in md
+            correction = narrative != report["narrative"]
+            if correction:
+                assert narrative.startswith("归档勘误") and not i.get("reasoning_effort")
+                transcript["#narrative"] = narrative
+                transcript["原文件SHA256"] = {k: sha256(v).hexdigest() for k,v in downloaded.items()}
+            receipt["任务"].append(dict(编号=tid[:12], 日期=i["as_of"], 版本=risk["rule_version"],
+                                          状态=text("task-status"), 等级=text("risk-level"), 来源=i["source"],
+                                          案例=text("case-status"), 专项数=loc("#highlights article").count(),
+                                          网页展示勘误=correction, 网页与原文一致=not correction,
+                                          归档双格式逐字节一致=True, 快照一致=True, 实际分级行=len(risk["triggers"])))
+
+{"新版":{"源库":"var/checks/m-web-v3/tasks.sqlite3","前后源库SHA256":"de7a19a34f19f26b9afbe18b484646bd906332b9a401906a70397e10765663a6","服务":["case","market","report","risk","gateway","web"],"回放数":5,"网页勘误数":0,"任务提交数":0,"回放后副本行数":{"tasks":5,"trace_events":96},"浏览器脚本错误":[]},"历史":{"源库":"var/tasks.sqlite3","前后源库SHA256":"4d1ba8407d9f2cf04bbf32c19b17848963b4a88eeefb4e5c3cb31824b146edbf","服务":["case","market","report","risk","gateway","web"],"回放数":19,"网页勘误数":2,"任务提交数":0,"回放后副本行数":{"tasks":19,"trace_events":343},"浏览器脚本错误":[]}}
+C3. var/checks/m-ui-replay-v2/历史/实测.json SHA256 3d5b88efc7916910be3168b2368c7a2c042cc6d6e7b3068f65f469daa564ec11，Edge 159.0.4402.55；以下保留完整19条任务校验摘要及两条勘误的DOM文字，省略非必要数据。
+[{"编号":"web-ddbe747f","日期":"2022-06-06","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"real","案例":"已匹配","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-15df3206","日期":"2022-06-06","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"real","案例":"已匹配","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-0f3832b8","日期":"2026-11-25","版本":"50etf-daily-v3","状态":"已完成","等级":"0 级","来源":"real","案例":"无预警","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":0},{"编号":"web-a6d92605","日期":"2022-05-06","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"real","案例":"已匹配","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":2},{"编号":"web-fc353089","日期":"2026-11-13","版本":"50etf-daily-v3","状态":"部分完成","等级":"3 级","来源":"simulated","案例":"服务不可用","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-3193a8a5","日期":"2026-11-13","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"simulated","案例":"已匹配","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-4901fdbb","日期":"2022-06-06","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"real","案例":"已匹配","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-3318cc6a","日期":"2026-11-13","版本":"50etf-daily-v3","状态":"部分完成","等级":"不可评估","来源":"simulated","案例":"无正式等级","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":0},{"编号":"web-ff492196","日期":"2026-11-13","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"simulated","案例":"无匹配","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":2},{"编号":"web-11aa2b06","日期":"2026-11-13","版本":"50etf-daily-v3","状态":"部分完成","等级":"3 级","来源":"simulated","案例":"服务不可用","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-28bfb753","日期":"2026-11-13","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"simulated","案例":"已匹配","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-e2eade9e","日期":"2022-06-06","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"real","案例":"已匹配","专项数":0,"网页展示勘误":true,"网页与原文一致":false,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-9fbb9c31","日期":"2026-11-13","版本":"50etf-daily-v3","状态":"部分完成","等级":"不可评估","来源":"simulated","案例":"无正式等级","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":0},{"编号":"web-004e4e8d","日期":"2026-11-13","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"simulated","案例":"无匹配","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":2},{"编号":"web-121e27cb","日期":"2026-11-13","版本":"50etf-daily-v3","状态":"部分完成","等级":"3 级","来源":"simulated","案例":"服务不可用","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-ab793ccf","日期":"2026-11-13","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"simulated","案例":"已匹配","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-888aa326","日期":"2022-06-06","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"real","案例":"已匹配","专项数":0,"网页展示勘误":true,"网页与原文一致":false,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-22694cb6","日期":"2026-11-13","版本":"50etf-daily-v3","状态":"部分完成","等级":"不可评估","来源":"simulated","案例":"无正式等级","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":0},{"编号":"web-516b97ed","日期":"2026-11-13","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"simulated","案例":"无匹配","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":2}]
+独立核对。用上述同一源码片段，将最终赋值替换为标准输出，经 Node 在原始归档字段执行，逐字符等于 Edge 真实 DOM。双格式原文经独立哈希复核一致，JSON 中 narrative 原文在 Markdown 内也存在。
+实测转录 {"GET /api/tasks":{"trace_id":"web-e2eade9e…","inputs":{"as_of":"2022-06-06","source":"real","mode":"comprehensive"},"model":"deepseek","result_model":"deepseek-flash","status":"completed"},"#history button":"2022-06-06 · 真实市场 · 综合预警\nDeepSeek · deepseek-flash · 档位未记录\n2026/12/11 19:05:25\nweb-e2eade9e…\n已完成","#task-details":"行情快照\n2022-06-06 · 真实市场 · 综合预警\n模型配置\nDeepSeek · deepseek-flash · 档位未记录","#calibration":"50etf-daily-v3 · 历史分位窗口 20 个交易日 · 至少 10 个有效值 · 分位反映历史相对强度，不等同于事件概率。","#result-meta":"2022-06-06 · 真实市场 · 综合预警 · DeepSeek · deepseek-flash · 档位未记录 · 已完成 · 报告已归档","#narrative":"归档勘误：这份早期报告混淆了期限利差水平和日变化的历史分位。水平分位为 75%，日变化分位为 100%。分级依据为日变化。下载文件保留原始记录。","原文件SHA256":{"json":"c4870e4af728f8c722df9659cf1c0c7dd4c534112ba8c89a9704a39f9e964968","md":"abce7329b7b50ffa2de5083a6721d58741a4c600ab6c9f12617e3a8f6f099866"}}
+原文件 var/reports/72a387001bd6a235be88a62b46a0b9bd9d55896948b2f682f61687789845a67f/report.json 摘录 {"as_of":"2022-06-06","data_id":"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","source":"real","provider":"AKShare 1.20.76 option_risk_indicator_sse","rule_version":"50etf-daily-v3","alert_level":3,"triggers":["term_spread"],"narrative":"2022年6月6日，基于真实市场数据，正式预警等级为3级，触发指标为期限结构。当日30D减60D的ATM隐含波动率水平差为0.0003085714285714358 IV小数，处于历史第1.0百分位，期限形态为近端倒挂；相邻交易日利差变化为0.00723317460317463，期限分级依据为利差日变化，即当日利差水平极低但相邻交易日利差明显上升。无质量标记限制。"}，term_spread 摘录 {"inversion_percentile":0.75,"change_percentile":1.0,"ranking_basis":"change","level":3}
+独立核对。用上述同一源码片段，将最终赋值替换为标准输出，经 Node 在原始归档字段执行，逐字符等于 Edge 真实 DOM。双格式原文经独立哈希复核一致，JSON 中 narrative 原文在 Markdown 内也存在。
+实测转录 {"GET /api/tasks":{"trace_id":"web-888aa326…","inputs":{"as_of":"2022-06-06","source":"real","mode":"comprehensive"},"model":"deepseek","result_model":"deepseek-flash","status":"completed"},"#history button":"2022-06-06 · 真实市场 · 综合预警\nDeepSeek · deepseek-flash · 档位未记录\n2026/12/11 18:56:19\nweb-888aa326…\n已完成","#task-details":"行情快照\n2022-06-06 · 真实市场 · 综合预警\n模型配置\nDeepSeek · deepseek-flash · 档位未记录","#calibration":"50etf-daily-v3 · 历史分位窗口 20 个交易日 · 至少 10 个有效值 · 分位反映历史相对强度，不等同于事件概率。","#result-meta":"2022-06-06 · 真实市场 · 综合预警 · DeepSeek · deepseek-flash · 档位未记录 · 已完成 · 报告已归档","#narrative":"归档勘误：这份早期报告的模型文字误标了市场来源。输入快照为 AKShare 真实市场数据。正式等级和触发依据见上表。下载文件保留原始记录。","原文件SHA256":{"json":"e9473d01bd7492e7c07a098f604014a6be41c5edb35ebdd8ca6a821572c8d4cc","md":"00897adf209639c2d0a8cf3a47d5650bf3e39046e95283e3627d5319c00a8544"}}
+原文件 var/reports/283f378faa87c5c3fb86ea3adcd8233f1853d016c063c88ee7f77b60d3b43c8e/report.json 摘录 {"as_of":"2022-06-06","data_id":"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","source":"real","provider":"AKShare 1.20.76 option_risk_indicator_sse","rule_version":"50etf-daily-v3","alert_level":3,"triggers":["term_spread"],"narrative":"根据 2022-06-06 的模拟证据摘要，正式等级为 3 级，触发因素为期限利差（term_spread），无质量限制标志；该等级可评估，但需保留模拟标志，不得自行计算或改写等级。"}，term_spread 摘录 {"inversion_percentile":0.75,"change_percentile":1.0,"ranking_basis":"change","level":3}
+复核观察。一条早期文字将真实行情写作模拟证据，另一条早期文字将日变化 100% 与水平 75% 混同，故既有前端在报告文字处明确提示。旧报告下载保留原文与数据，UI 保留当时 v3 级别。新版五条任务无勘误。M03 已核对同库兼容，本轮请独立按 C1-C3 判断 M06。
+本次核对脚本摘录
+
+    a=src.index('    const narrative = report?.narrative')
+    b=src.index('    $("narrative").textContent = explanation;',a)
+    return '\n'.join([s for s in src.splitlines() if s.startswith(('const fmt =','const percent ='))]+[src[a:b+len('    $("narrative").textContent = explanation;')]])
+assert extract(base)==extract(now)
+old=read(root/'历史/实测.json')
+new=read(root/'新版/实测.json')
+assert sh(Path(js).read_bytes())==old['前端哈希']['app.js']==new['前端哈希']['app.js']
+items=[i for i in old['历史转录'] if '#narrative' in i]
+assert len(items)==2==old['勘误数'] and new['勘误数']==0
+paths={sh(f.read_bytes()):f for f in Path('var/reports').glob('*/report.json')}
+out=['''M06 三轮定向补证 · 请 Gemini 4 Neon XHigh 独立复核唯一剩余问题，即两份旧任务网页勘误是否由本轮兼容回归产生。上轮已通过的 M04 及 M06 实证其余部分沿用原裁决。请引用证据，明确给出 M06 总体裁决 通过／须整改／待补证，说明阻断、可选项及复测方法，建议 700 字内。仅按材料，不声称亲眼审看过图片或现场。此次只定位，未改动任何应用源码、静态资源或报告。
+V2 原裁决如下。''',previous['response'],
+'C1. 原版 git show '+ver+':'+js+' 整体 SHA256 '+sh(base.encode())+'。终版磁盘 SHA256 '+sh(Path(js).read_bytes())+'。实际抽取前后 fmt、percent 和完整勘误代码，统一 LF 后逐字断言相等，以下共用段 SHA256 分别为 '+sh(extract(base).encode())+' 和 '+sh(extract(now).encode())+'。\n'+extract(now),
+'C2. 工具 tools/check_m_replay.py （SHA256 '+sh(Path("tools/check_m_replay.py").read_bytes())+'）的判定实码。用 QA_PYTHON 指向安装了 Playwright 的解释器，运行 .venv/Scripts/python.exe tools/check_m_replay.py var/checks/m-web-v3/tasks.sqlite3。回放用只读复制的数据库，网络和页面为真实 Edge 加六进程，未覆写原数据库。判定为勘误指页面显式勘误文字与早期报告叙述不相等，报告双格式及快照仍独立核对。']
+src=Path('tools/check_m_replay.py').read_text(encoding='utf8')
+out.append(src[src.index('            snap = get('):src.index('            if i["source"] == "real" and not first_real')])
+out.append(pack(read(root/'回放汇总.json')))
+out.append('C3. var/checks/m-ui-replay-v2/历史/实测.json SHA256 '+sh((root/'历史/实测.json').read_bytes())+'，Edge '+old['Edge']+'；以下保留完整19条任务校验摘要及两条勘误的DOM文字，省略非必要数据。')
+out.append(pack(old['任务']))
+for i in items:
+    f=paths[i['原文件SHA256']['json']]
+    r=read(f); md=f.with_suffix('.md')
+    assert sh(md.read_bytes())==i['原文件SHA256']['md'] and r['narrative'] in md.read_text(encoding='utf-8')
+    assert r['trace_id'].startswith(i['GET /api/tasks']['trace_id'].strip('…'))
+    assert f.parent.name==sh(r['trace_id'].encode())
+    t=r['features']['term_spread']
+    runner=extract(now).replace('$("narrative").textContent = explanation;', 'process.stdout.write(explanation);')
+    data=pack({'source':r['source'],'narrative':r['narrative'],'features':{'term_spread':t}})
+    output=cmd("node","-e","const report="+data+";const risk=report;\n"+runner)
+    assert output==i['#narrative']
+    out+=['独立核对。用上述同一源码片段，将最终赋值替换为标准输出，经 Node 在原始归档字段执行，逐字符等于 Edge 真实 DOM。双格式原文经独立哈希复核一致，JSON 中 narrative 原文在 Markdown 内也存在。',
+          '实测转录 '+pack(i), '原文件 '+f.as_posix()+' 摘录 '+pack({k:r[k] for k in ['as_of','data_id','source','provider','rule_version','alert_level','triggers','narrative']})+'，term_spread 摘录 '+pack({k:t[k] for k in ('inversion_percentile','change_percentile','ranking_basis','level')})]

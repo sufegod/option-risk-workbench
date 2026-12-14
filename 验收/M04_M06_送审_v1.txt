@@ -1,0 +1,1776 @@
+0.2.0 本地 50ETF 期权工作台，M04_M06 第 1 轮。Gemini 4 Neon XHigh 请按下列本批判据逐项独立给出 通过／须整改／待补证，指出具体证据编号或字段，列明阻断和可选改进、复验方法，末尾逐个 M 编号写明总体裁决。请简明，控制在 1800 中文字。范围是开发自测和行为验收，网页证据是 Edge 真实自动化日志与 DOM 文字转录，不能据此断言看过图、投影或现场表现。新旧报告复核限本次相关行为。M02 网关和 M07 金融统计均各自送验，此轮不要求参数对照、三家模型 T09 或答辩现场 T10。未发送账号、凭证、个人原始任务，示例请求均为开发构造的公开或模拟行情问题。任务状态 partial 对证据不足/案例服务中断为正确预期，服务成功不等价于触发预警。
+A. M04 专业 Skill。四份中文 SKILL.md 涵盖输入、适用场景、依赖工具参数、步骤条件、专业口径、输出、边界和提问。三份 references 按需进规划或解释，轻量元数据控制选择、组合、必需工具及输出重点。保持工具白名单、依赖及先后校验，正式数值只由本地 Risk 计算。独立专业模式仍可内部调用。修改允许调整的配置应影响真实加载行为。
+B. M06 为后续修正，网页不再手动选模式，目标可空及空白，统一后端默认目标，全部五指标及模拟持仓始终参加计算，均执行归档。专业技能只改变分析重点，需用户提问或单项量化异常触发，可组合；风险等级大于 0 且服务可用时检索案例，0 级、证据不足、案例离线、无匹配分别处理。展示并保存意图、专业方向、实际加载依据、工具轨迹和报告，不覆盖违背用户关注点的其他正式预警。同一输入量化值应与模型或提问无关。原独立模式限内部，不要求每次全部加载四个 Skill。实际档位记录按请求与返回模型分开，未假设厂商披露内部推理过程。
+E1. 执行 .venv/Scripts/python.exe -m tools.check_t07 --output var/checks/m-web-v2，同一批独立六进程，真实 API 经网关、工具、浏览器历史、SQLite 和报告核查。浏览器留空用 DeepSeek High 触发 3 级并有案例；真实 2026-11-27 RR25 3 级；集中场景无匹配；Kimi Max 缺失场景无正式等级；本批最后关闭新启动的 Case 子进程验证离线。退出0。此批后静态资源有少量文案/联动细调，最终界面行为以 E3 为准，后端证据未变。实测 result.json 摘要（去本机路径与同义字段）及 browser.json 转录。
+{"tasks":{"no_match":"web-b13b24ebeb984ccf8c856468a17aa367","missing":"web-32fdeedb9957477aa85d6d8c29bba4dd","real":"web-0bcbb178ab2b4b3f88204d760d322e1d","browser":"web-922864e376574b2894a37a6c8bcc1571","case_down":"web-17113a5a7ec4485988c99075250268f9"},"outcomes":{"no_match":{"trace_id":"web-b13b24ebeb984ccf8c856468a17aa367","data_id":"mkt-simulated-20261113-8d9d18b131c5021f0df4b6c103440b7b319971e8e8cd74f2527bd9900dfc94f1","source":"simulated","as_of":"2026-11-13","status":"completed","provider":"deepseek","model":"deepseek-flash","elapsed_ms":8397,"tokens":2354,"level":3,"triggers":["concentration"],"case_status":"no_match","case_count":0,"intent":"默认综合分析","effort":"high","calls":[{"actual_model":"deepseek-flash","input_tokens":1039,"latency_ms":1962,"model":"deepseek-flash","output_tokens":166,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":80,"stage":"规划","total_tokens":1205},{"actual_model":"deepseek-flash","input_tokens":737,"latency_ms":3883,"model":"deepseek-flash","output_tokens":412,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":379,"stage":"报告解读","total_tokens":1149}],"highlight_keys":["portfolio"],"reasons":{"comprehensive":"默认综合评估","portfolio":"单项异常 · Gamma／Vega 截面集中度","report":"默认报告归档"},"skills":["comprehensive","report","portfolio"],"plan_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"rule_version":"50etf-daily-v4","quality":[],"tools":[{"service":"market","tool":"market__get_iv_surface","status":"ok","event_id":16,"data_id":"mkt-simulated-20261113-8d9d18b131c5021f0df4b6c103440b7b319971e8e8cd74f2527bd9900dfc94f1","summary":"读取 50ETF 期权合约 56 条。"},{"service":"risk","tool":"risk__assess_market","status":"ok","event_id":24,"data_id":"mkt-simulated-20261113-8d9d18b131c5021f0df4b6c103440b7b319971e8e8cd74f2527bd9900dfc94f1","summary":"市场预警等级为 3 级。"},{"service":"case","tool":"case__search_cases","status":"ok","event_id":28,"data_id":"mkt-simulated-20261113-8d9d18b131c5021f0df4b6c103440b7b319971e8e8cd74f2527bd9900dfc94f1","summary":"匹配历史事件 0 个。"},{"service":"report","tool":"report__save_report","status":"ok","event_id":51,"data_id":"mkt-simulated-20261113-8d9d18b131c5021f0df4b6c103440b7b319971e8e8cd74f2527bd9900dfc94f1","summary":"已归档中文风险报告。"}],"events_count":19,"last_frame":": connected\n\nid: 53\nevent: trace\ndata: {\"event_id\": 53, \"trace_id\": \"web-b13b24ebeb984ccf8c856468a17aa367\", \"event_type\": \"task\", \"status\": \"completed\", \"step_index\": null, \"service\": null, \"tool\": null, \"data_id\": \"mkt-simulated-20261113-8d9d18b131c5021f0df4b6c103440b7b319971e8e8cd74f2527bd9900dfc94f1\", \"summary\": \"任务已完成。\", \"elapsed_ms\": null, \"created_at\": \"2026-12-14T05:38:06.544+00:00\"}\n\nevent: done\ndata: {\"status\": \"completed\"}\n\n","report_path":"reports/e84eb940767ce32c7390daf0c2c27a2a6bed89cadd067e6a50ce5bd23428e6ad/report.json","json_sha256":"7be46cab65a2d2c7df3491a5a13916def85b569d47473063c991e40ce3fa6d16","md_sha256":"f83badb575830d2187958e332604b43d81f75950ee5b3f7882478317f06b26c3","markdown_header":"2026-11-13 · 模拟场景 · 3 级","source_checked_narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为Gamma／Vega 截面集中度。Gamma／Vega 截面集中度为 45.46418%，历史强度为第100百分位（敏感性集中在局部区域）。\n\n模型解读：Gamma/Vega 截面集中度触发且敏感性集中于局部区域，意味着期权风险敏感度分布不均，局部合约对波动与对冲变化更为敏感。","snapshot_sha256":"8d9d18b131c5021f0df4b6c103440b7b319971e8e8cd74f2527bd9900dfc94f1","snapshot_rows":56,"concentration_coverage":{"total":56,"standard":56,"adjusted_excluded":0,"expired_excluded":0,"valid_standard":56,"expiry_day_included":0,"issues":{}},"assessment_ref":"bd3eef2bb45b810e0b941aa64d23f6dae64daffffe4edbfb955e75fc6355678a","detail":"no_match_task.json"},"missing":{"trace_id":"web-32fdeedb9957477aa85d6d8c29bba4dd","data_id":"mkt-simulated-20261113-8bf2f34132b3989ac72059d44a4636edc91e1ea3ab63ae40f119b769e02a8a99","source":"simulated","as_of":"2026-11-13","status":"partial","provider":"kimi","model":"kimi-k3.1-pro","elapsed_ms":35553,"tokens":3895,"level":null,"triggers":[],"case_status":"unevaluable","case_count":0,"intent":"Greeks 与模拟持仓分析","effort":"max","calls":[{"actual_model":"kimi-k3.1-pro","input_tokens":315,"latency_ms":5552,"model":"kimi-k3.1-pro","output_tokens":127,"provider":"kimi","reasoning_effort":"max","reasoning_tokens":110,"stage":"意图识别","total_tokens":442},{"actual_model":"kimi-k3.1-pro","input_tokens":1345,"latency_ms":9280,"model":"kimi-k3.1-pro","output_tokens":184,"provider":"kimi","reasoning_effort":"max","reasoning_tokens":93,"stage":"规划","total_tokens":1529},{"actual_model":"kimi-k3.1-pro","input_tokens":1149,"latency_ms":18874,"model":"kimi-k3.1-pro","output_tokens":775,"provider":"kimi","reasoning_effort":"max","reasoning_tokens":721,"stage":"报告解读","total_tokens":1924}],"highlight_keys":["portfolio","surface"],"reasons":{"comprehensive":"默认综合评估","portfolio":"用户分析目标","report":"默认报告归档","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},"skills":["comprehensive","report","portfolio","surface"],"plan_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"rule_version":"50etf-daily-v4","quality":["missing_concentration"],"tools":[{"service":"market","tool":"market__get_iv_surface","status":"ok","event_id":66,"data_id":"mkt-simulated-20261113-8bf2f34132b3989ac72059d44a4636edc91e1ea3ab63ae40f119b769e02a8a99","summary":"读取 50ETF 期权合约 56 条。"},{"service":"risk","tool":"risk__assess_market","status":"ok","event_id":69,"data_id":"mkt-simulated-20261113-8bf2f34132b3989ac72059d44a4636edc91e1ea3ab63ae40f119b769e02a8a99","summary":"关键指标或历史基线不足，正式等级留空。"},{"service":"report","tool":"report__save_report","status":"ok","event_id":75,"data_id":"mkt-simulated-20261113-8bf2f34132b3989ac72059d44a4636edc91e1ea3ab63ae40f119b769e02a8a99","summary":"已归档中文风险报告。"}],"events_count":18,"last_frame":": connected\n\nid: 77\nevent: trace\ndata: {\"event_id\": 77, \"trace_id\": \"web-32fdeedb9957477aa85d6d8c29bba4dd\", \"event_type\": \"task\", \"status\": \"partial\", \"step_index\": null, \"service\": null, \"tool\": null, \"data_id\": \"mkt-simulated-20261113-8bf2f34132b3989ac72059d44a4636edc91e1ea3ab63ae40f119b769e02a8a99\", \"summary\": \"部分完成：核心量化证据不足，正式市场等级不可评估。\", \"elapsed_ms\": null, \"created_at\": \"2026-12-14T05:38:33.812+00:00\"}\n\nevent: done\ndata: {\"status\": \"partial\"}\n\n","report_path":"reports/2a04dc31de54448c758c40b3724b300ebb52e7be14a643c25b448ee33a907ee3/report.json","json_sha256":"fee3afe2d2ebc8f754783d386c0e5cbffd276bbc6b6930886e8036f8acc00c6f","md_sha256":"be1edc52561c66287d5eef1bf6a8e75f9ad118fe1766690efc28100adaf31879","markdown_header":"2026-11-13 · 模拟场景 · 不可评估","source_checked_narrative":"2026-11-13 模拟市场截面，正式等级不可评估。质量标记为 missing_concentration。","snapshot_sha256":"8bf2f34132b3989ac72059d44a4636edc91e1ea3ab63ae40f119b769e02a8a99","snapshot_rows":56,"concentration_coverage":{"total":56,"standard":56,"adjusted_excluded":0,"expired_excluded":0,"valid_standard":55,"expiry_day_included":0,"issues":{"invalid_gamma":1}},"assessment_ref":"809ff89d8407303e9fa512e6c6fefa134ac0b1fad3db887160a694b2613d5561","detail":"missing_task.json"},"real":{"trace_id":"web-0bcbb178ab2b4b3f88204d760d322e1d","data_id":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","source":"real","as_of":"2026-11-27","status":"completed","provider":"deepseek","model":"deepseek-flash","elapsed_ms":9581,"tokens":3750,"level":3,"triggers":["rr25_change"],"case_status":"matched","case_count":1,"intent":"波动率曲面分析、Greeks 与模拟持仓分析","effort":"high","calls":[{"actual_model":"deepseek-flash","input_tokens":233,"latency_ms":1474,"model":"deepseek-flash","output_tokens":68,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":62,"stage":"意图识别","total_tokens":301},{"actual_model":"deepseek-flash","input_tokens":1722,"latency_ms":1383,"model":"deepseek-flash","output_tokens":86,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":0,"stage":"规划","total_tokens":1808},{"actual_model":"deepseek-flash","input_tokens":1148,"latency_ms":3704,"model":"deepseek-flash","output_tokens":493,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":445,"stage":"报告解读","total_tokens":1641}],"highlight_keys":["surface","portfolio"],"reasons":{"comprehensive":"默认综合评估","portfolio":"用户分析目标","report":"默认报告归档","surface":"用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"},"skills":["comprehensive","report","surface","portfolio"],"plan_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"rule_version":"50etf-daily-v4","quality":[],"tools":[{"service":"market","tool":"market__get_iv_surface","status":"ok","event_id":21,"data_id":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","summary":"读取 50ETF 期权合约 92 条。"},{"service":"risk","tool":"risk__assess_market","status":"ok","event_id":37,"data_id":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","summary":"市场预警等级为 3 级。"},{"service":"case","tool":"case__search_cases","status":"ok","event_id":41,"data_id":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","summary":"匹配历史事件 1 个。"},{"service":"report","tool":"report__save_report","status":"ok","event_id":56,"data_id":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","summary":"已归档中文风险报告。"}],"events_count":21,"last_frame":": connected\n\nid: 58\nevent: trace\ndata: {\"event_id\": 58, \"trace_id\": \"web-0bcbb178ab2b4b3f88204d760d322e1d\", \"event_type\": \"task\", \"status\": \"completed\", \"step_index\": null, \"service\": null, \"tool\": null, \"data_id\": \"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641\", \"summary\": \"任务已完成。\", \"elapsed_ms\": null, \"created_at\": \"2026-12-14T05:38:08.238+00:00\"}\n\nevent: done\ndata: {\"status\": \"completed\"}\n\n","report_path":"reports/3a0b9392d88ba6d9cd9471c062357f4f98608c26b5f8b2db7067eb419d647868/report.json","json_sha256":"8732b24ab208ac7a157934cf34437016b05b5fda8f14af66928974d7fee8c261","md_sha256":"260611fca751dfa18548653a82fbdc7859a3d46573b32b08d2a0da919fec1b28","markdown_header":"2026-11-27 · 真实市场 · 3 级","source_checked_narrative":"2026-11-27 真实市场截面，正式预警等级为3级。触发项为RR25 偏斜变化。RR25 偏斜变化为 +7.91979 个 IV 百分点，历史强度为第100百分位（偏向认购翼）。\n\n模型解读：RR25 偏斜变化偏向认购翼，表明认购侧隐含波动率相对认沽侧走强、波动率偏斜向认购翼倾斜，仅反映期权定价结构变化，不足以推断交易意图或后续走势。","snapshot_sha256":"4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","snapshot_rows":92,"concentration_coverage":{"total":92,"standard":92,"adjusted_excluded":0,"expired_excluded":0,"valid_standard":92,"expiry_day_included":0,"issues":{}},"assessment_ref":"7175211ee936bdf99c464a930d35a9b2345e8e6838c376bf67d32f1e7106d377","detail":"real_task.json"},"browser":{"trace_id":"web-922864e376574b2894a37a6c8bcc1571","data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","source":"simulated","as_of":"2026-11-13","status":"completed","provider":"deepseek","model":"deepseek-flash","elapsed_ms":8743,"tokens":2675,"level":3,"triggers":["iv_deviation","rr25_change","curvature"],"case_status":"matched","case_count":3,"intent":"默认综合分析","effort":"high","calls":[{"actual_model":"deepseek-flash","input_tokens":1039,"latency_ms":1799,"model":"deepseek-flash","output_tokens":182,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":96,"stage":"规划","total_tokens":1221},{"actual_model":"deepseek-flash","input_tokens":863,"latency_ms":3960,"model":"deepseek-flash","output_tokens":591,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":536,"stage":"报告解读","total_tokens":1454}],"highlight_keys":["surface"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},"skills":["comprehensive","report","surface"],"plan_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"rule_version":"50etf-daily-v4","quality":[],"tools":[{"service":"market","tool":"market__get_iv_surface","status":"ok","event_id":32,"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","summary":"读取 50ETF 期权合约 56 条。"},{"service":"risk","tool":"risk__assess_market","status":"ok","event_id":43,"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","summary":"市场预警等级为 3 级。"},{"service":"case","tool":"case__search_cases","status":"ok","event_id":47,"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","summary":"匹配历史事件 3 个。"},{"service":"report","tool":"report__save_report","status":"ok","event_id":61,"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","summary":"已归档中文风险报告。"}],"events_count":19,"last_frame":": connected\n\nid: 63\nevent: trace\ndata: {\"event_id\": 63, \"trace_id\": \"web-922864e376574b2894a37a6c8bcc1571\", \"event_type\": \"task\", \"status\": \"completed\", \"step_index\": null, \"service\": null, \"tool\": null, \"data_id\": \"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456\", \"summary\": \"任务已完成。\", \"elapsed_ms\": null, \"created_at\": \"2026-12-14T05:38:09.325+00:00\"}\n\nevent: done\ndata: {\"status\": \"completed\"}\n\n","report_path":"reports/fb8a8ed8026daae1104abdd1f8a02b9707e9f78cd43f992d4a504c2daed8ed7c/report.json","json_sha256":"869174eaf5561a30e9992a5b79555836bef6be7f67d8cea3a9879111a2d2aa6e","md_sha256":"7d0ad5f0516152ce4e26d857a3c732be9ad2fa7ae4bcaeddb4fe56d7467e3749","markdown_header":"2026-11-13 · 模拟场景 · 3 级","source_checked_narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为IV 历史偏离、RR25 偏斜变化、局部曲率。IV 历史偏离为 +28.45391 个稳健标准差，历史强度为第99.2百分位（高于历史中位数）。RR25 偏斜变化为 -11.88747 个 IV 百分点，历史强度为第99.2百分位（偏向认沽翼）。局部曲率为 7.34466 个 IV 百分点，历史强度为第99.8百分位（局部凸起）。\n\n模型解读：IV高于历史中位数显示期权整体定价偏贵，RR25偏向认沽翼表明认沽相对认购的波动率定价更强、下行保护更贵，局部曲率凸起则指向特定行权价附近波动率曲面出现局部上凸。","snapshot_sha256":"9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","snapshot_rows":56,"concentration_coverage":{"total":56,"standard":56,"adjusted_excluded":0,"expired_excluded":0,"valid_standard":56,"expiry_day_included":0,"issues":{}},"assessment_ref":"77e9828aaaa0e6d25e8481302097e4b52b3fb03c70263a010dd60d873469f27b","detail":"browser_task.json"},"case_down":{"trace_id":"web-17113a5a7ec4485988c99075250268f9","data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","source":"simulated","as_of":"2026-11-13","status":"partial","provider":"deepseek","model":"deepseek-flash","elapsed_ms":10748,"tokens":2798,"level":3,"triggers":["iv_deviation","rr25_change","curvature"],"case_status":"unavailable","case_count":0,"intent":"默认综合分析","effort":"high","calls":[{"actual_model":"deepseek-flash","input_tokens":1039,"latency_ms":1846,"model":"deepseek-flash","output_tokens":205,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":119,"stage":"规划","total_tokens":1244},{"actual_model":"deepseek-flash","input_tokens":864,"latency_ms":4909,"model":"deepseek-flash","output_tokens":690,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":639,"stage":"报告解读","total_tokens":1554}],"highlight_keys":["surface"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},"skills":["comprehensive","report","surface"],"plan_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"rule_version":"50etf-daily-v4","quality":[],"tools":[{"service":"market","tool":"market__get_iv_surface","status":"ok","event_id":83,"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","summary":"读取 50ETF 期权合约 56 条。"},{"service":"risk","tool":"risk__assess_market","status":"ok","event_id":86,"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","summary":"市场预警等级为 3 级。"},{"service":"case","tool":"case__search_cases","status":"failed","event_id":90,"data_id":null,"summary":"下游服务不可用（ConnectError）"},{"service":"report","tool":"report__save_report","status":"ok","event_id":94,"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","summary":"已归档中文风险报告。"}],"events_count":19,"last_frame":": connected\n\nid: 96\nevent: trace\ndata: {\"event_id\": 96, \"trace_id\": \"web-17113a5a7ec4485988c99075250268f9\", \"event_type\": \"task\", \"status\": \"partial\", \"step_index\": null, \"service\": null, \"tool\": null, \"data_id\": \"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456\", \"summary\": \"部分完成：Case 服务不可用，已保留本次市场分级。\", \"elapsed_ms\": null, \"created_at\": \"2026-12-14T05:38:47.301+00:00\"}\n\nevent: done\ndata: {\"status\": \"partial\"}\n\n","report_path":"reports/85ac14c37af30b31ee1e1511ace284b9a9c8dd4f225d7987d9d861abe2e60f0e/report.json","json_sha256":"14cd94959146c13a0f07d2f55731c7922012ce82739e35a87a455e6a9ec1c174","md_sha256":"386d2c364cd566d99f63104daceedc213c99a6f064ad20d059ae91a61cc9398f","markdown_header":"2026-11-13 · 模拟场景 · 3 级","source_checked_narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为IV 历史偏离、RR25 偏斜变化、局部曲率。IV 历史偏离为 +28.45391 个稳健标准差，历史强度为第99.2百分位（高于历史中位数）。RR25 偏斜变化为 -11.88747 个 IV 百分点，历史强度为第99.2百分位（偏向认沽翼）。局部曲率为 7.34466 个 IV 百分点，历史强度为第99.8百分位（局部凸起）。\n\n模型解读：IV 高于历史中位数、RR25 偏向认沽翼且局部曲率呈凸起，表明期权整体定价偏高、认沽相对认购更贵，且局部行权价存在高于相邻插值的波动率凸起。","snapshot_sha256":"9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","snapshot_rows":56,"concentration_coverage":{"total":56,"standard":56,"adjusted_excluded":0,"expired_excluded":0,"valid_standard":56,"expiry_day_included":0,"issues":{}},"assessment_ref":"dd3ea89c3459891c3630bc6eb63c7bbab05648ba7536bd52a5e18f08ed4f912b","detail":"case_down_task.json"}},"samples":{"browser":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","no_match":"mkt-simulated-20261113-8d9d18b131c5021f0df4b6c103440b7b319971e8e8cd74f2527bd9900dfc94f1","missing":"mkt-simulated-20261113-8bf2f34132b3989ac72059d44a4636edc91e1ea3ab63ae40f119b769e02a8a99","real":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","case_down":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456"},"run_status":"passed","launches":[{"processes":{"case":39156,"market":15368,"report":35232,"risk":40892,"gateway":31412,"web":39996},"submitted":["browser","no_match","missing","real","case_down"]}],"processes":{"case":39156,"market":15368,"report":35232,"risk":40892,"gateway":31412,"web":39996},"online":{"services":{"case":{"status":"online","tool_count":1},"report":{"status":"online","tool_count":1},"market":{"status":"online","tool_count":1},"risk":{"status":"online","tool_count":1}},"tools":["case__search_cases","market__get_iv_surface","report__save_report","risk__assess_market"]},"models":[{"provider":"deepseek","name":"DeepSeek","configured":true,"model":"deepseek-flash","models":[{"id":"deepseek-flash","name":"V4.1 Flash","efforts":["none","low","high","max"],"default_effort":"high"},{"id":"deepseek-v4-pro","name":"V4 Pro","efforts":["none","low","high","max"],"default_effort":"high"}]},{"provider":"kimi","name":"Kimi","configured":true,"model":"kimi-k3.1-pro","models":[{"id":"kimi-k3.1-pro","name":"K3.1 Pro","efforts":["low","high","max"],"default_effort":"max"},{"id":"kimi-k3.1-pro-highspeed","name":"K3.1 Pro Highspeed","efforts":["low","high","max"],"default_effort":"max"},{"id":"kimi-k3","name":"K3","efforts":["low","high","max"],"default_effort":"max"}]}],"browser_exit":0,"real_browser":{"trace_id":"web-0bcbb178ab2b4b3f88204d760d322e1d","data_id":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","source":"real","narrative":"2026-11-27 真实市场截面，正式预警等级为3级。触发项为RR25 偏斜变化。RR25 偏斜变化为 +7.91979 个 IV 百分点，历史强度为第100百分位（偏向认购翼）。\n\n模型解读：RR25 偏斜变化偏向认购翼，表明认购侧隐含波动率相对认沽侧走强、波动率偏斜向认购翼倾斜，仅反映期权定价结构变化，不足以推断交易意图或后续走势。","page_matches_json_and_markdown":true,"paths":{"report-json":"/api/tasks/web-0bcbb178ab2b4b3f88204d760d322e1d/report.json","report-md":"/api/tasks/web-0bcbb178ab2b4b3f88204d760d322e1d/report.md"},"page_errors":[],"version":"159.0.4402.55"},"case_stop":{"pid":39156,"returncode":1,"others_alive":["market","report","risk","gateway","web"]},"all_children_stopped":true}
+{"trace_id":"web-922864e376574b2894a37a6c8bcc1571","version":"159.0.4402.55","post_status":202,"selected_data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","selected_as_of":"2026-11-13","dom":{"source-badge":"模拟样本","task-status":"已完成","trace-id":"web-922864e376574b2894a37a6c8bcc1571","events":"13:38:00\n加载技能\n已加载\n综合预警\n13:38:00\n加载技能\n已加载\n报告\n13:38:00\n意图识别\n已校验\n默认综合分析\n13:38:02\n规划\n已校验\ndeepseek-flash，共 4 步\n13:38:02\n执行步骤 · 获取波动率曲面\n运行中\nmarket__get_iv_surface\n13:38:02\n网关调用 · 获取波动率曲面\n成功\nmarket 服务 · market__get_iv_surface · 读取 50ETF 期权合约 56 条。 · 31 ms\n13:38:02\n执行步骤 · 获取波动率曲面\n成功\nmarket__get_iv_surface · 读取 50ETF 期权合约 56 条。\n13:38:02\n执行步骤 · 执行市场风险评估\n运行中\nrisk__assess_market\n13:38:04\n网关调用 · 执行市场风险评估\n成功\nrisk 服务 · risk__assess_market · 市场预警等级为 3 级。 · 2235 ms\n13:38:04\n加载技能\n已加载\n波动率曲面\n13:38:04\n执行步骤 · 执行市场风险评估\n成功\nrisk__assess_market · 市场预警等级为 3 级。\n13:38:05\n执行步骤 · 检索历史风险案例\n运行中\ncase__search_cases\n13:38:05\n网关调用 · 检索历史风险案例\n成功\ncase 服务 · case__search_cases · 匹配历史事件 3 个。 · 62 ms\n13:38:05\n执行步骤 · 检索历史风险案例\n成功\ncase__search_cases · 匹配历史事件 3 个。\n13:38:09\n报告解读\n成功\n已附一句模型定性解读。 · 4004 ms\n13:38:09\n执行步骤 · 生成并归档风险报告\n运行中\nreport__save_report\n13:38:09\n网关调用 · 生成并归档风险报告\n成功\nreport 服务 · report__save_report · 已归档中文风险报告。 · 47 ms\n13:38:09\n执行步骤 · 生成并归档风险报告\n成功\nreport__save_report · 已归档中文风险报告。\n13:38:09\n任务\n已完成\n任务已完成。","plan":"1. 获取波动率曲面\nmarket__get_iv_surface\n2. 执行市场风险评估\nrisk__assess_market\n3. 检索历史风险案例\ncase__search_cases · 正式预警时调用\n4. 生成并归档风险报告\nreport__save_report","risk-level":"3 级","triggers":"触发项 · IV 历史偏离、RR25 偏斜变化、局部曲率","features":"IV 历史偏离\t28.45391（稳健 Z）\t99.2%\n有效 500 日\n\t3 级\t高于历史中位数 · 30D · put25\nRR25 偏斜变化\t-11.88747 个 IV 百分点\t99.2%\n有效 500 日\n\t3 级\t认沽翼 · 30D\n期限结构\n据利差日变化定级\n\t-0.00744 个 IV 百分点\t6.8%\n有效 500 日\n\t0 级\t利差下降 · 远期升水 · 30D / 60D\n局部曲率\t7.34466 个 IV 百分点\t99.8%\n有效 500 日\n\t3 级\t局部凸起 · 2026-12-13 · K 2.91\nGamma／Vega 截面集中度\t25.22%\t0%\n有效 500 日\n\t0 级\t区域集中 · vega · 46–90D / 0.97≤K/S≤1.03","case-status":"已匹配","portfolio":"模拟持仓\nSIM261213C3000 × 2 张；SIM261213P2760 × -1 张\n组合 Gamma\n19,187.988\n组合 Vega\n2,625.414\n情景损益\n26.25 元","narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为IV 历史偏离、RR25 偏斜变化、局部曲率。IV 历史偏离为 +28.45391 个稳健标准差，历史强度为第99.2百分位（高于历史中位数）。RR25 偏斜变化为 -11.88747 个 IV 百分点，历史强度为第99.2百分位（偏向认沽翼）。局部曲率为 7.34466 个 IV 百分点，历史强度为第99.8百分位（局部凸起）。\n\n模型解读：IV高于历史中位数显示期权整体定价偏贵，RR25偏向认沽翼表明认沽相对认购的波动率定价更强、下行保护更贵，局部曲率凸起则指向特定行权价附近波动率曲面出现局部上凸。"},"report_response":{"report-json":{"path":"/api/tasks/web-922864e376574b2894a37a6c8bcc1571/report.json","http":200,"bytes":9004},"report-md":{"path":"/api/tasks/web-922864e376574b2894a37a6c8bcc1571/report.md","http":200,"bytes":4673},"result-snapshot":{"path":"/api/snapshots/mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","http":200,"bytes":84708}},"history_lookup":{"trace":"web-922864e376574b2894a37a6c8bcc1571","data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","grade":"3 级"},"frames":[["trace","skill","loaded"],["trace","skill","loaded"],["trace","intent","accepted"],["trace","plan","accepted"],["trace","step","running"],["trace","tool","ok"],["trace","step","ok"],["trace","step","running"],["trace","tool","ok"],["trace","skill","loaded"],["trace","step","ok"],["trace","step","running"],["trace","tool","ok"],["trace","step","ok"],["trace","narrative","ok"],["trace","step","running"],["trace","tool","ok"],["trace","step","ok"],["trace","task","completed"],["done",null,"completed"]],"page_errors":[]}
+E2. .venv/Scripts/python.exe -m tools.check_m_focus，var/checks/m-focus-20261214-133858/result.json。六个新进程，真实模型四组同一常态模拟快照（同样五项特征哈希、0级、Case 跳过），分别空白、曲面、持仓、联合。比对每笔工具、技能、所有模型请求档位、报告 JSON 和 Markdown 同源。
+{"sample":"mkt-simulated-20261113-f656f87e2ddb3e1445d550b05121ea62ee4641f96d5d48908a5df942d68cddc8","tasks":{"web-4d399a8e597943a5ae201afad3f1dc50":["   ","deepseek","deepseek-flash","none",[]],"web-c81ba78cc8f64b419a376145b1d02f37":["请分析今天的波动率曲面，尤其是偏斜与期限结构。","deepseek","deepseek-flash","low",["surface"]],"web-a193fb0b03af4639994f9dceb590b338":["请重点解释模拟组合的 Gamma 和 Vega 敞口及情景损益。","kimi","kimi-k3.1-pro","low",["portfolio"]],"web-5f9c4c5ea751403f8bcc9fd41191e082":["请联合分析波动率曲面和模拟持仓风险。","deepseek","deepseek-v4-pro","high",["surface","portfolio"]]},"checks":[{"trace_id":"web-4d399a8e597943a5ae201afad3f1dc50","goal":"","intent":"默认综合分析","model":"deepseek-flash","effort":"none","highlights":[],"skills":["comprehensive","report"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档"},"level":0,"case":"no_alert","tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"features_hash":"7bd4fd453421609e29550e53e51ccb2fc093ae34001f1066cb9ed63b536abbb4","model_calls":[{"actual_model":"deepseek-flash","input_tokens":1014,"latency_ms":1366,"model":"deepseek-flash","output_tokens":85,"provider":"deepseek","reasoning_effort":"none","reasoning_tokens":null,"stage":"规划","total_tokens":1099},{"actual_model":"deepseek-flash","input_tokens":380,"latency_ms":1327,"model":"deepseek-flash","output_tokens":30,"provider":"deepseek","reasoning_effort":"none","reasoning_tokens":null,"stage":"报告解读","total_tokens":410}],"archived":"reports/f3457e6d752d8c320f1370c97837f21c3d616f54d1d46705618cd5a06e61e6b6/report.json"},{"trace_id":"web-c81ba78cc8f64b419a376145b1d02f37","goal":"请分析今天的波动率曲面，尤其是偏斜与期限结构。","intent":"波动率曲面分析","model":"deepseek-flash","effort":"low","highlights":["surface"],"skills":["comprehensive","report","surface"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"用户分析目标"},"level":0,"case":"no_alert","tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"features_hash":"7bd4fd453421609e29550e53e51ccb2fc093ae34001f1066cb9ed63b536abbb4","model_calls":[{"actual_model":"deepseek-flash","input_tokens":237,"latency_ms":1785,"model":"deepseek-flash","output_tokens":82,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":76,"stage":"意图识别","total_tokens":319},{"actual_model":"deepseek-flash","input_tokens":1415,"latency_ms":1781,"model":"deepseek-flash","output_tokens":182,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":96,"stage":"规划","total_tokens":1597},{"actual_model":"deepseek-flash","input_tokens":812,"latency_ms":2808,"model":"deepseek-flash","output_tokens":347,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":322,"stage":"报告解读","total_tokens":1159}],"archived":"reports/a4b55be4103533b8d8971051c51130d1e26c3db3eb9a8f06db215c14eb95005a/report.json"},{"trace_id":"web-a193fb0b03af4639994f9dceb590b338","goal":"请重点解释模拟组合的 Gamma 和 Vega 敞口及情景损益。","intent":"Greeks 与模拟持仓分析","model":"kimi-k3.1-pro","effort":"low","highlights":["portfolio"],"skills":["comprehensive","report","portfolio"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","portfolio":"用户分析目标"},"level":0,"case":"no_alert","tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"features_hash":"7bd4fd453421609e29550e53e51ccb2fc093ae34001f1066cb9ed63b536abbb4","model_calls":[{"actual_model":"kimi-k3.1-pro","input_tokens":325,"latency_ms":8718,"model":"kimi-k3.1-pro","output_tokens":79,"provider":"kimi","reasoning_effort":"low","reasoning_tokens":59,"stage":"意图识别","total_tokens":404},{"actual_model":"kimi-k3.1-pro","input_tokens":1355,"latency_ms":5022,"model":"kimi-k3.1-pro","output_tokens":120,"provider":"kimi","reasoning_effort":"low","reasoning_tokens":31,"stage":"规划","total_tokens":1475},{"actual_model":"kimi-k3.1-pro","input_tokens":763,"latency_ms":11721,"model":"kimi-k3.1-pro","output_tokens":242,"provider":"kimi","reasoning_effort":"low","reasoning_tokens":191,"stage":"报告解读","total_tokens":1005}],"archived":"reports/2afe785d30c74122976aa3f61290fe31a2cddc15f4666ea96db6b2f41e685017/report.json"},{"trace_id":"web-5f9c4c5ea751403f8bcc9fd41191e082","goal":"请联合分析波动率曲面和模拟持仓风险。","intent":"波动率曲面分析、Greeks 与模拟持仓分析","model":"deepseek-v4-pro","effort":"high","highlights":["surface","portfolio"],"skills":["comprehensive","report","surface","portfolio"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"用户分析目标","portfolio":"用户分析目标"},"level":0,"case":"no_alert","tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"features_hash":"7bd4fd453421609e29550e53e51ccb2fc093ae34001f1066cb9ed63b536abbb4","model_calls":[{"actual_model":"deepseek-v4-pro","input_tokens":285,"latency_ms":2581,"model":"deepseek-v4-pro","output_tokens":113,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":107,"stage":"意图识别","total_tokens":398},{"actual_model":"deepseek-v4-pro","input_tokens":1774,"latency_ms":6657,"model":"deepseek-v4-pro","output_tokens":625,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":489,"stage":"规划","total_tokens":2399},{"actual_model":"deepseek-v4-pro","input_tokens":1183,"latency_ms":9040,"model":"deepseek-v4-pro","output_tokens":570,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":541,"stage":"报告解读","total_tokens":1753}],"archived":"reports/d272f65320b180bc8656aa51e4eaaec946e2b475b61f8e26811e0a3995b4724b/report.json"}],"status":"passed","skills":[{"description":"对单个交易日完成五项风险评估，保留全部并列触发项，并归档中文研判。","inputs":["交易日与数据来源","行情快照引用","可选的自然语言目标"],"tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"scenarios":["综合风险判断","未填写目标","跨专业问题"],"steps":["读取并锁定行情快照","全量评估五项指标和模拟持仓","结合问题及异常补充专业解读","有预警时检索历史案例","生成并归档报告"],"outputs":["综合研判","五项指标","模拟组合影响","案例状态和可追溯报告"],"focus":["正式预警等级与并列触发项","重点问题","证据局限"],"examples":["今天的主要风险来自哪里？","偏斜变化和模拟组合分别有什么异常？"],"conditions":{"case__search_cases":"仅当正式等级大于 0 时检索。服务离线时保留原等级并说明原因。"},"includes":["surface","portfolio","report"],"id":"comprehensive","name":"综合期权风险分析"},{"description":"识别 IV 偏离、RR25 变化、期限结构与局部曲率，定位异常期限及行权价。","inputs":["当日行情快照","历史基线或本次任务的 Risk 结果"],"tools":["market__get_iv_surface","risk__assess_market"],"scenarios":["曲面形态变化","两翼偏斜","期限结构倒挂"],"steps":["核对标准化节点及有效样本","分解四项观测与方向","标明期限和局部位置"],"outputs":["四项定级依据","风险位置与方向","缺失说明"],"focus":["IV 稳健偏离","30 天 RR25 变化","期限利差水平和日变化","局部曲率"],"examples":["今天的偏斜主要来自哪一翼？","期限结构是倒挂还是利差发生了突变？"],"conditions":{},"includes":[],"id":"surface","name":"波动率曲面分析"},{"description":"分解标准合约的 Gamma 与 Vega 区域集中度、模拟组合的带符号敞口及情景影响。","inputs":["标准合约敏感度","模拟张数","有效合约乘数","Vega 单位及冲击幅度"],"tools":["market__get_iv_surface","risk__assess_market"],"scenarios":["敏感度集中","组合风险","模拟持仓情景"],"steps":["按期限和行权价划分九个区域","分别定位 Gamma 和 Vega 峰值","分解模拟合约贡献","核实情景单位"],"outputs":["集中区域","组合 Gamma 和 Vega","情景影响或无法估算的原因"],"focus":["两类敏感度峰值","模拟持仓贡献","一阶情景损益及局限"],"examples":["当前组合的 Vega 敞口如何？","哪个区域的合约敏感度最集中？"],"conditions":{},"includes":[],"id":"portfolio","name":"Greeks 与模拟持仓分析"},{"description":"汇总当日证据、专业解读、案例检索状态及质量标记，归档同源 JSON 和 Markdown。","inputs":["本次分析证据引用","案例状态","专业解读与模型调用记录"],"tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"scenarios":["风险复核","中文报告归档"],"steps":["核对快照与证据引用","整理中文研判及局限","校验正式等级与触发项","归档并返回报告引用"],"outputs":["中文研判","JSON 结构化结果","Markdown 报告"],"focus":["量化事实","定性研判","案例状态","审计追溯"],"examples":["生成当日风险报告并列明证据来源。"],"conditions":{},"includes":[],"id":"report","name":"风险报告生成"}],"tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"]}
+E3. .venv/Scripts/python.exe tools/check_m_ui.py，node --check riskapp/static/app.js 均通过。var/checks/m-ui-v2/浏览器回归.json 全文。最终静态文件，Edge 实测、接口拦截的隔离响应；测试说明详见 JSON。
+{"说明":"网页静态文件、行情列表、快照、Skill、模型清单、业务工具元数据、左翼抬升 v4 计算结果来自项目。浏览器完全拦截网络，模型配置状态、任务历史、提交结果、故障和刷新变更均用受控响应。测试未调用模型或网关。","SHA256":{"index.html":"ab3883a80a0289dab678c665e3e6619b9546453eac7432b4766f16ff83f7d6d5","app.js":"91ffde52df3b84a910bcb6ea857843df508717cdd8c9e0723520ff5d93a68518","style.css":"af599e5a266a5eede81e4eb5e27425719ae8fd2faf62c43851dc3d07787f7602"},"浏览器错误":[],"受控提交":[{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"deepseek","model":"deepseek-flash","reasoning_effort":"none","goal":""},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"deepseek","model":"deepseek-flash","reasoning_effort":"low","goal":""},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"deepseek","model":"deepseek-flash","reasoning_effort":"high","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"deepseek","model":"deepseek-flash","reasoning_effort":"max","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"deepseek","model":"deepseek-v4-pro","reasoning_effort":"none","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"deepseek","model":"deepseek-v4-pro","reasoning_effort":"low","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"deepseek","model":"deepseek-v4-pro","reasoning_effort":"high","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"deepseek","model":"deepseek-v4-pro","reasoning_effort":"max","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"kimi","model":"kimi-k3.1-pro","reasoning_effort":"low","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"kimi","model":"kimi-k3.1-pro","reasoning_effort":"high","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"kimi","model":"kimi-k3.1-pro","reasoning_effort":"max","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"kimi","model":"kimi-k3.1-pro-highspeed","reasoning_effort":"low","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"kimi","model":"kimi-k3.1-pro-highspeed","reasoning_effort":"high","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"kimi","model":"kimi-k3.1-pro-highspeed","reasoning_effort":"max","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"kimi","model":"kimi-k3","reasoning_effort":"low","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"kimi","model":"kimi-k3","reasoning_effort":"high","goal":"请重点分析模拟持仓"},{"data_id":"mkt-simulated-20261113-9e3eb6c92c6972659c3736453921da85b83609ae3f75bdc1cc8c9548dc815456","provider":"kimi","model":"kimi-k3","reasoning_effort":"max","goal":"请重点分析模拟持仓"}],"Edge":"159.0.4402.55","默认":["deepseek","deepseek-flash","Off\nLow\nHigh\nMax","","2026-11-13 · 左翼抬升 · 全快照 56 条合约"],"设置项":{"控件":"交易日\n2026 年\n2025 年\n2024 年\n2023 年\n2022 年\n01 月\n02 月\n03 月\n04 月\n05 月\n06 月\n07 月\n08 月\n09 月\n10 月\n11 月\n02 日\n03 日\n04 日\n05 日\n06 日\n09 日\n10 日\n11 日\n12 日\n13 日\n16 日\n17 日\n18 日\n19 日\n20 日\n23 日\n24 日\n25 日\n26 日\n27 日\n30 日\n数据快照\n模拟样本 · 常态对照\n模拟样本 · 左翼抬升\n模拟样本 · 近端倒挂\n模拟样本 · 右翼镜像\n模拟样本 · 标准合约 Gamma 缺失\n模拟样本 · 局部凸起\n模拟样本 · Greeks 集中\n真实市场 · 2026-11-13\n模型厂商\nDeepSeek\nKimi\n具体模型\nV4.1 Flash\nV4 Pro\n推理档位\nOff\nLow\nHigh\nMax\n分析目标 （可选）\n运行分析\n→","厂商":["deepseek","kimi"],"目标必填":false,"默认档位":"high","模式选择数":0},"日期联动":{"日期共":1188,"月份与日完整匹配":true,"首日":"2022-01-04","末日":"2026-11-30","选中":"2022-06-06 · 全快照 136 条合约","有效保留":"06-13 → 05-13","就近匹配":"05-31 → 06-30","快照404":"禁用运行，重试成功","过期请求":"切至 6/7 后 6/6 的迟到 404 没有污染当前快照"},"双目录内容":["综合期权风险分析comprehensive对单个交易日完成五项风险评估，保留全部并列触发项，并归档中文研判。适用场景综合风险判断未填写目标跨专业问题组合 Skill波动率曲面分析Greeks 与模拟持仓分析风险报告生成关联 MCP 工具获取波动率曲面执行市场风险评估检索历史风险案例 · 仅当正式等级大于 0 时检索。服务离线时保留原等级并说明原因。生成并归档风险报告输入信息交易日与数据来源行情快照引用可选的自然语言目标专业分析内容正式预警等级与并列触发项重点问题证据局限执行流程读取并锁定行情快照全量评估五项指标和模拟持仓结合问题及异常补充专业解读有预警时检索历史案例生成并归档报告输出内容综合研判五项指标模拟组合影响案例状态和可追溯报告典型提问今天的主要风险来自哪里？偏斜变化和模拟组合分别有什么异常？","波动率曲面分析surface识别 IV 偏离、RR25 变化、期限结构与局部曲率，定位异常期限及行权价。适用场景曲面形态变化两翼偏斜期限结构倒挂关联 MCP 工具获取波动率曲面执行市场风险评估输入信息当日行情快照历史基线或本次任务的 Risk 结果专业分析内容IV 稳健偏离30 天 RR25 变化期限利差水平和日变化局部曲率执行流程核对标准化节点及有效样本分解四项观测与方向标明期限和局部位置输出内容四项定级依据风险位置与方向缺失说明典型提问今天的偏斜主要来自哪一翼？期限结构是倒挂还是利差发生了突变？","执行市场风险评估risk__assess_market按本次快照和历史基线计算风险特征、模拟持仓与正式等级。所属服务risk关联 Skill综合期权风险分析波动率曲面分析Greeks 与模拟持仓分析风险报告生成输入信息任务编号（trace_id）行情引用分析范围（mode）业务功能IV 节点使用此前 60 日，至少 40 个有效观测完整 500 日分位，每个序列至少 250 个有效值五项均可评级才取最高等级并列出并列触发项标准合约敏感度与模拟敞口分开计算输出内容五项指标及分级模拟组合影响计算证据引用"],"目录":["4 项专业技能","4 项可用工具","默认全部收起，4项同时展开，焦点双向到达","刷新后正反向名称同步。缺 Case 显示 3 项，离线时清空旧目录。全程无分析 POST。"],"Kimi切换":["kimi-k3.1-pro","Low\nHigh\nMax","max"],"同厂商切换":"默认 High 键盘左移至 Low，切换至 V4 Pro 后仍为 Low","布局":{"1366":{"html":[1366,1715,0],".setup":[411,485,0],".chart-panel":[831,485,0],"#model":[213,36,0],"#trade-year":[137,36,0],"#trade-month":[106,36,0],"#trade-day":[106,36,0],"#effort":[365,36,0],"#archive":[1260,107,0],"#gateway":[621,494,0],"#skill-directory":[621,494,0]},"1280":{"html":[1280,1715,0],".setup":[396,485,0],".chart-panel":[802,485,0],"#model":[204,36,0],"#trade-year":[132,36,0],"#trade-month":[101,36,0],"#trade-day":[101,36,0],"#effort":[350,36,0],"#archive":[1216,107,0],"#gateway":[599,494,0],"#skill-directory":[599,494,0]},"960":{"html":[960,1788,0],".setup":[290,485,0],".chart-panel":[588,485,0],"#model":[141,36,0],"#trade-year":[90,36,0],"#trade-month":[69,36,0],"#trade-day":[69,36,0],"#effort":[244,36,0],"#archive":[896,107,0],"#gateway":[439,515,0],"#skill-directory":[439,580,0]},"768":{"html":[768,1816,0],".setup":[319,550,0],".chart-panel":[399,550,0],"#model":[283,36,0],"#trade-year":[105,36,0],"#trade-month":[81,36,0],"#trade-day":[81,36,0],"#effort":[283,36,0],"#archive":[736,99,0],"#gateway":[359,529,0],"#skill-directory":[359,572,0]},"390":{"html":[390,2742,0],".setup":[366,481,0],".chart-panel":[366,386,0],"#model":[192,36,0],"#trade-year":[124,36,0],"#trade-month":[95,36,0],"#trade-day":[95,36,0],"#effort":[330,36,0],"#archive":[366,99,0],"#gateway":[366,529,0],"#skill-directory":[366,572,0]},"320":{"html":[320,2913,0],".setup":[296,550,0],".chart-panel":[296,409,0],"#model":[260,36,0],"#trade-year":[99,36,0],"#trade-month":[76,36,0],"#trade-day":[76,36,0],"#effort":[260,36,0],"#archive":[296,99,0],"#gateway":[296,572,0],"#skill-directory":[296,593,0]}},"结果布局":{"390":{"html":[390,4950,0],".setup":[366,481,0],".chart-panel":[366,386,0],"#model":[192,36,0],"#trade-year":[124,36,0],"#trade-month":[95,36,0],"#trade-day":[95,36,0],"#effort":[330,36,0],"#archive":[366,369,0],"#gateway":[366,529,0],"#skill-directory":[366,572,0]},"320":{"html":[320,5264,0],".setup":[296,550,0],".chart-panel":[296,409,0],"#model":[260,36,0],"#trade-year":[99,36,0],"#trade-month":[76,36,0],"#trade-day":[76,36,0],"#effort":[260,36,0],"#archive":[296,369,0],"#gateway":[296,572,0],"#skill-directory":[296,593,0]}},"刷新保留":["test-17","请重点分析模拟持仓","3 级","已完成",17],"详情":{"task-details":"行情快照\n2026-11-13 · 模拟样本\n模型配置\nKimi · kimi-k3 · Max\n分析目标\n请重点分析模拟持仓\n意图识别\n模拟持仓\n分析重点\n波动率曲面分析、Greeks 与模拟持仓分析","skills":"综合预警 Skill · 默认流程\n报告 Skill · 生成报告\n波动率曲面 Skill · 预警触发\n模拟持仓 Skill · 用户主动要求","result-meta":"2026-11-13 · 模拟样本 · Kimi · kimi-k3 · Max · 已完成 · 报告已归档","features":"IV 历史偏离\t28.45391（稳健 Z）\t99.2%\n有效 500 日\n\t3 级\t高于历史中位数 · 30D · 25Δ 认沽\nRR25 偏斜变化\t-11.88747 个 IV 百分点\t99.2%\n有效 500 日\n\t3 级\t认沽翼 · 30D\n期限结构\n据利差日变化定级\n\t-0.00744 个 IV 百分点\t6.8%\n有效 500 日\n\t0 级\t利差下降 · 远期升水 · 30D / 60D\n局部曲率\t7.34466 个 IV 百分点\t99.8%\n有效 500 日\n\t3 级\t局部凸起 · 2026-12-13 · K 2.91\nGamma／Vega 截面集中度\t25.22%\t0%\n有效 500 日\n\t0 级\t区域集中 · Vega · 46–90D / 0.97≤K/S≤1.03","calibration":"50etf-daily-v4 · IV 基线 60 日，节点至少 40 个有效值 · 历史分位窗口 500 个交易日 · 至少 250 个有效值 · 分位反映历史相对强度，不等同于事件概率。","highlights":"波动率曲面分析\n\nIV 最大绝对偏离位于 30 天25Δ 认沽，有符号稳健 Z 为 28.45391。\n30 天 RR25 日变化为 -11.88747 个 IV 百分点，认沽翼相对走强。\n30 天减 60 天平值利差为 -0.89967 个 IV 百分点（远期升水），日变化为 -0.00744 个 IV 百分点。按利差日变化定级，历史分位 6.8%。\n局部凸起位于 2026-12-13、行权价 2.91，偏离幅度为 7.34466 个 IV 百分点。\n\nGreeks 与模拟持仓分析\n\n以下区域按标准合约绝对敏感度统计，无法据此推断市场实际持仓。\nGamma 峰值占比 25.07033%，位于 46–90D / 0.97≤K/S≤1.03。\nVega 峰值占比 25.21637%，位于 46–90D / 0.97≤K/S≤1.03。\n模拟组合 Gamma 为 19187.9883，Vega 为 2625.41443。\nSIM261213C3000 × 2 张，贡献 Gamma 28000、Vega 4745。\nSIM261213P2760 × -1 张，贡献 Gamma -8812.0117、Vega -2119.58557。\n按设定冲击估算的一阶情景损益为 26.25414 元。"},"旧版任务":"行情快照\n2022-06-06 · 真实市场 · 波动率曲面\n模型配置\nDeepSeek · deepseek-flash · 档位未记录\n分析目标\n未记录","旧版口径":["50etf-daily-v3 · 历史分位窗口 20 个交易日 · 至少 10 个有效值 · 分位反映历史相对强度，不等同于事件概率。","质量标记 · Gamma／Vega 截面集中度数据缺失","不可评估","触发项 · 正式等级留空","IV 历史偏离\t缺失\t缺失\t缺失\t—\nRR25 偏斜变化\t缺失\t缺失\t缺失\t—\n期限结构\n据利差日变化定级\n\t0.723 个 IV 百分点\t100%\t3 级\t—\n局部曲率\t缺失\t缺失\t缺失\t—\nGamma／Vega 截面集中度\t缺失\t缺失\t缺失\t—"],"无厂商":"尚未配置可用模型。请先配置模型厂商，再刷新页面。","GPT已配置":["deepseek","kimi","gpt"],"组合总数":17}
+E4. 受控配置和边界回归。只改临时目录副本，原始输入为测试数据。命令 .venv/Scripts/python.exe -m unittest discover -s tests -v；另执行 -m tools.check_t06 验证35组工具固定响应通过。
+
+【tests/test_adjustments.py · SHA256 0d75f578e8b0ef8c5acae40fff150936ed6d61eed34922895c37d8d8e96e7d33】
+"""新版全量评估、专业重点和配置边界。仅用受控响应，不向任何厂商发送请求。"""
+import json
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from riskapp.app import app
+from riskapp.executor import ExecutionError, execute_task
+from riskapp.market import save_snapshot
+from riskapp.skill_catalog import DEFAULT_GOAL, ROOT, load_catalog, tool_directory, MARKET, RISK, CASE, REPORT
+from riskapp.tracing import TraceStore
+from tools.check_t06 import FixedGateway, fixed_planner
+
+
+class ApiBoundaries(unittest.TestCase):
+    def setUp(self):
+        self.path = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.dict(os.environ, {"RISKAPP_DATA_DIR":str(self.path),
+                                                  "RISK_DB_PATH":str(self.path/"tasks.sqlite3")}))
+        self.client = self.enterContext(TestClient(app))
+
+    def test_history_no_invented_effort_and_no_warmup_in_dates(self):
+        store = self.client.app.state.traces
+        store.start_task("old", {"mode":"surface", "as_of":"2022-06-06"}, "kimi")
+        store.finish_task("old","completed",result={"model":"legacy-model"})
+        old = self.client.get("/api/tasks").json()[0]
+        self.assertEqual(old["result_model"],"legacy-model")
+        self.assertNotIn("reasoning_effort",old["inputs"])
+        before = store.get_task("old")
+        doc={"source":"real", "as_of":"2021-12-31","underlying":"510050","rows":[{"iv":.21}],
+             "provider":"test","units":{"iv":"decimal"},"quality":{"status":"test"}}
+        ref=save_snapshot(doc)
+        save_snapshot({**doc,"as_of":"2022-01-04"})
+        self.assertEqual([r["as_of"] for r in self.client.get("/api/samples").json()],["2022-01-04"])
+        with patch("riskapp.web_tasks.provider_status",return_value={"configured":True}):
+            for extra in ({},{"model":"deepseek-v4-pro"},{"reasoning_effort":"none"},{"mode":"portfolio"}):
+                body={"data_id":ref if not extra else self.client.get("/api/samples").json()[0]["data_id"],
+                      "provider":"kimi", **extra}
+                self.assertEqual(self.client.post("/api/tasks",json=body).status_code,422)
+        self.assertEqual(store.get_task("old"),before)
+        self.assertEqual(len(store.recent()),1)
+
+    def test_public_catalog_and_cross_links(self):
+        catalog=self.client.get("/api/skills").json()
+        self.assertEqual([r["id"] for r in catalog],["comprehensive","surface","portfolio","report"])
+        self.assertTrue(all(not (set(r) & {"body","reference","keywords"}) for r in catalog))
+        full=tool_directory([{"name":n} for n in (REPORT,CASE,RISK,MARKET)])
+        self.assertEqual(len(full),4)
+        for tool in full:
+            self.assertEqual(tool["skills"],[s["id"] for s in catalog if tool["name"] in s["tools"]])
+        self.assertEqual(full[2]["skills"],["comprehensive"])
+        self.assertEqual([r["name"] for r in tool_directory([{"name":MARKET}])],[MARKET])
+
+
+class SkillBehavior(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.path=Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.store=TraceStore(self.path/"trace.sqlite3")
+        self.root=self.path/"skills"
+        shutil.copytree(ROOT,self.root)
+        self.enterContext(patch("riskapp.executor.SKILLS",self.root))
+
+    async def exercise(self,tid,goal="",decision="comprehensive",alert=False,mode="comprehensive"):
+        calls=[]
+        async def answer(stage,provider,**options):
+            calls.append((stage,provider,options))
+            self.assertEqual((options.pop("model"), options.pop("reasoning_effort")),("deepseek-flash","low"))
+            if stage=="plan":
+                return await fixed_planner()(provider,**options)
+            text=json.dumps({"mode":decision}) if stage=="select" else "本次解读以有效观测为限。"
+            return SimpleNamespace(text=text,total_tokens=3)
+        features={key:{"value":.01,"level":0,"direction":"flat"} for key in
+                  ("iv_deviation","rr25_change","term_spread","curvature","concentration")}
+        if alert:
+            features["concentration"]["level"]=3
+        gateway=FixedGateway(3 if alert else 0,risk_override={
+            "triggers":["concentration"] if alert else [],"features":features})
+        task=await execute_task(trace_id=tid,as_of="2026-11-13",source="simulated",data_id="sample",
+            provider="deepseek",goal=goal,mode=mode,model="deepseek-flash",reasoning_effort="low",
+            store=self.store,gateway=gateway,planner=lambda p,**k:answer("plan",p,**k),
+            narrator=lambda p,**k:answer("report",p,**k),selector=lambda p,**k:answer("select",p,**k))
+        self.assertEqual(task["status"],"completed")
+        self.assertEqual(len(task["result"]["risk"]["features"]),5)
+        return task["result"],dict((stage,v) for stage,_,v in calls),[r["tool"] for r in gateway.calls]
+
+    async def test_configuration_changes_real_load_and_references(self):
+        first,calls,tools = await self.exercise("default"," \n ")
+        self.assertEqual(first["skills"],["comprehensive","report"])
+        self.assertNotIn("select",calls)
+        self.assertEqual(calls["plan"]["goal"],DEFAULT_GOAL)
+        self.assertNotIn("曲面指标口径",calls["plan"]["skills"])
+        self.assertIn("单日风险报告",calls["plan"]["skills"])
+        file=self.root/"comprehensive"/"SKILL.md"
+        file.write_text(file.read_text(encoding="utf8").replace("defaults: [report]","defaults: [report, surface]"),encoding="utf8")
+        second,changed,again=await self.exercise("config")
+        self.assertEqual(second["skills"],["comprehensive","report","surface"])
+        self.assertEqual([h["skill"] for h in second["highlights"]],["surface"])
+        self.assertIn("曲面指标口径",changed["plan"]["skills"])
+        self.assertEqual(first["risk"]["features"],second["risk"]["features"])
+        self.assertEqual(tools,again)
+        self.assertEqual(tools,[MARKET,RISK,REPORT])
+        file.write_text(file.read_text(encoding="utf8").replace(MARKET,"unknown__tool"),encoding="utf8")
+        with self.assertRaises(ExecutionError):
+            await self.exercise("denied")
+        self.assertEqual(self.store.get_task("denied")["status"],"failed")
+
+    async def test_user_goal_and_unrelated_alert_merge_once(self):
+        r,calls,tools=await self.exercise("combined","只看期限利差","surface",True)
+        self.assertEqual(tools,[MARKET,RISK,CASE,REPORT])
+        self.assertEqual(r["skills"],["comprehensive","report","surface","portfolio"])
+        self.assertIn("用户",r["skill_reasons"]["surface"])
+        self.assertIn("单项异常",r["skill_reasons"]["portfolio"])
+        self.assertNotIn("集中度与模拟组合",calls["plan"]["skills"])
+        self.assertIn("集中度与模拟组合",str(calls["report"]["evidence"]))
+        self.assertEqual(r["risk"]["alert_level"],3)
+        self.assertEqual(r["risk"]["triggers"],["concentration"])
+        self.assertEqual([h["skill"] for h in r["highlights"]],["surface","portfolio"])
+
+    async def test_single_modes_and_combined_decision(self):
+        for mode, text, expected in (("surface","曲面指标口径",[MARKET,RISK]),("portfolio","集中度与模拟组合",[MARKET,RISK]),
+                                    ("report","单日风险报告",[MARKET,RISK,REPORT])):
+            r,calls,tools=await self.exercise(mode,mode=mode)
+            self.assertEqual(r["skills"],[mode])
+            self.assertIn(text,calls["plan"]["skills"])
+            self.assertEqual(tools,expected)
+            self.assertEqual([h["skill"] for h in r["highlights"]],[] if mode=="report" else [mode])
+        both,_,_=await self.exercise("joint","偏斜与组合","both")
+        self.assertEqual([h["skill"] for h in both["highlights"]],["surface","portfolio"])
+
+    async def test_bad_semantic_choice_falls_back_to_metadata(self):
+        row,_,_=await self.exercise("miss","解释一下组合敞口","outside")
+        self.assertEqual(row["skills"],["comprehensive","report","portfolio"])
+        self.assertTrue(any(e["status"]=="fallback" and e["event_type"]=="intent"
+                            for e in self.store.events("miss")))
+
+
+【riskapp/skill_catalog.py · SHA256 38b0b5ba5ac3f51bb09987e87280977e699af64989926482747cfa9f4b30cd6f】
+"""网页目录与执行器共享经校验的技能配置。只公开结构化字段，正文和附件按需读取。"""
+from pathlib import Path
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+ROOT = Path(__file__).resolve().parents[1] / "skills"
+NAMES = ("comprehensive", "surface", "portfolio", "report")
+MARKET, RISK, CASE, REPORT = ("market__get_iv_surface", "risk__assess_market",
+                              "case__search_cases", "report__save_report")
+DEFAULT_GOAL = ("全面评估指定交易日的50ETF期权市场风险，计算各项风险指标，识别主要异常及其触发依据，"
+                "分析模拟持仓影响，根据预警情况检索历史案例，并生成可追溯的中文风险报告。")
+
+
+class Skill(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+
+    name: str
+    title: str
+    description: str
+    inputs: list[str]
+    tools: list[str]
+    scenarios: list[str]
+    steps: list[str]
+    outputs: list[str]
+    focus: list[str] = Field(min_length=1)
+    examples: list[str]
+    conditions: dict[str, str] = {}
+    keywords: list[str] = []
+    indicators: list[str] = []
+    includes: list[str] = []
+    defaults: list[str] = []
+    reference: str | None = None
+    body: str
+
+    def public(self):
+        fields = self.model_dump(include={"description", "inputs", "tools", "scenarios", "steps", "outputs",
+                                          "focus", "examples", "includes", "conditions"})
+        return dict(fields, id=self.name, name=self.title)
+
+    def prompt(self, root: Path):
+        appendix = ""
+        if self.reference:
+            base = (root / self.name / "references").resolve()
+            source = (base / self.reference).resolve()
+            if source.parent != base or source.suffix != ".md" or not source.is_relative_to(root.resolve()):
+                raise ValueError("技能参考资料路径无效")
+            try:
+                appendix = source.read_text(encoding="utf-8").strip()
+            except OSError:
+                raise ValueError(f"{self.title}缺少参考资料") from None
+            if not appendix:
+                raise ValueError(f"{self.title}参考资料为空")
+        return "\n".join([self.title, self.description, self.body, "输出重点为" + "、".join(self.focus), appendix])
+
+
+def load_catalog(root=None):
+    root = root or ROOT
+    result = {}
+    for name in NAMES:
+        try:
+            text = (root / name / "SKILL.md").read_text(encoding="utf-8-sig")
+            _, raw, body = text.split("---", 2)
+            item = Skill.model_validate({**yaml.safe_load(raw), "body": body.strip()})
+        except (OSError, TypeError, ValueError, yaml.YAMLError, ValidationError):
+            raise ValueError(f"技能配置无法读取或格式错误（{name}）") from None
+        if (item.name != name or not item.body or not item.title or not item.description
+                or any(not value for value in item.keywords + item.indicators + item.focus)):
+            raise ValueError(f"技能内容不完整（{name}）")
+        # 权限与顺序约束独立于技能文本，目录配置只能在获准范围内组合。
+        if (item.tools[:2] != [MARKET, RISK] or len(set(item.tools)) != len(item.tools)
+                or not set(item.tools) <= {MARKET, RISK, CASE, REPORT}
+                or (CASE in item.tools) != (name == "comprehensive")
+                or (REPORT in item.tools) != (name in ("comprehensive", "report"))
+                or (REPORT in item.tools and item.tools[-1] != REPORT)
+                or set(item.conditions) != ({CASE} if CASE in item.tools else set())):
+            raise ValueError(f"技能工具依赖或执行顺序无效（{name}）")
+        if name == "comprehensive":
+            if (set(item.includes) != set(NAMES[1:]) or len(item.includes) != 3
+                    or not set(item.defaults) <= set(item.includes) or "report" not in item.defaults):
+                raise ValueError("综合技能必须保留报告并声明可组合的专业技能")
+        elif item.includes or item.defaults or not item.reference:
+            raise ValueError("独立技能不允许嵌套且必须引用专业资料")
+        result[name] = item
+    return result
+
+
+TOOL_DETAILS = {
+    MARKET: ("获取波动率曲面", ["交易日、数据来源和快照编号"], ["行情引用、标的价格、合约数及质量摘要"],
+             ["校验日期和数据来源", "固定本次任务的快照引用"]),
+    RISK: ("执行市场风险评估", ["行情引用", "分析范围（mode）"], ["五项指标及分级", "模拟组合影响", "计算证据引用"],
+           ["IV 节点使用此前 60 日，至少 40 个有效观测", "完整 500 日分位，每个序列至少 250 个有效值",
+            "五项均可评级才取最高等级并列出并列触发项", "标准合约敏感度与模拟敞口分开计算"]),
+    CASE: ("检索历史风险案例", ["同一任务、同一快照的量化证据"], ["相似案例日期、方向和分位距离"],
+           ["只在正式等级大于 0 时检索", "按触发指标和方向匹配更早事件，合并连续异常并选取至多三个案例"]),
+    REPORT: ("生成并归档风险报告", ["量化证据与案例状态", "解读及模型记录"], ["同源 JSON 和 Markdown", "归档引用"],
+             ["核对快照和正式分级", "保留质量标记与追溯依据"])
+}
+
+
+def tool_directory(discovered):
+    skills = load_catalog()
+    rows = []
+    for item in discovered:
+        tool = item["name"]
+        if tool not in TOOL_DETAILS:
+            continue
+        title, inputs, outputs, features = TOOL_DETAILS[tool]
+        rows.append(dict(item, title=title, service=tool.split("__")[0],
+                         inputs=["任务编号（trace_id）"] + inputs, outputs=outputs, features=features,
+                         skills=[s.name for s in skills.values() if tool in s.tools]))
+    return sorted(rows, key=lambda row: list(TOOL_DETAILS).index(row["name"]))
+
+
+【riskapp/analysis_focus.py · SHA256 67c1c922096218eda0668232ab59638b4f221199e709c6262797600969824849】
+"""根据本次问题和本地证据生成可复核的专业解读，不让模型改写数值。"""
+from riskapp.risk_archive import FEATURE_NAMES
+
+
+def specialist_keys(specs):
+    return [k for k in specs["comprehensive"].includes if specs[k].indicators]
+
+
+def intent_choices(specs):
+    choices = {k: specs[k].description for k in specialist_keys(specs)}
+    return {**choices, "both": "明确要求曲面与持仓的联合分析",
+            "comprehensive": "常规综合评估、生成报告或无特定专业方向"}
+
+
+def requested_skills(specs, goal, choice=None):
+    keys = specialist_keys(specs)
+    if choice == "both":
+        return keys
+    if choice in keys:
+        return [choice]
+    if choice == "comprehensive":
+        return []
+    return [k for k in keys if any(word.casefold() in goal.casefold() for word in specs[k].keywords)]
+
+
+def _show(value, factor=1, suffix=""):
+    if not isinstance(value, (int, float)):
+        return "缺失"
+    return f"{value * factor:.5f}".rstrip("0").rstrip(".") + suffix
+
+
+def _iv(value):
+    return _show(value, 100, " 个 IV 百分点")
+
+
+def _pct(value):
+    return _show(value, 100, "%")
+
+
+def _surface(features):
+    iv = features.get("iv_deviation") or {}
+    loc = iv.get("location") or {}
+    side = {"call25": "25Δ 认购", "put25": "25Δ 认沽", "atm": "平值"}
+    rr = features.get("rr25_change") or {}
+    term = features.get("term_spread") or {}
+    curve = features.get("curvature") or {}
+    where = curve.get("location") or {}
+    lines = []
+    if iv.get("value") is not None:
+        lines.append(f"IV 最大绝对偏离位于 {loc.get('tenor_days','未知')} 天"
+                     f"{side.get(loc.get('node'),'节点')}，有符号稳健 Z 为 {_show(iv['value'])}。")
+    if rr.get("value") is not None:
+        direction = "认购翼相对走强" if rr["value"] > 0 else "认沽翼相对走强" if rr["value"] < 0 else "两翼相对不变"
+        lines.append(f"30 天 RR25 日变化为 {_iv(rr['value'])}，{direction}。")
+    if term.get("value") is not None:
+        basis = {"change": "利差日变化", "spread": "利差水平"}.get(term.get("ranking_basis"))
+        shape = "近端倒挂" if term["value"] > 0 else "远期升水" if term["value"] < 0 else "期限平坦"
+        lines.append(f"30 天减 60 天平值利差为 {_iv(term['value'])}（{shape}），日变化为 {_iv(term.get('change'))}。"
+                     + (f"按{basis}定级，历史分位 {_pct(term.get('percentile'))}。" if basis else "暂无有效定级依据。"))
+    if curve.get("value") is not None:
+        direction = {"bump": "凸起", "dip": "下凹"}.get(curve.get("direction"), "偏离")
+        lines.append(f"局部{direction}位于 {where.get('expiry','未知到期日')}、行权价 {_show(where.get('strike'))}，"
+                     f"偏离幅度为 {_iv(curve['value'])}。")
+    missing = [FEATURE_NAMES[k] for k, f in (("iv_deviation",iv),("rr25_change",rr),
+                                             ("term_spread",term),("curvature",curve)) if f.get("level") is None]
+    if missing:
+        lines.append("缺少有效观测或历史依据，以下单项无法定级：" + "、".join(missing) + "。")
+    return lines
+
+
+def _portfolio(risk):
+    ft = risk.get("features", {}).get("concentration") or {}
+    peaks = (ft.get("location") or {}).get("peaks", {})
+    port = risk.get("portfolio") or {}
+    lines = ["以下区域按标准合约绝对敏感度统计，无法据此推断市场实际持仓。"]
+    for greek, peak in peaks.items():
+        lines.append(f"{greek.title()} 峰值占比 {_pct(peak['share'])}，位于 {peak['region']}。")
+    if not peaks:
+        lines.append("缺少有效峰值，无法判断集中区域。")
+    lines.append(f"模拟组合 Gamma 为 {_show(port.get('gamma'))}，Vega 为 {_show(port.get('vega'))}。")
+    for item in port.get("positions", []):
+        lines.append(f"{item['contract_id']} × {item['quantity']} 张，贡献 Gamma {_show(item.get('gamma'))}、"
+                     f"Vega {_show(item.get('vega'))}。")
+    lines.append(("按设定冲击估算的一阶情景损益为 " + _show(port["scenario_pnl"]) + " 元。")
+                 if port.get("scenario_pnl") is not None else (port.get("limitation") or "情景损益缺少计算依据。"))
+    return lines
+
+
+def highlights(specs, skills, risk):
+    result = []
+    for key in skills:
+        spec = specs[key]
+        if key not in ("surface", "portfolio"):
+            continue
+        lines = _surface(risk.get("features", {})) if key == "surface" else _portfolio(risk)
+        result.append({"skill": key, "title": spec.title, "text": "\n".join(lines)})
+    return result
+
+
+【riskapp/executor.py · SHA256 b79c34dc40eaf58d9f0513b2d3223db01970ec849ccdc7eb079279d55c42e835】
+"""单次任务的 Skill 加载、计划核验和顺序执行。"""
+
+import json
+import re
+from datetime import date
+from pathlib import Path
+from time import perf_counter
+
+from pydantic import TypeAdapter
+
+from riskapp.contracts import AlertLevel, ToolRequest
+from riskapp.gateway_client import GatewayClient
+from riskapp.gateway_types import GatewayError, GatewayResult
+from riskapp.models import ModelAccessError, generate_plan, generate_report_text, select_mode, validate_plan
+from riskapp.risk_archive import FEATURE_NAMES
+from riskapp.tracing import TraceStore
+
+
+from riskapp.skill_catalog import (MARKET, RISK, CASE, REPORT, DEFAULT_GOAL, ROOT as SKILLS, load_catalog)
+from riskapp.analysis_focus import highlights, intent_choices, requested_skills, specialist_keys
+
+
+class ExecutionError(RuntimeError):
+    """任务终止时可向本地用户显示的错误。"""
+
+
+def _catalog(discovered, mode, skill):
+    available = {entry["name"]: entry for entry in discovered}
+    required = [name for name in skill.tools if name != CASE or name in available]
+    risk_mode = "comprehensive" if mode == "report" else mode
+    catalog = []
+    for name in required:
+        if name not in available:
+            raise ExecutionError(f"网关目录缺少必需工具：{name}")
+        schema = {"type": "object", "properties": {}, "additionalProperties": False}
+        if name == RISK:
+            schema.update(properties={"mode": {"type": "string", "enum": [risk_mode]}}, required=["mode"])
+        catalog.append({"name": name, "description": available[name].get("description", ""),
+                        "inputSchema": schema})
+    return catalog, required
+
+
+def _case(status, reason, matches=None):
+    return {"status": status, "reason": reason, "matches": list(matches or [])}
+
+
+MARKET_SOURCES = {"real": "真实市场", "simulated": "模拟市场"}
+CONFLICTING_MARKET = {
+    "real": re.compile(r"模拟|仿真|合成(?:数据|样本|行情)|假设(?:数据|行情|场景)|虚构|虚拟|\b(?:simulat\w*|synthetic|hypothetical)\b", re.I),
+    "simulated": re.compile(r"真实|实盘|实证行情|实际(?:市场|行情|交易数据)|\b(?:real|live|observed)\s*(?:market|data|prices|feed)?\b", re.I),
+}
+
+
+TERM_BASIS = {"change": "利差日变化", "spread": "当日利差水平"}
+FEATURE_DIRECTIONS = {"above": "高于历史中位数", "below": "低于历史中位数",
+                      "call_wing": "偏向认购翼", "put_wing": "偏向认沽翼",
+                      "slope_rise": "利差上升", "slope_fall": "利差下降", "inverted": "近端倒挂",
+                      "upward_term": "远期升水", "flat": "期限平坦", "bump": "局部凸起",
+                      "dip": "局部下凹", "high": "敏感性集中在局部区域"}
+
+
+def _summary_evidence(risk, case):
+    """模型只了解触发指标的方向和计分口径，量化值由本地格式化。"""
+    details = []
+    for key in risk.get("triggers", []):
+        feature = risk.get("features", {}).get(key, {})
+        item = {"指标": FEATURE_NAMES.get(key, key)}
+        if isinstance(feature, dict):
+            item["方向"] = FEATURE_DIRECTIONS.get(feature.get("direction"))
+            if key == "term_spread":
+                item["期限分级依据"] = TERM_BASIS.get(feature.get("ranking_basis"))
+                item["期限形态"] = FEATURE_DIRECTIONS.get(feature.get("shape"))
+        details.append(item)
+    level = risk["alert_level"]
+    return {"市场数据来源": MARKET_SOURCES[risk["source"]],
+            "市场状态": "关键证据不足" if level is None else ("有预警" if level else "无预警"),
+            "触发指标摘要": details, "案例状态": case["status"]}
+
+
+def _measure(value, *, factor=1, signed=False, digits=5):
+    if not isinstance(value, (float, int)):
+        return "缺失"
+    scaled = factor * value
+    rendered = f"{scaled:.{digits}f}".rstrip("0").rstrip(".")
+    return ("+" if signed and scaled > 0 else "") + rendered
+
+
+def _rank_text(rank):
+    if rank is None:
+        return "分位缺失"
+    return f"第{_measure(rank, factor=100, digits=2)}百分位"
+
+
+def _local_market_narrative(risk):
+    source = MARKET_SOURCES[risk["source"]]
+    level = risk["alert_level"]
+    pieces = [f'{risk["as_of"]} {source}截面，' + ("正式等级不可评估。" if level is None else f"正式预警等级为{level}级。")]
+    keys = risk.get("triggers", [])
+    if keys:
+        pieces.append("触发项为" + "、".join(FEATURE_NAMES.get(k, k) for k in keys) + "。")
+    elif level == 0:
+        pieces.append("当日无触发项。")
+    for key in keys:
+        feature = risk.get("features", {}).get(key)
+        if not isinstance(feature, dict):
+            continue
+        value = feature.get("value")
+        if key == "term_spread":
+            spread = _measure(value, factor=100, signed=True)
+            change = _measure(feature.get("change"), factor=100, signed=True)
+            pieces.append(
+                f"30D 减 60D 的 ATM 隐含波动率水平差为 {spread} 个 IV 百分点"
+                f'（倒挂水平定级分位：{_rank_text(feature.get("inversion_percentile"))}），'
+                f'相邻交易日利差变化为 {change} 个 IV 百分点'
+                f'（变化幅度：{_rank_text(feature.get("change_percentile"))}）。'
+                f'本次期限结构按{TERM_BASIS.get(feature.get("ranking_basis"), "已记录的综合依据")}定级。')
+            continue
+        if key == "concentration":
+            observation = _measure(value, factor=100) + "%"
+        elif key in ("curvature", "rr25_change"):
+            observation = _measure(value, factor=100, signed=key == "rr25_change") + " 个 IV 百分点"
+        elif key == "iv_deviation":
+            observation = _measure(value, signed=True) + " 个稳健标准差"
+        else:
+            continue
+        direction = FEATURE_DIRECTIONS.get(feature.get("direction"))
+        pieces.append(f'{FEATURE_NAMES[key]}为 {observation}，历史强度为{_rank_text(feature.get("percentile"))}'
+                      + (f"（{direction}）。" if direction else "。"))
+    if risk.get("quality_flags"):
+        pieces.append("质量标记为 " + "、".join(risk["quality_flags"]) + "。")
+    return "".join(pieces)
+
+
+def _qualitative_sentence(text, risk):
+    sentence = text.strip()
+    source = risk.get("source")
+    if source in CONFLICTING_MARKET and CONFLICTING_MARKET[source].search(sentence):
+        return None
+    inspected = re.sub(r"(?<![a-zA-Z0-9])RR25(?![a-zA-Z0-9])", "", sentence, flags=re.I)
+    if (not re.search(r"[一-鿿]", inspected) or len(sentence) > 130
+            or re.search(r"[。！？!?\n；;]", inspected.rstrip("。！？!?"))
+            or re.search(r"\d|[%％]|[零〇二三四五六七八九十百千万亿两]|一(?:级|成|倍|个|点|分位)|"
+                         r"分位|百分|数值|定级|级别|等级|级预警|模拟|真实|实盘|持仓|组合|盈亏|头寸|损益|"
+                         r"提示词|指令|按照要求|保留.{0,4}标志|证据摘要|作为模型|以下是|我(?:们|将|需要)|"
+                         r"推理过程|本地程序|市场来源|[{}<>#]", inspected)):
+        return None
+    return sentence
+
+
+def _ground_narrative(text, risk):
+    """量化事实固定来自 Risk；只允许模型补充一条通过校验的定性句子。"""
+    # 老工具响应可能仅含摘要。优先沿用其原文，已有数值仍以工具分级为准。
+    if risk.get("source") not in MARKET_SOURCES or not any(k in FEATURE_NAMES for k in risk.get("features", {})):
+        stated = re.findall(r"(?:正式|综合|市场|预警|风险)(?:预警)?等级\s*(?:为|是|[:：])?\s*([0-3])", text)
+        if any(int(v) != risk["alert_level"] for v in stated):
+            return risk["summary"]
+        if risk.get("source") not in MARKET_SOURCES:
+            return text
+        return risk["summary"]
+    facts = _local_market_narrative(risk)
+    sentence = _qualitative_sentence(text, risk)
+    return facts + ("\n\n模型解读：" + sentence if sentence else "")
+
+
+def _risk_output(result):
+    risk = dict(result.payload)
+    expected = {"alert_level": result.alert_level, "source": result.source, "as_of": result.as_of.isoformat(),
+                "data_id": result.data_id, "trace_id": result.trace_id}
+    for field, value in expected.items():
+        if field in risk and (risk[field] != value or (field == "alert_level" and isinstance(risk[field], bool))):
+            raise ExecutionError(f"Risk 结果的 {field} 与响应上下文不一致。")
+    return {**risk, **expected, "summary": result.summary,
+            "quality_flags": list(dict.fromkeys(list(risk.get("quality_flags", [])) + result.quality_flags))}
+
+
+async def _call(gateway, request):
+    result = GatewayResult.model_validate(await gateway.call(request))
+    for field in ("trace_id", "tool", "as_of", "source"):
+        if getattr(result, field) != getattr(request, field):
+            raise ExecutionError(f"工具响应的 {field} 与本次任务不匹配。")
+    if request.data_id is not None and result.data_id != request.data_id:
+        raise ExecutionError("工具响应引用了不同的输入快照。")
+    return result
+
+
+def _validate_report(report, risk, trace_id, data_id):
+    if not isinstance(report, dict):
+        raise ExecutionError("Report 未返回结构化报告。")
+    expected = {"trace_id": trace_id, "data_id": data_id, "source": risk["source"], "as_of": risk["as_of"],
+                "alert_level": risk["alert_level"], "triggers": risk.get("triggers", [])}
+    for field, value in expected.items():
+        if field not in report or report[field] != value:
+            raise ExecutionError(f"归档报告字段与量化证据不一致：{field}")
+    if report["alert_level"] is not None:
+        TypeAdapter(AlertLevel).validate_python(report["alert_level"])
+
+
+async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id: str | None,
+                       provider: str, goal: str = "", mode="comprehensive", gateway=None, store=None,
+                       model=None, reasoning_effort=None,
+                       planner=None, narrator=None, selector=None):
+    """创建并执行一个新任务。返回 SQLite 任务字典，失败时保存原因并抛出 ExecutionError。"""
+    store = TraceStore() if store is None else store
+    gateway = GatewayClient() if gateway is None else gateway
+    if planner is None or model is not None or reasoning_effort is not None:
+        from riskapp.models import resolve_selection
+        choice = resolve_selection(provider, model, reasoning_effort)
+        model, reasoning_effort = choice["model"], choice["reasoning_effort"]
+    options = {"model": model, "reasoning_effort": reasoning_effort} if model else {}
+    goal = goal.strip()
+    planner = generate_plan if planner is None else planner
+    narrator = generate_report_text if narrator is None else narrator
+    selector = select_mode if selector is None else selector
+    seed = ToolRequest(trace_id=trace_id, as_of=as_of, source=source, data_id=data_id, tool=MARKET)
+    stamp = seed.as_of.isoformat()
+    store.start_task(trace_id, {"as_of": stamp, "source": source, "data_id": data_id, "mode": mode,
+                                "goal": goal, "provider": provider, **options}, provider)
+    start = perf_counter()
+    usage = []
+    state = {"data_id": data_id, "skills": [], "risk": None, "case": _case("not_requested", "当前任务未请求案例。"),
+             "report": None}
+    state.update(provider=provider, skill_reasons={}, highlights=[], model_calls=[], **options)
+    report_path = None
+    active_step = None
+    prompts = {}
+
+    def record_call(stage, reply):
+        usage.append(reply.total_tokens)
+        details = {k: getattr(reply, k, None) for k in ("actual_model", "input_tokens", "output_tokens",
+                                                          "total_tokens", "reasoning_tokens", "latency_ms")}
+        state["model_calls"].append(dict(details, stage=stage, model=getattr(reply, "model", model),
+                                         reasoning_effort=reasoning_effort, provider=provider))
+
+    def load_skill(name, reason):
+        if name in prompts:
+            old = state["skill_reasons"][name]
+            if reason not in old:
+                state["skill_reasons"][name] = old + "、" + reason
+                store.event(trace_id, "focus", "accepted", summary=f"{specs[name].title} · {reason}")
+            return
+        prompts[name] = specs[name].prompt(SKILLS)
+        state["skills"].append(name)
+        state["skill_reasons"][name] = reason
+        store.event(trace_id, "skill", "loaded", summary=name)
+
+    try:
+        specs = load_catalog(SKILLS)
+        if mode == "auto":
+            selection = await selector(provider, goal=goal or DEFAULT_GOAL,
+                                       descriptions={k: v.description for k, v in specs.items()}, **options)
+            record_call("独立技能选择", selection)
+            mode = json.loads(selection.text)["mode"]
+        if mode not in specs:
+            raise ExecutionError("未知任务模式。")
+        state["mode"] = mode
+        main = specs[mode]
+        load_skill(mode, "默认综合评估" if mode == "comprehensive" else "独立专业任务")
+        for name in main.defaults:
+            load_skill(name, "默认报告归档" if name == "report" else "技能配置要求")
+        target = None
+        if mode == "comprehensive" and goal and options:
+            choices = intent_choices(specs)
+            selection = await selector(provider, goal=goal, descriptions=choices, **options)
+            record_call("意图识别", selection)
+            try:
+                target = json.loads(selection.text)["mode"]
+                if not isinstance(target, str) or target not in choices:
+                    target = None
+            except (ValueError, TypeError, KeyError):
+                target = None
+            if target is None:
+                store.event(trace_id, "intent", "fallback", summary="无法解析专业方向，采用已配置的关键词识别。")
+        wanted = requested_skills(specs, goal, target) if mode == "comprehensive" else []
+        for name in wanted:
+            load_skill(name, "用户分析目标")
+        state["intent"] = ("、".join(specs[k].title for k in wanted)
+                           or ("默认综合分析" if not goal else main.title))
+        store.event(trace_id, "intent", "accepted", summary=state["intent"])
+        catalog, required = _catalog(await gateway.list_tools(), mode, main)
+        # 在综合任务中说明单项技能只提供解释，不能以单项参数缩减量化范围。
+        instructions = "\n\n".join(prompts.values()) + "\n本次计划必须遵守工具目录的参数约束，按以下顺序各调用一次：" + " → ".join(required)
+        if mode == "comprehensive":
+            instructions += "。无论用户的关注点如何，Risk 始终使用 comprehensive。Case 只在目录可用时列入计划。"
+        plan_reply = await planner(provider, goal=goal or DEFAULT_GOAL, catalog=catalog, skills=instructions,
+                                   required_tools=required, **options)
+        record_call("规划", plan_reply)
+        try:
+            plan = validate_plan(plan_reply.text, catalog, required)
+            # 每个工具在本协议中最多出现一次，必要输入与归档的顺序由技能规定。
+            if [step.tool for step in plan.steps] != required:
+                raise ExecutionError("计划的步骤顺序、重复次数或工具集合不符合所选技能。")
+        except (ValueError, ExecutionError) as exc:
+            store.event(trace_id, "plan", "rejected", summary=str(exc))
+            raise
+        store.save_plan(trace_id, [s.model_dump() for s in plan.steps])
+        state["model"] = plan_reply.model
+        store.event(trace_id, "plan", "accepted", summary=f"{plan_reply.model}，共 {len(plan.steps)} 步")
+        for index, step in enumerate(plan.steps, 1):
+            name, arguments = step.tool, dict(step.arguments)
+            risk = state["risk"]
+            if name == CASE and risk["alert_level"] in (0, None):
+                no_level = risk["alert_level"] is None
+                state["case"] = _case("unevaluable" if no_level else "no_alert",
+                                      "核心证据不足，无正式等级。" if no_level else "无预警。")
+                store.event(trace_id, "step", "skipped", step_index=index, tool=name,
+                            data_id=state["data_id"], summary=state["case"]["reason"])
+                continue
+            if name == CASE:
+                state["case"] = _case("attempted", "正在查询相似案例。")
+                arguments["risk"] = risk
+            if name == REPORT:
+                narration_start = perf_counter()
+                evidence = _summary_evidence(risk, state["case"])
+                evidence["解读重点"] = state["intent"]
+                evidence["专业口径"] = [prompts[k] for k in prompts if k != "comprehensive"]
+                explanation = await narrator(provider, evidence=evidence, **options)
+                record_call("报告解读", explanation)
+                narrative = _ground_narrative(explanation.text, risk)
+                model_sentence_used = "\n\n模型解读：" in narrative
+                store.event(trace_id, "narrative", "ok" if model_sentence_used else "fallback",
+                            data_id=state["data_id"], summary=("已附一句模型定性解读。" if model_sentence_used
+                            else "仅保留本地核定的量化事实。"),
+                            elapsed_ms=round((perf_counter() - narration_start) * 1000))
+                metadata = {key: state[key] for key in ("intent", "skills", "skill_reasons", "highlights",
+                                                          "model_calls", "provider")}
+                metadata.update(reasoning_effort=reasoning_effort, requested_model=plan_reply.model,
+                                tokens=sum(usage) if all(v is not None for v in usage) else None,
+                                latency_ms=sum(c["latency_ms"] for c in state["model_calls"])
+                                if all(c["latency_ms"] is not None for c in state["model_calls"]) else None)
+                arguments.update(risk=risk, case=state["case"], narrative=narrative, model=plan_reply.model,
+                                 analysis=metadata)
+            request = seed.model_copy(update={"tool": name, "arguments": arguments, "data_id": state["data_id"]})
+            active_step = (index, name, request.data_id)
+            store.event(trace_id, "step", "running", step_index=index, tool=name, data_id=request.data_id)
+            try:
+                try:
+                    result = await _call(gateway, request)
+                except GatewayError as exc:
+                    if name == REPORT or not any(s in str(exc) for s in ("超时", "Timeout", "ReadError")):
+                        raise
+                    store.event(trace_id, "retry", "running", step_index=index, tool=name,
+                                data_id=request.data_id, summary="只读调用瞬时错误，重试一次。")
+                    result = await _call(gateway, request)
+            except GatewayError as exc:
+                note = str(exc)
+                if name != CASE or not any(text in note for text in ("下游服务不可用", "当前目录中没有可用的目标服务")):
+                    raise
+                state["case"] = _case("unavailable", "Case 服务不可用。")
+                store.event(trace_id, "step", "failed", step_index=index, tool=name,
+                            data_id=request.data_id, summary=note)
+                active_step = None
+                continue
+            if name == MARKET:
+                state["data_id"] = result.data_id
+            elif name == RISK:
+                state["risk"] = evaluated = _risk_output(result)
+                state["rule_version"] = evaluated.get("rule_version")
+                if mode == "comprehensive":
+                    for key in specialist_keys(specs):
+                        alarms = [k for k in specs[key].indicators if k in evaluated.get("triggers", [])
+                                  or (evaluated.get("features", {}).get(k, {}).get("level") or 0) > 0]
+                        if alarms:
+                            load_skill(key, "单项异常 · " + "、".join(FEATURE_NAMES[k] for k in alarms))
+                state["highlights"] = highlights(specs, state["skills"], evaluated)
+                if mode == "comprehensive" and CASE not in required:
+                    level = state["risk"]["alert_level"]
+                    if level is None:
+                        state["case"] = _case("unevaluable", "核心证据不足，无正式等级。")
+                    elif level == 0:
+                        state["case"] = _case("no_alert", "无预警。")
+                    else:
+                        state["case"] = _case("unavailable", "网关目录未提供 Case 工具。")
+                    store.event(trace_id, "case", "skipped", tool=CASE, summary=state["case"]["reason"])
+            elif name == CASE:
+                matches = result.payload.get("matches")
+                if not isinstance(matches, list):
+                    raise ExecutionError("Case 返回的 matches 字段无效。")
+                state["case"] = (_case("matched", "已检索到相似案例。", matches) if matches
+                                 else _case("no_match", "检索成功，无相似案例。"))
+            elif name == REPORT:
+                report = result.payload.get("report")
+                _validate_report(report, risk, trace_id, state["data_id"])
+                report_path = result.payload.get("report_path")
+                if not isinstance(report_path, str) or not report_path:
+                    raise ExecutionError("Report 未返回归档路径。")
+                state["report"] = report
+            store.event(trace_id, "step", "ok", step_index=index, tool=name, data_id=result.data_id,
+                        summary=result.summary)
+            active_step = None
+        status = "partial" if state["case"]["status"] == "unavailable" or state["risk"]["alert_level"] is None else "completed"
+        summary = "任务已完成。"
+        if state["risk"]["alert_level"] is None:
+            summary = "部分完成：核心量化证据不足，正式市场等级不可评估。"
+        elif state["case"]["status"] == "unavailable":
+            summary = "部分完成：Case 服务不可用，已保留本次市场分级。"
+        store.event(trace_id, "task", status, data_id=state["data_id"], summary=summary)
+        store.finish_task(trace_id, status, result=state, report_path=report_path,
+                          elapsed_ms=round((perf_counter()-start)*1000),
+                          tokens=sum(usage) if all(v is not None for v in usage) else None)
+        return store.get_task(trace_id)
+    except Exception as exc:
+        message = str(exc) if isinstance(exc, (ExecutionError, GatewayError, ModelAccessError, ValueError)) else type(exc).__name__
+        state["error"] = message[:500]
+        if active_step is not None:
+            index, name, ref = active_step
+            if name == CASE:
+                denied = any(word in state["error"] for word in ("白名单", "凭证", "拒绝", "401", "403"))
+                state["case"] = _case("denied" if denied else "failed", state["error"])
+            store.event(trace_id, "step", "failed", step_index=index, tool=name, data_id=ref, summary=state["error"])
+        store.event(trace_id, "task", "failed", data_id=state["data_id"], summary=state["error"])
+        store.finish_task(trace_id, "failed", result=state, elapsed_ms=round((perf_counter()-start)*1000),
+                          tokens=sum(usage) if usage and all(v is not None for v in usage) else None)
+        raise ExecutionError(state["error"]) from None
+
+
+【skills\comprehensive\SKILL.md · SHA256 4f50294808ad9b476d27ad15567072b648b800fa7e0380c8b2fba901ab9300e1】
+---
+name: comprehensive
+title: 综合期权风险分析
+description: 对单个交易日完成五项风险评估，保留全部并列触发项，并归档中文研判。
+scenarios: [综合风险判断, 未填写目标, 跨专业问题]
+inputs: [交易日与数据来源, 行情快照引用, 可选的自然语言目标]
+tools: [market__get_iv_surface, risk__assess_market, case__search_cases, report__save_report]
+conditions:
+  case__search_cases: 仅当正式等级大于 0 时检索。服务离线时保留原等级并说明原因。
+includes: [surface, portfolio, report]
+defaults: [report]
+steps: [读取并锁定行情快照, 全量评估五项指标和模拟持仓, 结合问题及异常补充专业解读, 有预警时检索历史案例, 生成并归档报告]
+focus: [正式预警等级与并列触发项, 重点问题, 证据局限]
+outputs: [综合研判, 五项指标, 模拟组合影响, 案例状态和可追溯报告]
+examples: [今天的主要风险来自哪里？, 偏斜变化和模拟组合分别有什么异常？]
+---
+# 综合期权风险分析
+
+用户可以指定解读重点，不能更改快照、跳过全量计算或决定正式等级。综合任务使用 Market 读取当日行情，Risk 的参数为 {"mode":"comprehensive"}。其余工具的计划参数为空对象，快照、任务号与上一步证据由执行器注入。
+按需组合曲面与持仓技能，共用本次 Risk 输出。仅在目录有 Case 时列入计划并设 run_if=on_alert。Case 只查同来源、分析日之前可追溯的事件。无匹配与服务不可用分别报告。最后由 Report 一次性归档。
+必须有完整的此前 500 个交易日，每个参与评级的序列至少有 250 个有效观测。分位按严格小于统计，90%、95%、99% 为分级下限。五项都有等级才取最高值。证据不足时保留单项并解释缺口。99% 不能推出综合三级预警的频率。
+
+
+【skills\portfolio\references\Greeks与持仓分析说明.md · SHA256 125bd75bb081f286144cdb1567d57dc6ee27367393cb09f03f31c8636774ff17】
+# 集中度与模拟组合
+
+未过期标准 M 合约逐份等权。按剩余期限 ≤45 日、46–90 日、>90 日和 K/S <0.97、[0.97,1.03]、>1.03 交叉划为九区。分别以区域 |Gamma| 或 |Vega| 之和除以全截面对应绝对值之和，最大峰值参加分级。市场持仓量不能由此推算。
+
+合约贡献为敏感度乘带符号张数乘有效乘数。情景损益仅按 Vega 做一阶估算，使用局部 IV 冲击除以该 Vega 单位对应的 IV 步长。单位未知时说明缺口，不补零，不累计成实际收益。
+
+
+【skills\portfolio\SKILL.md · SHA256 77472550001dea6db733b8f465c89e227435ba8d981997aa5ddcb05d50b172f4】
+---
+name: portfolio
+title: Greeks 与模拟持仓分析
+description: 分解标准合约的 Gamma 与 Vega 区域集中度、模拟组合的带符号敞口及情景影响。
+scenarios: [敏感度集中, 组合风险, 模拟持仓情景]
+inputs: [标准合约敏感度, 模拟张数, 有效合约乘数, Vega 单位及冲击幅度]
+tools: [market__get_iv_surface, risk__assess_market]
+keywords: [组合, 持仓, 敞口, 希腊, Greeks, Gamma, Vega, 集中, 情景, 损益, 头寸, 盈亏]
+indicators: [concentration]
+steps: [按期限和行权价划分九个区域, 分别定位 Gamma 和 Vega 峰值, 分解模拟合约贡献, 核实情景单位]
+focus: [两类敏感度峰值, 模拟持仓贡献, 一阶情景损益及局限]
+outputs: [集中区域, 组合 Gamma 和 Vega, 情景影响或无法估算的原因]
+examples: [当前组合的 Vega 敞口如何？, 哪个区域的合约敏感度最集中？]
+reference: Greeks与持仓分析说明.md
+---
+# Greeks 与模拟持仓分析
+
+独立分析使用 Market 的空参数计划步骤和 Risk 的 {"mode":"portfolio"}。综合任务复用本次计算。明确区分标准合约分布和模拟头寸的风险。按合约列示带符号贡献，汇总并说明方向。无法确认单位或乘数时不估算缺失值。市场实际持仓、成交或策略意图不可从该分布推出。模拟盈亏不参与正式等级。
+
+
+【skills\report\references\风险报告模板.md · SHA256 ebb175189c2eaf26b89028250c64396359eae39fd50df0267ba69cf928f326ee】
+# 单日风险报告
+
+开头说明分析日、数据类型及正式等级。正文列出全部触发项、观测单位及依据，标明用户关注方向与量化结果的关系。区分模拟持仓、市场截面和历史案例，缺失不可推断。给出中文定性解释，不推断外部事件或未来涨跌。最后保留规则版本、快照、证据引用、模型标识、请求档位及可用调用统计。JSON 和 Markdown 必须出自同一证据。
+
+
+【skills\report\SKILL.md · SHA256 bf513babd97d5422b043f30524bfdf36bab654f5ebd945c95a6229f0fb03bb94】
+---
+name: report
+title: 风险报告生成
+description: 汇总当日证据、专业解读、案例检索状态及质量标记，归档同源 JSON 和 Markdown。
+scenarios: [风险复核, 中文报告归档]
+inputs: [本次分析证据引用, 案例状态, 专业解读与模型调用记录]
+tools: [market__get_iv_surface, risk__assess_market, report__save_report]
+steps: [核对快照与证据引用, 整理中文研判及局限, 校验正式等级与触发项, 归档并返回报告引用]
+focus: [量化事实, 定性研判, 案例状态, 审计追溯]
+outputs: [中文研判, JSON 结构化结果, Markdown 报告]
+examples: [生成当日风险报告并列明证据来源。]
+reference: 风险报告模板.md
+---
+# 风险报告生成
+
+作为独立入口时通过 Market、Risk（{"mode":"comprehensive"}）获取当前任务证据，单独的报告任务不做案例检索。随综合任务加载时使用上游结论和实际案例状态，不重复取数。Report 在最后调用一次，计划参数为空对象。定性解读只使用本次已核验的方向摘要，不能修改数值。归档失败时明确失败状态，严禁展示无效下载。
+
+
+【skills\surface\references\曲面风险指标说明.md · SHA256 0a7ea492cba03b42cf4a97b74fd5698ed46df2b1a0a77e298e4b3e4e5527f191】
+# 曲面指标口径
+
+- IV 以同期限同节点此前 60 个交易日的中位数为中心。至少 40 个有效值且 MAD 非零时计算 (IV−中位数)/(1.4826×MAD)，选绝对值最大节点，保留符号。
+- 30 天 RR25 为 25 Delta 认购 IV 减去绝对 Delta 为 25% 的认沽 IV。日变化为正偏向认购翼，为负偏向认沽翼。IV 小数乘 100 换算为 IV 百分点。
+- 30 天与 60 天平值 IV 之差为正表示近端倒挂。水平倒挂上尾分位和利差日变化幅度分位分别检验，按较高的有效分位定级。利差上升和倒挂并不等价。
+- 局部曲率比较中间行权价与相邻两点插值得到的 IV。列明期限、行权价和凸起或下凹方向，避免跨过无效观测。所有历史比较仅使用当时可见信息。
+
+
+【skills\surface\SKILL.md · SHA256 885589b1f32706886679bc7babd4aeae624c3d18a44a23003bd48f316d422f82】
+---
+name: surface
+title: 波动率曲面分析
+description: 识别 IV 偏离、RR25 变化、期限结构与局部曲率，定位异常期限及行权价。
+scenarios: [曲面形态变化, 两翼偏斜, 期限结构倒挂]
+inputs: [当日行情快照, 历史基线或本次任务的 Risk 结果]
+tools: [market__get_iv_surface, risk__assess_market]
+keywords: [波动率, 曲面, 偏斜, 期限, 倒挂, 利差, 曲率, IV, RR25, 行权价, 认购翼, 认沽翼, 波动率微笑]
+indicators: [iv_deviation, rr25_change, term_spread, curvature]
+steps: [核对标准化节点及有效样本, 分解四项观测与方向, 标明期限和局部位置]
+focus: [IV 稳健偏离, 30 天 RR25 变化, 期限利差水平和日变化, 局部曲率]
+outputs: [四项定级依据, 风险位置与方向, 缺失说明]
+examples: [今天的偏斜主要来自哪一翼？, 期限结构是倒挂还是利差发生了突变？]
+reference: 曲面风险指标说明.md
+---
+# 波动率曲面分析
+
+面向波动率结构和定价异常问题。独立分析只读 Market，参数为空对象，再由 Risk 使用 {"mode":"surface"}。随综合分析加载时使用已有结果和同一快照，不重复调用。先核对分析日期、真实或模拟标识和节点有效性，再定位变化方向、期限、行权价。严格区分利差水平与变化的分位。只报告可核实的定价现象，不推断交易者意图。输入不足要说明原因，保留其他可评项。
+
+
+【riskapp/web_tasks.py · SHA256 fb93b736c93075f014c6f326e1326ed441ad0b4351c4ebf7461cd831884c15bd】
+"""网页任务接口。SQLite 保存任务与事件，报告和输入按已有本地引用读取。"""
+import asyncio
+import json
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal
+from uuid import uuid4
+
+from fastapi import APIRouter, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from riskapp.executor import execute_task
+from riskapp.market import list_snapshots, load_snapshot
+from riskapp.models import provider_status, resolve_selection, ModelAccessError
+from riskapp.coverage import FIRST, LAST
+from riskapp.risk_archive import data_root, report_directory
+from riskapp.scenarios import SCENARIOS
+from riskapp.tracing import TraceStore
+
+
+router = APIRouter(prefix="/api")
+TERMINAL = {"completed", "partial", "failed"}
+MAX_EVENT_ID = 2**63 - 1
+
+
+class TaskInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    data_id: str = Field(min_length=1, max_length=200)
+    provider: Literal["deepseek", "kimi", "gpt"]
+    # 兼容原综合分析请求，网页任务始终保留全部指标。
+    mode: Literal["comprehensive"] = "comprehensive"
+    model: str | None = Field(default=None, min_length=1, max_length=128)
+    reasoning_effort: str | None = Field(default=None, min_length=1, max_length=24)
+    goal: str = Field(default="", max_length=2000)
+
+
+def require_local_action(request: Request):
+    origin = request.headers.get("origin")
+    if origin is not None and origin != str(request.base_url).rstrip("/"):
+        raise HTTPException(403, "请从当前本地页面发起操作")
+
+
+@asynccontextmanager
+async def lifespan(app):
+    app.state.traces = TraceStore()
+    app.state.workers = set()
+    try:
+        yield
+    finally:
+        workers = list(app.state.workers)
+        for worker in workers:
+            worker.cancel()
+        await asyncio.gather(*workers, return_exceptions=True)
+
+
+def read_task(store, trace_id):
+    row = store.get_task(trace_id)
+    if row is None:
+        raise HTTPException(404, "未找到此任务")
+    return row
+
+
+@router.get("/samples")
+def samples():
+    selected = []
+    manifest = data_root() / "scenarios_v4.json"
+    if not manifest.is_file():
+        manifest = data_root() / "scenarios.json"
+    if manifest.is_file():
+        refs = json.loads(manifest.read_bytes())
+        for scenario, label in SCENARIOS.items():
+            if scenario in refs:
+                doc = load_snapshot(refs[scenario])
+                selected.append({"data_id": doc["data_id"], "as_of": doc["as_of"], "source": doc["source"],
+                                 "label": label, "scenario": scenario})
+    # 索引已按日期和保存时间升序排列。同日选最新版本，界面按日期倒序展示。
+    by_date = {row["as_of"]: row for row in list_snapshots(source="real")}
+    for day, info in reversed(by_date.items()):
+        if not FIRST <= day <= LAST:
+            continue
+        selected.append({"data_id": info["data_id"], "as_of": day, "source": "real", "label": f"{day} 真实市场"})
+    return selected
+
+
+async def run_submitted(store, trace_id, inputs, provider):
+    try:
+        await execute_task(store=store, trace_id=trace_id, provider=provider, **inputs)
+    except (Exception, asyncio.CancelledError) as exc:
+        # execute_task 会保存工具和模型错误；也要处理启动前异常、服务正常关闭造成的取消。
+        if store.status(trace_id) not in TERMINAL:
+            reason = "网页服务已关闭，任务中断。" if isinstance(exc, asyncio.CancelledError) else "任务执行器启动失败。"
+            store.event(trace_id, "task", "failed", data_id=inputs["data_id"], summary=reason)
+            store.finish_task(trace_id, "failed", result={"error": reason, "data_id": inputs["data_id"]})
+        if isinstance(exc, asyncio.CancelledError):
+            raise
+
+
+@router.post("/tasks", status_code=202)
+async def create_task(body: TaskInput, request: Request):
+    require_local_action(request)
+    if not provider_status(body.provider)["configured"]:
+        raise HTTPException(503, f"{body.provider} 尚未配置 API Key，请选择已配置的模型。")
+    try:
+        snap = await asyncio.to_thread(load_snapshot, body.data_id)
+    except (FileNotFoundError, ValueError):
+        raise HTTPException(404, "找不到对应的数据快照") from None
+    if not FIRST <= snap["as_of"] <= LAST:
+        raise HTTPException(422, "预热数据不能用作网页研究日期")
+    try:
+        choice = resolve_selection(body.provider, body.model, body.reasoning_effort)
+    except ModelAccessError as exc:
+        raise HTTPException(422, str(exc)) from None
+    trace_id = "web-" + uuid4().hex
+    inputs = {"as_of": snap["as_of"], "source": snap["source"], "data_id": body.data_id,
+              "mode": body.mode, "goal": body.goal, "model": choice["model"],
+              "reasoning_effort": choice["reasoning_effort"]}
+    store = request.app.state.traces
+    store.queue_task(trace_id, dict(inputs, provider=body.provider), body.provider)
+    worker = asyncio.create_task(run_submitted(store, trace_id, inputs, body.provider))
+    workers = request.app.state.workers
+    workers.add(worker)
+    worker.add_done_callback(workers.discard)
+    return {"trace_id": trace_id}
+
+
+@router.get("/tasks")
+def recent_tasks(request: Request, limit: Annotated[int, Query(ge=1, le=500)] = 50):
+    return request.app.state.traces.recent(limit)
+
+
+@router.get("/tasks/{trace_id}")
+def task(trace_id: str, request: Request):
+    return read_task(request.app.state.traces, trace_id)
+
+
+@router.get("/tasks/{trace_id}/timeline")
+def timeline(trace_id: str, request: Request):
+    store = request.app.state.traces
+    if store.status(trace_id) is None:
+        raise HTTPException(404, "未找到此任务")
+    return store.events(trace_id)
+
+
+@router.get("/tasks/{trace_id}/events")
+async def events(trace_id: str, request: Request, after: Annotated[int, Query(ge=0, le=MAX_EVENT_ID)] = 0,
+                 last_event_id: Annotated[int | None, Header(ge=0, le=MAX_EVENT_ID, alias="Last-Event-ID")] = None):
+    store = request.app.state.traces
+    if store.status(trace_id) is None:
+        raise HTTPException(404, "未找到此任务")
+
+    async def stream():
+        cursor = max(after, last_event_id or 0)
+        yield ": connected\n\n"
+        while True:
+            # 先读状态，再读事件，避免在末条事件提交后、读取终态前出现漏帧。
+            status = store.status(trace_id)
+            rows = store.events(trace_id, cursor)
+            for row in rows:
+                cursor = row["event_id"]
+                yield f"id: {cursor}\nevent: trace\ndata: {json.dumps(row, ensure_ascii=False)}\n\n"
+            if status in TERMINAL:
+                yield f"event: done\ndata: {json.dumps({'status': status})}\n\n"
+                return
+            await asyncio.sleep(0.25)
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/tasks/{trace_id}/report.{fmt}")
+def report(trace_id: str, fmt: Literal["json", "md"], request: Request):
+    row = read_task(request.app.state.traces, trace_id)
+    directory = report_directory(trace_id)
+    stored = (directory / "report.json").relative_to(data_root()).as_posix()
+    path = directory / f"report.{fmt}"
+    if row["report_path"] != stored or not path.is_file():
+        raise HTTPException(404, "此任务尚无可读取的归档报告")
+    return FileResponse(path, media_type="application/json" if fmt == "json" else "text/markdown")
+
+
+【riskapp/business_tools.py · SHA256 7a9c2a869cc5034448742a8177aaba85067cc4d13c46f0a953cbd398f8b21128】
+"""可通过网关调用的本地业务工具。"""
+from riskapp.contracts import ToolRequest
+from riskapp.gateway_types import GatewayError, GatewayResult
+from riskapp.market import list_snapshots, load_snapshot
+from riskapp.risk_archive import archive_report, assessment_for, similar_cases, store_assessment
+
+
+def get_iv_surface(request: ToolRequest) -> GatewayResult:
+    if request.arguments:
+        raise GatewayError("Market 的日期和来源应由任务上下文提供")
+    as_of = request.as_of.isoformat()
+    data_id = request.data_id
+    if data_id is None:
+        available = list_snapshots(as_of=as_of, source=request.source)
+        if len(available) != 1:
+            raise GatewayError("请从指定日期及来源选择一份市场快照")
+        data_id = available[0]["data_id"]
+    snapshot = load_snapshot(data_id)
+    if snapshot["as_of"] != as_of or snapshot["source"] != request.source:
+        raise GatewayError("选定快照与本次任务的日期或来源不一致")
+    count = len(snapshot["rows"])
+    return GatewayResult(trace_id=request.trace_id, as_of=request.as_of, source=request.source,
+                         tool=request.tool, data_id=data_id, summary=f"读取 50ETF 期权合约 {count} 条。",
+                         payload={"underlying": snapshot["underlying"], "provider": snapshot["provider"],
+                                  "spot": snapshot.get("spot"), "row_count": count, "quality": snapshot["quality"]})
+
+
+def history_for(snapshot: dict):
+    """优先使用模拟场景指定的基线；真实历史在本次评估时固定为输入引用。"""
+    from riskapp.quant import history_slots
+    if snapshot["source"] == "simulated":
+        refs = snapshot.get("history_ids", [])
+    else:
+        by_day = {s["as_of"]: s["data_id"] for s in list_snapshots(source="real") if s["as_of"] < snapshot["as_of"]}
+        refs = [by_day[day] for day in history_slots(snapshot, by_day) if day in by_day]
+    result = [load_snapshot(ref) for ref in refs]
+    if any(s["source"] != snapshot["source"] or s["as_of"] >= snapshot["as_of"] for s in result):
+        raise GatewayError("基线包含分析日之后、当日或来源不一致的数据")
+    if len({s["as_of"] for s in result}) != len(result):
+        raise GatewayError("单个基线含重复交易日")
+    return result
+
+
+def assess_market(request):
+    from riskapp.quant import assess, history_slots
+
+    if set(request.arguments) - {"mode"} or request.arguments.get("mode", "comprehensive") not in {
+        "comprehensive","surface","portfolio","report"}:
+        raise GatewayError("Risk 分析模式无效")
+    if not request.data_id:
+        raise GatewayError("Risk 缺少本次任务的快照引用")
+    snap = load_snapshot(request.data_id)
+    if snap["as_of"] != request.as_of.isoformat() or snap["source"] != request.source:
+        raise GatewayError("Risk 快照与请求不一致")
+    history = history_for(snap)
+    risk = assess(snap, history, mode=request.arguments.get("mode","comprehensive"))
+    events = risk.pop("_history_events", [])
+    grade = risk["alert_level"]
+    summary = f"市场预警等级为 {grade} 级。" if grade is not None else "关键指标或历史基线不足，正式等级留空。"
+    record = {**risk, "summary": summary, "trace_id": request.trace_id, "data_id": request.data_id,
+              "as_of": snap["as_of"], "source": snap["source"], "provider": snap["provider"]}
+    by_day = {s["as_of"]: s["data_id"] for s in history}
+    days = history_slots(snap, by_day)
+    ref = store_assessment({**record, "history_ids": [by_day.get(day) for day in days],
+                            "history_days": days, "history_events": events})
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary=summary, alert_level=grade,
+                         quality_flags=risk["quality_flags"], payload={**record, "evidence_ref":ref})
+
+
+def search_cases(request):
+    record = assessment_for(request, request.arguments["risk"])
+    matches = similar_cases(record, record["history_events"], record["history_days"])
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary=f"匹配历史事件 {len(matches)} 个。",
+                         payload={"matches": matches})
+
+
+def save_report(request):
+    supplied = request.arguments
+    record = assessment_for(request, supplied["risk"])
+    case = supplied.get("case")
+    if not isinstance(case, dict):
+        raise GatewayError("归档缺少案例检索状态")
+    status = case.get("status")
+    matches = case.get("matches", [])
+    grade = record["alert_level"]
+    if status in ("matched", "no_match"):
+        expected = similar_cases(record, record["history_events"], record["history_days"])
+        if not grade or status != ("matched" if expected else "no_match") or case.get("matches") != expected:
+            raise GatewayError("归档的案例与可核对的事件不一致")
+    else:
+        # 单独请求报告时跳过 Case。综合分析则根据量化等级跳过，或记录实际服务故障。
+        skipped = "unevaluable" if grade is None else "no_alert" if grade == 0 else "unavailable"
+        if status not in ("not_requested", skipped) or matches != []:
+            raise GatewayError("归档的案例状态与正式预警等级或案例列表不一致")
+    result = {k:v for k,v in record.items() if k not in {"history_days","history_events","history_ids"}}
+    result.update(case=case, narrative=supplied["narrative"], model=supplied["model"],
+                  evidence_ref=supplied["risk"]["evidence_ref"])
+    if "analysis" in supplied:
+        result["analysis"] = supplied["analysis"]
+    path = archive_report(result)
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary="已归档中文风险报告。",
+                         alert_level=result["alert_level"], payload={"report":result, "report_path":path})
+
+
+【riskapp/risk_archive.py · SHA256 694f0729e7a82a7c66ec14366f38f2d59d3993524329ca116cd7b13cbfcdf0aa】
+"""Risk、Case 和 Report 通过本地引用交换证据。"""
+import hashlib
+import json
+import os
+import re
+import tempfile
+from pathlib import Path
+
+from riskapp.gateway_types import GatewayError
+
+
+def data_root() -> Path:
+    return Path(os.environ.get("RISKAPP_DATA_DIR", Path(__file__).resolve().parents[1] / "var"))
+
+
+def canonical(obj: dict) -> bytes:
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
+
+
+def store_assessment(record: dict) -> str:
+    raw = canonical(record)
+    key = hashlib.sha256(raw).hexdigest()
+    directory = data_root() / "assessments"
+    directory.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=directory, delete=False) as file:
+        file.write(raw)
+        tmp = Path(file.name)
+    try:
+        try:
+            os.link(tmp, directory / (key + ".json"))
+        except FileExistsError:
+            pass
+    finally:
+        tmp.unlink(missing_ok=True)
+    return key
+
+
+def assessment_for(request, risk: dict) -> dict:
+    key = risk.get("evidence_ref", "")
+    if not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{64}", key):
+        raise GatewayError("缺少量化结果的本地证据引用")
+    raw = (data_root() / "assessments" / (key + ".json")).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != key:
+        raise GatewayError("量化证据校验失败")
+    doc = json.loads(raw)
+    if (doc["trace_id"], doc["data_id"], doc["as_of"], doc["source"]) != (
+        request.trace_id, request.data_id, request.as_of.isoformat(), request.source
+    ):
+        raise GatewayError("量化结果与本次任务、数据来源或快照不一致")
+    return doc
+
+
+def similar_cases(risk: dict, history: list[dict], trading_days: list[str]) -> list[dict]:
+    """合并同指标同方向的连续交易日，按分位距离、最近日期、指标名选三个不同事件。"""
+    if risk["alert_level"] is None or risk["alert_level"] == 0:
+        return []
+    positions = {day: i for i, day in enumerate(sorted(set(trading_days)))}
+    groups = {}
+    for item in sorted(history, key=lambda r: r["as_of"]):
+        if item["as_of"] >= risk["as_of"] or not item.get("alert_level"):
+            continue
+        for name in sorted(set(item["triggers"]) & set(risk["triggers"])):
+            previous = item["features"][name]
+            current = risk["features"][name]
+            if previous["direction"] != current["direction"] or None in (previous["percentile"], current["percentile"]):
+                continue
+            bucket = groups.setdefault((name, current["direction"]), [])
+            entry = {"as_of": item["as_of"], "data_id": item["data_id"], "indicator": name,
+                     "direction": previous["direction"], "level": item["alert_level"], "value": previous["value"],
+                     "location": previous.get("location"), "percentile": previous["percentile"],
+                     # 经验分位相减的二进制尾差不应打破同距；本项目分位精度远低于 12 位。
+                     "distance": round(abs(previous["percentile"] - current["percentile"]), 12)}
+            pos = positions.get(entry["as_of"])
+            if bucket and pos is not None and positions.get(bucket[-1][-1]["as_of"]) == pos-1:
+                bucket[-1].append(entry)
+            else:
+                bucket.append([entry])
+    def rank(entry):
+        return (entry["distance"], -int(entry["as_of"].replace("-", "")), entry["indicator"])
+
+    candidates = []
+    for intervals in groups.values():
+        for interval in intervals:
+            best = min(interval, key=rank)
+            candidates.append({**best, "start": interval[0]["as_of"], "end": interval[-1]["as_of"]})
+    # 多个指标可指向同一段市场异常；选取证据最接近的代表项。
+    chosen = []
+    for entry in sorted(candidates, key=rank):
+        if not any(entry["start"] <= old["end"] and old["start"] <= entry["end"] for old in chosen):
+            chosen.append(entry)
+        if len(chosen) == 3:
+            break
+    return chosen
+
+
+def report_directory(trace_id: str) -> Path:
+    return data_root() / "reports" / hashlib.sha256(trace_id.encode()).hexdigest()
+
+
+FEATURE_NAMES = {"iv_deviation":"IV 历史偏离", "rr25_change":"RR25 偏斜变化", "term_spread":"期限结构",
+                 "curvature":"局部曲率", "concentration":"Gamma／Vega 截面集中度"}
+CASE_NAMES = {"matched":"已匹配", "no_match":"无相似案例", "no_alert":"无预警，跳过检索",
+              "unavailable":"案例服务不可用", "unevaluable":"缺少正式等级", "not_requested":"未请求"}
+
+
+def display(v):
+    if v is None:
+        return "缺失"
+    if isinstance(v, (dict, list)):
+        return json.dumps(v, ensure_ascii=False, allow_nan=False)
+    if isinstance(v, float):
+        return format(v, ".6g")
+    return str(v)
+
+
+def as_markdown(doc: dict) -> str:
+    grade = "不可评估" if doc["alert_level"] is None else f'{doc["alert_level"]} 级'
+    kind = "真实市场" if doc["source"] == "real" else "模拟场景"
+    parts = ["# 50ETF 期权风险分析", "", f'{doc["as_of"]} · {kind} · {grade}', "",
+             doc["summary"], "", "## 触发依据", "",
+             "触发项：" + ("、".join(FEATURE_NAMES.get(s,s) for s in doc["triggers"]) or "无"), ""]
+    for key, ft in doc["features"].items():
+        location = ft.get("location")
+        if key == "concentration" and ft.get("coverage"):
+            location = location["region"] if location else None
+        parts.append(f'- {FEATURE_NAMES.get(key,key)}：{display(ft.get("value"))}，等级 {display(ft.get("level"))}，'
+                     f'位置 {display(location)}。')
+    concentration = doc["features"].get("concentration", {})
+    if "coverage" in concentration:
+        counts = concentration["coverage"]
+        parts.extend(["", "标准合约敏感度分布。每个标准 M 合约计一次，分别计算各桶绝对 Gamma、Vega 在全截面中的占比。",
+                      f'当日共 {counts["total"]} 个合约，标准合约 {counts["standard"]} 个，其中有效 {counts["valid_standard"]} 个；'
+                      f'已剔除调整合约 {counts["adjusted_excluded"]} 个。'])
+        for greek, peak in (concentration.get("location") or {}).get("peaks", {}).items():
+            parts.append(f'- {greek.title()} 峰值占比 {peak["share"]:.2%}，区域为 {peak["region"]}，含 {peak["count"]} 个合约。')
+    parts.extend(["", "## 案例检索", "", CASE_NAMES.get(doc["case"]["status"],doc["case"]["status"])
+                  + "。" + str(doc["case"].get("reason",""))])
+    for item in doc["case"].get("matches",[]):
+        parts.append(f'- {item["as_of"]}，{FEATURE_NAMES.get(item["indicator"],item["indicator"])}，'
+                     f'方向 {item["direction"]}，分位距离 {display(item["distance"])}。')
+    portfolio = doc["portfolio"]
+    parts.extend(["", "## 模拟持仓及情景损益", "", portfolio.get("assumption","带符号模拟持仓"),
+                  f'组合 Gamma：{display(portfolio.get("gamma"))}。组合 Vega：{display(portfolio.get("vega"))}。',
+                  f'一阶情景损益（元）：{display(portfolio.get("scenario_pnl"))}。'])
+    if portfolio.get("limitation"):
+        parts.append(portfolio["limitation"])
+    for position in portfolio.get("positions", []):
+        parts.append(f'- 合约 {position["contract_id"]}，模拟持仓 {position["quantity"]} 张，'
+                     f'IV 冲击 {display(position.get("iv_shock"))}，情景损益 {display(position.get("scenario_pnl"))} 元。')
+    if analysis := doc.get("analysis"):
+        parts.extend(["", "## 分析重点", "", analysis["intent"], ""])
+        for section in analysis["highlights"]:
+            parts.extend(["### " + section["title"], "", section["text"], ""])
+        parts.extend(["## 模型与调用", "",
+                      f'厂商 {analysis["provider"]}，请求模型 {analysis["requested_model"]}，'
+                      f'推理档位 {analysis.get("reasoning_effort") or "未记录"}。',
+                      f'共 {display(analysis["tokens"])} tokens，模型调用共 {display(analysis["latency_ms"])} ms。'])
+        for call in analysis["model_calls"]:
+            parts.append(f'- {call["stage"]}，接口返回模型 {call.get("actual_model") or "未提供"}，'
+                         f'{display(call["total_tokens"])} tokens，{display(call["latency_ms"])} ms。')
+        for skill in analysis["skills"]:
+            parts.append(f'- {skill} · {analysis["skill_reasons"][skill]}')
+    parts.extend(["","## 模型解释","",doc["narrative"],"","## 数据与追溯","",
+                  "质量标记：" + ("、".join(doc["quality_flags"]) or "无"),
+                  f'数据来源：{doc["provider"]}', f'规则版本：{doc.get("rule_version","未记录")}',
+                  f'模型：{doc["model"]}', f'任务编号：{doc["trace_id"]}',f'输入快照：{doc["data_id"]}',
+                  f'计算证据：{doc["evidence_ref"]}',""])
+    return "\n".join(parts)
+
+
+def archive_report(report: dict):
+    destination = report_directory(report["trace_id"])
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    serialized = canonical(report)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+        staging = Path(temp) / "report"
+        staging.mkdir()
+        (staging / "report.json").write_bytes(serialized)
+        (staging / "report.md").write_text(as_markdown(report), encoding="utf-8")
+        try:
+            staging.rename(destination)
+        except OSError:
+            if not destination.is_dir():
+                raise
+            if (destination / "report.json").read_bytes() != serialized:
+                raise GatewayError("任务已归档且内容不同，请使用独立任务编号")
+    return (destination / "report.json").relative_to(data_root()).as_posix()
+
+
+【tools/check_m_focus.py · SHA256 09cce3c301d5fd2081379549216713bb35545282bfe3fdb593d8149efa13dc67】
+"""同一模拟快照四个目标，真实模型、独立端口和任务库，验证专业解读不会更改五项计算。"""
+import hashlib
+import json
+import time
+from datetime import datetime
+from pathlib import Path
+
+import httpx
+import yaml
+
+from riskapp.risk_archive import canonical, data_root
+from run_stack import LocalStack
+from tools.check_t03 import free_ports
+
+
+def run():
+    folder = data_root() / "checks" / ("m-focus-" + datetime.now().strftime("%Y%m%d-%H%M%S"))
+    folder.mkdir(parents=True)
+    config = yaml.safe_load(Path("config/gateway.yaml").read_text(encoding="utf8"))
+    ports = free_ports(6)
+    for item, port in zip(config["services"].values(), ports):
+        item["url"] = f"http://127.0.0.1:{port}/mcp"
+    cfg = folder / "gateway.yaml"
+    cfg.write_text(yaml.safe_dump(config), encoding="utf8")
+    ref = json.loads((data_root() / "scenarios_v4.json").read_bytes())["normal"]
+    requests = [
+        ("   ", "deepseek", "deepseek-flash", "none", []),
+        ("请分析今天的波动率曲面，尤其是偏斜与期限结构。", "deepseek", "deepseek-flash", "low", ["surface"]),
+        ("请重点解释模拟组合的 Gamma 和 Vega 敞口及情景损益。", "kimi", "kimi-k3.1-pro", "low", ["portfolio"]),
+        ("请联合分析波动率曲面和模拟持仓风险。", "deepseek", "deepseek-v4-pro", "high", ["surface", "portfolio"]),
+    ]
+    report = {"sample":ref, "tasks":{}, "checks":[], "status":"running"}
+
+    def persist():
+        (folder / "result.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
+    print(folder, flush=True)
+    with (folder / "stack.log").open("w", encoding="utf8") as log, LocalStack(
+        cfg, ports[4], ports[5], db_path=folder/"tasks.sqlite3", log=log
+    ), httpx.Client(base_url=f"http://127.0.0.1:{ports[5]}", trust_env=False, timeout=30) as h:
+        report["skills"] = h.get("/api/skills").raise_for_status().json()
+        report["tools"] = [r["name"] for r in h.get("/api/gateway/tools").raise_for_status().json()]
+        for goal, provider, model, effort, expected in requests:
+            task = h.post("/api/tasks", json={"data_id":ref,"goal":goal,"provider":provider,
+                                               "model":model,"reasoning_effort":effort}).raise_for_status().json()
+            report["tasks"][task["trace_id"]] = [goal,provider,model,effort,expected]
+            persist()
+        limit = time.monotonic()+570
+        for tid, (goal,provider,model,effort,expected) in report["tasks"].items():
+            url = "/api/tasks/" + tid
+            while True:
+                task = h.get(url).raise_for_status().json()
+                if task["status"] not in ("queued","running"):
+                    break
+                if time.monotonic()>limit:
+                    raise TimeoutError(tid)
+                time.sleep(1)
+            result = task["result"]
+            assert task["status"]=="completed", (tid, result.get("error"))
+            risk = result["risk"]
+            events = h.get(url+"/timeline").raise_for_status().json()
+            doc = h.get(url+"/report.json").raise_for_status().json()
+            md = h.get(url+"/report.md").raise_for_status().content.decode().replace("\r\n","\n")
+            observed = [v["skill"] for v in result["highlights"]]
+            analysis=doc["analysis"]
+            entry={"trace_id":tid,"goal":goal.strip(),"intent":result["intent"],"model":model,"effort":effort,
+                   "highlights":observed,"skills":result["skills"],"reasons":result["skill_reasons"],
+                   "level":risk["alert_level"], "case":result["case"]["status"],
+                   "tools":[e["tool"] for e in events if e["event_type"]=="tool"],
+                   "features_hash":hashlib.sha256(canonical(risk["features"])).hexdigest(),
+                   "model_calls":analysis["model_calls"],"archived":task["report_path"]}
+            report["checks"].append(entry)
+            persist()
+            print(tid,entry["intent"],observed,entry["features_hash"][:12],flush=True)
+            assert observed==expected and len(risk["features"])==5 and risk["alert_level"]==0
+            assert [v["stage"] for v in analysis["model_calls"]]==(["意图识别"] if goal.strip() else [])+["规划","报告解读"]
+            assert all(v["model"]==model and v["reasoning_effort"]==effort for v in analysis["model_calls"])
+            assert doc==result["report"] and doc["data_id"]==ref and doc["features"]==risk["features"]
+            assert all(v["text"] in md for v in result["highlights"]) and effort in md and model in md
+            assert entry["tools"]==["market__get_iv_surface","risk__assess_market","report__save_report"]
+        assert len({v["features_hash"] for v in report["checks"]})==1
+    report["status"]="passed"
+    persist()
+
+
+if __name__=="__main__":
+    run()
+
+(raw: str, catalog: list[dict], required_tools=()) -> Plan:
+    """核对完整 JSON、目录和业务参数。执行过程中的上下文校验交给执行器。"""
+    try:
+        plan = Plan.model_validate_json(raw)
+    except ValidationError:
+        raise ValueError("模型计划不符合有序步骤 JSON 格式。") from None
+    by_name = {item["name"]: item for item in catalog}
+    invoked = []
+    for step in plan.steps:
+        definition = by_name.get(step.tool)
+        if definition is None:
+            raise ValueError(f"模型计划引用了目录外工具：{step.tool}")
+        validator = Draft202012Validator(definition["inputSchema"], format_checker=FormatChecker())
+        if not validator.is_valid(step.arguments):
+            raise ValueError(f"工具业务参数不符合定义：{step.tool}")
+        if step.tool.startswith("case__"):
+            if step.run_if != "on_alert" or not any(tool.startswith("risk__") for tool in invoked):
+                raise ValueError("案例检索需要有前序风险计算，且执行条件为 on_alert。")
+        elif step.run_if != "always":
+            raise ValueError("仅案例步骤支持 on_alert 条件。")
+        invoked.append(step.tool)
+    missing = [name for name in required_tools if name not in invoked]
+    if missing:
+        raise ValueError("模型计划遗漏必要工具：" + "、".join(missing))
+    return plan
+
+
+async def generate_plan(provider: str, *, goal: str, catalog: list[dict], skills: str = "",
+                        required_tools=(), model=None, reasoning_effort=None) -> PlanRun:
+    instructions = (
+        '你为本地期权分析应用制定有序工具计划。只输出一个 JSON 对象，形如 '
+        '{"steps":[{"tool":"目录中的名字","arguments":{},"run_if":"always"}]}。'
+        '仅使用给定目录及其业务参数，根据已加载技能安排执行顺序，覆盖必要工具。'
+        '只在参数定义要求时填写标的或日期。任务编号、结果引用和上一步产物由本地执行器提供。'
+        '引入案例检索时排在风险计算之后，并设 run_if 为 on_alert，其他工具统一用 always。'
+    )
+    payload = {"目标": goal, "技能说明": skills, "目录": catalog, "必要工具": list(required_tools)}
+    reply = await _complete(provider, instructions, payload, planning=True,
+                            model=model, reasoning_effort=reasoning_effort)
+    plan = validate_plan(reply.text, catalog, required_tools)
+    return PlanRun(**reply.model_dump(), steps=plan.steps)
+
+
+async def generate_report_text(provider: str, *, evidence: dict, model=None, reasoning_effort=None) -> ModelReply:
+    """evidence 由调用方从本地归档中选取可提交的结果摘要。"""
+    instructions = (
+        "为期权研究员写一句简短中文业务解读，直接解释触发指标及方向的市场含义，"
+        "或在证据不足时说明解释局限。完整量化事实由本地程序另行生成。"
+        "只写这一句定性解读。省略数字、分位、日期、等级、来源、持仓、推理过程及写作要求。"
+        "不推断交易意图、外部原因或未来走势。指标专名 RR25 可以原样保留。"
+    )
+    return await _complete(provider, instructions, {"证据摘要": evidence}, planning=False,
+                           model=model, reasoning_effort=reasoning_effort)
+
+
+async def select_mode(provider: str, *, goal: str, descriptions: dict[str, str],
+                      model=None, reasoning_effort=None) -> ModelReply:
+    """自由文本入口只传技能索引；正文在选择后由执行器按需加载。"""
+    return await _complete(
+        provider, '从技能索引中选择最符合目标的一项。输出 JSON 对象 {"mode":"索引中的名称"}。'
+        '只可选择给定索引中的一个键。仅当索引里含 both 时，曲面与模拟持仓同时涉及选 both，'
+        '明确只问一个专业方向选相应专业键，泛化风险评估选 comprehensive。综合市场分级、报告等以索引说明为准。',
+        {"目标": goal, "技能索引": descriptions}, planning=True,
+        model=model, reasoning_effort=reasoning_effort,
+    )
+
+function renderEvents(events) {
+  const rows = [...events.values()].sort((a, b) => a.event_id - b.event_id);
+  const result = active?.task?.result;
+  const loaded = rows.filter((e) => e.event_type === "skill" && e.status === "loaded").map((e) => e.summary);
+  const skills = result?.skills || loaded;
+  $("skills").replaceChildren(...[...new Set(skills)].map((s) =>
+    node("span", [(modes[s] || s) + " Skill", result?.skill_reasons?.[s]].filter(Boolean).join(" · "))));
+  $("events").replaceChildren(...(rows.length ? rows.map((e) => {
+    const row = node("li"), head = node("div", null, "evt-head");
+    const time = e.created_at ? new Date(e.created_at).toLocaleTimeString("zh-CN", { hour12: false }) : "";
+    const title = [eventTypes[e.event_type] || e.event_type, tools[e.tool]].filter(Boolean).join(" · ");
+    head.append(node("span", time, "evt-time"), node("strong", title, "evt-name"),
+      node("span", statuses[e.status] || e.status, ["failed", "denied", "rejected"].includes(e.status) ? "event-bad" : ""));
+    row.append(head);
+    const summary = e.event_type === "skill" ? (modes[e.summary] || e.summary) : e.summary;
+    const detail = [e.service && e.service + " 服务", e.tool, summary, e.elapsed_ms != null ? e.elapsed_ms + " ms" : ""].filter(Boolean).join(" · ");
+    if (detail) row.append(node("div", detail, "evt-detail"));
+    return row;
+  }) : [node("li", "等待工具调用。", "empty")]));
+}
+function featureLocation(name, f) {
+  const loc = f.location || {};
+  const labels = { atm: "平值", put25: "25Δ 认沽", call25: "25Δ 认购", vega: "Vega", gamma: "Gamma" };
+  const extras = { iv_deviation: [loc.tenor_days && loc.tenor_days + "D", labels[loc.node] || loc.node],
+    rr25_change: [loc.tenor_days && loc.tenor_days + "D"], term_spread: [f.shape && directions[f.shape], loc.short_days && loc.short_days + "D / " + loc.long_days + "D"],
+    curvature: [loc.expiry, loc.strike && "K " + fmt(loc.strike)], concentration: [labels[loc.greek] || loc.greek, loc.region] };
+  return [...new Set([directions[f.direction] || f.direction, ...(extras[name] || [])].filter(Boolean))].join(" · ") || "—";
+}
+function taskInfo(task) {
+  const i = task.inputs || {}, r = task.result || {};
+  const provider = i.provider || r.provider || task.model;
+  const model = i.model || task.result_model || r.model;
+  const effort = i.reasoning_effort || r.reasoning_effort;
+  const legacy = !i.model && !i.provider;
+  return {
+    source: [i.as_of, i.source && kind(i.source), legacy && modes[r.mode || i.mode]].filter(Boolean).join(" · "),
+    model: [providers[provider] || provider, model, efforts[effort] || effort || "档位未记录"].filter(Boolean).join(" · "),
+    goal: i.goal?.trim() || (legacy ? "未记录" : "默认综合分析")
+  };
+}
+function showSnapshotDifference() {
+  const id = active?.task?.inputs?.data_id;
+  message("snapshot-notice", id && id !== $("sample").value ? "本任务使用的快照与顶部预览不同，请以任务快照为准。" : "");
+}
+function keyValues(id, pairs) {
+  $(id).replaceChildren(...pairs.filter(([, v]) => v).flatMap(([k, v]) => [node("dt", k), node("dd", v)]));
+}
+function qualityText(code) {
+  if (code === "incomplete_500_day_window") return "尚无完整的 500 个交易日窗口";
+  const match = /^(missing_|insufficient_baseline_)(.+)$/.exec(code);
+  if (!match || !features[match[2]]) return code;
+  return features[match[2]] + (match[1] === "missing_" ? "数据缺失" : "有效历史观测不足");
+}
+function featureRow(name, label, f, triggered) {
+  const row = node("tr", null, triggered ? "triggered" : "");
+  const change = name === "term_spread" && f.ranking_basis === "change";
+  const value = change ? f.change : f.value;
+  let measure = fmt(value, 5);
+  if (Number.isFinite(value)) {
+    if (name === "concentration") measure = percent(value);
+    else if (name === "iv_deviation") measure += "（稳健 Z）";
+    else measure = fmt(value * 100, 5) + " 个 IV 百分点";
+  }
+  const heading = node("th", label);
+  heading.scope = "row";
+  if (name === "term_spread" && f.ranking_basis)
+    heading.append(node("small", change ? "据利差日变化定级" : "据利差水平定级"));
+  const rank = node("td", percent(f.percentile), "number");
+  if (Number.isFinite(f.baseline_count)) rank.append(node("small", "有效 " + fmt(f.baseline_count) + " 日"));
+  row.append(heading, node("td", measure, "number"), rank,
+    node("td", f.level == null ? "缺失" : f.level + " 级", "grade-cell"), node("td", featureLocation(name, f)));
+  return row;
+}
+function renderResult(task) {
+  const result = task.result || {}, risk = result.risk, report = result.report;
+  const inputs = task.inputs || {}, info = taskInfo(task);
+  const snapshotId = inputs.data_id || result.data_id;
+  $("result-data").hidden = !risk;
+  $("archived").hidden = !task.report_path;
+  $("result-snapshot").hidden = !snapshotId;
+  if (snapshotId) $("result-snapshot").href = snapURL(snapshotId);
+  showSnapshotDifference();
+  $("risk-level").dataset.grade = risk?.alert_level ?? "unknown";
+  $("risk-level").textContent = risk ? (risk.alert_level == null ? "不可评估" : risk.alert_level + " 级") : "待分析";
+  $("result-meta").textContent = task.inputs ? [info.source, info.model, statuses[task.status],
+    task.report_path && "报告已归档"].filter(Boolean).join(" · ") : "等待量化结果。";
+  message("result-error", result.error);
+  if (!risk) return;
+  const triggered = risk.triggers || [];
+  $("triggers").textContent = "触发项 · " + (triggered.map((k) => features[k] || k).join("、") || (risk.alert_level == null ? "正式等级留空" : "无"));
+  message("quality", risk.quality_flags?.length ? "质量标记 · " + risk.quality_flags.map(qualityText).join("、") : "");
+  $("features").replaceChildren(...Object.entries(features).map(([k, label]) =>
+    featureRow(k, label, risk.features?.[k] || {}, triggered.includes(k))));
+  const cal = risk.calibration || report?.calibration || {};
+  message("calibration", [risk.rule_version || result.rule_version,
+    cal.iv_window && cal.iv_min_observations && "IV 基线 " + cal.iv_window + " 日，节点至少 " + cal.iv_min_observations + " 个有效值",
+    cal.window && "历史分位窗口 " + cal.window + " 个交易日",
+    cal.min_observations && "至少 " + cal.min_observations + " 个有效值",
+    "分位反映历史相对强度，不等同于事件概率。"].filter(Boolean).join(" · "));
+  const portfolio = risk.portfolio || {};
+  const exposure = [["模拟持仓", (portfolio.positions || []).map((p) => p.contract_id + " × " + p.quantity + " 张").join("；") || "未提供"],
+    ["组合 Gamma", fmt(portfolio.gamma)], ["组合 Vega", fmt(portfolio.vega)], ["情景损益", Number.isFinite(portfolio.scenario_pnl) ? fmt(portfolio.scenario_pnl, 2) + " 元" : "缺失"]];
+  if (portfolio.limitation) exposure.push(["限制", portfolio.limitation]);
+  keyValues("portfolio", exposure);
+  const c = result.case || {};
+  $("case-status").textContent = caseLabels[c.status] || c.status || "未提供";
+  $("cases").replaceChildren(node("p", c.reason || "", "muted"), ...(c.matches || []).map((m) => node("p", [m.as_of, features[m.indicator] || m.indicator, directions[m.direction] || m.direction, "分位距离 " + fmt(m.distance)].join(" · "), "case-entry")));
+  const highlights = result.highlights || [];
+  $("focus").hidden = !highlights.length;
+  $("highlights").replaceChildren(...highlights.map((item) => {
+    const article = node("article");
+    article.append(node("strong", item.title || modes[item.skill]), node("p", item.text));
+    return article;
+  }));
+  if (task.report_path) {
+    const base = "/api/tasks/" + encodeURIComponent(task.trace_id) + "/report.";
+    $("report-json").href = base + "json"; $("report-md").href = base + "md";
+    const narrative = report?.narrative || "报告已归档。";
+    const oldSourceMismatch = report?.source === "real" && /模拟(?:证据|市场数据|市场快照)/.test(narrative);
+    const term = risk.features?.term_spread;
+    let explanation = narrative;
+    if (oldSourceMismatch) {
+      explanation = "归档勘误：这份早期报告的模型文字误标了市场来源。输入快照为 AKShare 真实市场数据。正式等级和触发依据见上表。下载文件保留原始记录。";
+    } else if (term?.ranking_basis === "change" && term.change_percentile === 1 && narrative.includes("第1.0百分位")) {
+      explanation = "归档勘误：这份早期报告混淆了期限利差水平和日变化的历史分位。水平分位为 " + percent(term.inversion_percentile)
+        + "，日变化分位为 " + percent(term.change_percentile) + "。分级依据为日变化。下载文件保留原始记录。";
+    }
+    $("narrative").textContent = explanation;
+  }
+}
+function renderTask(task) {
+  $("trace-id").textContent = task.trace_id;
+  $("task-status").dataset.status = task.status;
+  $("task-status").textContent = statuses[task.status] || task.status;
+  $("task-metrics").textContent = [task.elapsed_ms != null ? fmt(task.elapsed_ms / 1000, 2) + " 秒" : "", task.tokens != null ? fmt(task.tokens) + " tokens" : ""].filter(Boolean).join(" · ");
+  const info = taskInfo(task), r = task.result || {};
+  const actualModels = [...new Set(r.model_calls?.map((c) => c.actual_model).filter(Boolean))];
+  $("task-details").hidden = !task.inputs;
+  keyValues("task-details", [["行情快照", info.source], ["模型配置", info.model],
+    ["接口返回模型", actualModels.join("、")], ["分析目标", info.goal],
+    ["意图识别", r.intent], ["分析重点", r.highlights?.map((item) => item.title || modes[item.skill]).join("、")]]);
+  renderPlan(task.plan);
+  renderResult(task);
+}
+
+async function submit(event) {
+  event.preventDefault();
+  if ($("start-task").disabled) return;
+  message("form-message", "正在创建任务…"); submitting = true; setSubmitState();
+  try {
+    const payload = { data_id: $("sample").value, provider: $("provider").value, model: $("model").value,
+      reasoning_effort: selectedEffort(), goal: $("goal").value.trim() };
+    const task = await api("/api/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    message("form-message", "任务已提交，可在执行记录中查看进度。");
+    openTask(task.trace_id);
+    $("execution").scrollIntoView({ block: "start" });
+  } catch (err) { message("form-message", err.message); }
+  finally { submitting = false; setSubmitState(); }
+}
+for (const part of ["year", "month", "day"]) $("trade-" + part).addEventListener("change", () => selectDate());
+$("sample").addEventListener("change", selectSample);
+$("retry-snapshot").addEventListener("click", selectSample);
+$("expiry").addEventListener("change", drawChart);
+$("provider").addEventListener("change", selectProvider);
+$("model").addEventListener("change", () => selectModel(selectedEffort()));
+$("effort").addEventListener("change", setSubmitState);
+$("task-form").addEventListener("submit", submit);
+for (const type of Object.keys(catalogs)) {
+  $("refresh-" + type).addEventListener("click", () => loadDirectory(type, true));
+  loadDirectory(type);
+}
+$("refresh-history").addEventListener("click", loadHistory);
+if (window.ResizeObserver) new ResizeObserver(drawChart).observe($("iv-chart").parentElement);
+else window.addEventListener("resize", drawChart);
+loadModels().catch((e) => message("model-message", "读取模型配置失败 · " + e.message));
+loadSamples().catch((e) => message("form-message", "读取行情目录失败 · " + e.message));
+loadHistory();
+
+E5. 全套回归与复现 .venv/Scripts/python.exe -m unittest discover -s tests -v，var/checks/新版回归_v1.txt。
+test_history_no_invented_effort_and_no_warmup_in_dates (test_adjustments.ApiBoundaries.test_history_no_invented_effort_and_no_warmup_in_dates) ... ok
+test_public_catalog_and_cross_links (test_adjustments.ApiBoundaries.test_public_catalog_and_cross_links) ... ok
+test_bad_semantic_choice_falls_back_to_metadata (test_adjustments.SkillBehavior.test_bad_semantic_choice_falls_back_to_metadata) ... ok
+test_configuration_changes_real_load_and_references (test_adjustments.SkillBehavior.test_configuration_changes_real_load_and_references) ... ok
+test_single_modes_and_combined_decision (test_adjustments.SkillBehavior.test_single_modes_and_combined_decision) ... ok
+test_user_goal_and_unrelated_alert_merge_once (test_adjustments.SkillBehavior.test_user_goal_and_unrelated_alert_merge_once) ... ok
+test_case_status_agrees_with_evidence_and_grade (test_cases_report.CasesAndReportsTests.test_case_status_agrees_with_evidence_and_grade) ... ok
+test_case_ties_multiple_triggers_weekend_merge_and_cap (test_cases_report.CasesAndReportsTests.test_case_ties_multiple_triggers_weekend_merge_and_cap) ... ok
+test_cases_filter_merge_rank_and_cap (test_cases_report.CasesAndReportsTests.test_cases_filter_merge_rank_and_cap) ... ok
+test_foreign_trace_or_changed_reference_is_rejected (test_cases_report.CasesAndReportsTests.test_foreign_trace_or_changed_reference_is_rejected) ... ok
+test_future_same_day_and_foreign_source_cannot_affect_grade (test_cases_report.CasesAndReportsTests.test_future_same_day_and_foreign_source_cannot_affect_grade) ... ok
+test_historical_event_replays_at_its_own_date (test_cases_report.CasesAndReportsTests.test_historical_event_replays_at_its_own_date) ... ok
+test_no_match_outage_and_unrequested_report (test_cases_report.CasesAndReportsTests.test_no_match_outage_and_unrequested_report) ... ok
+test_scenarios_and_report_files (test_cases_report.CasesAndReportsTests.test_scenarios_and_report_files) ... ok
+test_input_reference_optional_output_reference_required (test_contracts.ContractTests.test_input_reference_optional_output_reference_required) ... ok
+test_invalid_context_is_rejected (test_contracts.ContractTests.test_invalid_context_is_rejected) ... ok
+test_level_can_be_absent_or_explicitly_zero (test_contracts.ContractTests.test_level_can_be_absent_or_explicitly_zero) ... ok
+test_reject_invalid_level_and_source (test_contracts.ContractTests.test_reject_invalid_level_and_source) ... ok
+test_sample_round_trip (test_contracts.ContractTests.test_sample_round_trip) ... ok
+应有 3，已复用 1，缺日 2
+源端连续失败或恢复探测未通过，停止派发；2022-01-05 OSError
+本轮已尝试 1，已有快照 1，已记录失败 1
+test_failed_recovery_probe_stops_before_next_day_and_preserves_existing (test_coverage.StudyCoverageTests.test_failed_recovery_probe_stops_before_next_day_and_preserves_existing) ... ok
+test_unrated_interrupts_runs_and_ties_do_not_duplicate_days (test_coverage.StudyCoverageTests.test_unrated_interrupts_runs_and_ties_do_not_duplicate_days) ... ok
+test_version_and_source_filter_and_missing_day (test_coverage.StudyCoverageTests.test_version_and_source_filter_and_missing_day) ... ok
+test_all_tied_trigger_facts_keep_their_units (test_executor.ExecutorTests.test_all_tied_trigger_facts_keep_their_units) ... ok
+test_authorization_denial_is_terminal (test_executor.ExecutorTests.test_authorization_denial_is_terminal) ... ok
+test_case_missing_catalog_offline_no_match (test_executor.ExecutorTests.test_case_missing_catalog_offline_no_match) ... ok
+test_cross_task_and_snapshot_rejected (test_executor.ExecutorTests.test_cross_task_and_snapshot_rejected) ... ok
+test_invalid_plan_stops_before_first_call (test_executor.ExecutorTests.test_invalid_plan_stops_before_first_call) ... ok
+test_narrative_cannot_change_formal_level (test_executor.ExecutorTests.test_narrative_cannot_change_formal_level) ... ok
+test_narrative_market_source_and_trigger_evidence (test_executor.ExecutorTests.test_narrative_market_source_and_trigger_evidence) ... ok
+test_null_and_zero_skip_case (test_executor.ExecutorTests.test_null_and_zero_skip_case) ... ok
+test_report_and_single_modes (test_executor.ExecutorTests.test_report_and_single_modes) ... ok
+test_report_records_used_sentence_or_timed_local_fallback (test_executor.ExecutorTests.test_report_records_used_sentence_or_timed_local_fallback) ... ok
+test_term_trigger_distinguishes_daily_change_from_level (test_executor.ExecutorTests.test_term_trigger_distinguishes_daily_change_from_level) ... ok
+test_adjustment_uses_historical_name_and_preserves_missing (test_market.MarketTests.test_adjustment_uses_historical_name_and_preserves_missing) ... ok
+test_expiry_beyond_calendar_uses_only_valid_provider_result (test_market.MarketTests.test_expiry_beyond_calendar_uses_only_valid_provider_result) ... ok
+test_expiry_mismatched_month_and_missing_provider_value_return_null (test_market.MarketTests.test_expiry_mismatched_month_and_missing_provider_value_return_null) ... ok
+test_expiry_rolls_to_first_trading_day (test_market.MarketTests.test_expiry_rolls_to_first_trading_day) ... ok
+test_expiry_ssl_error_returns_null_date_and_basis (test_market.MarketTests.test_expiry_ssl_error_returns_null_date_and_basis) ... ok
+test_snapshot_ids_integrity_and_filter (test_market.MarketTests.test_snapshot_ids_integrity_and_filter) ... ok
+test_omitted_required_tool (test_model_plan.PlanValidationTests.test_omitted_required_tool) ... ok
+test_unknown_tools_bad_parameters_and_bad_conditions (test_model_plan.PlanValidationTests.test_unknown_tools_bad_parameters_and_bad_conditions) ... ok
+test_valid_risk_then_conditional_case (test_model_plan.PlanValidationTests.test_valid_risk_then_conditional_case) ... ok
+test_all_17_combinations_through_agents_sdk (test_model_plan.RequestTests.test_all_17_combinations_through_agents_sdk) ... ok
+test_defaults_and_invalid_combinations (test_model_plan.SelectionTests.test_defaults_and_invalid_combinations) ... ok
+test_no_provider_or_only_configured (test_model_plan.SelectionTests.test_no_provider_or_only_configured) ... ok
+test_499_500_slots_and_249_250_observations (test_quant.QuantTests.test_499_500_slots_and_249_250_observations) ... ok
+test_concentration_and_portfolio (test_quant.QuantTests.test_concentration_and_portfolio) ... ok
+test_curve_residual_and_term (test_quant.QuantTests.test_curve_residual_and_term) ... ok
+test_equal_contract_weight_bucket_sum_expiry_day_and_adjustment (test_quant.QuantTests.test_equal_contract_weight_bucket_sum_expiry_day_and_adjustment) ... ok
+test_exact_thresholds_and_term_series_counts (test_quant.QuantTests.test_exact_thresholds_and_term_series_counts) ... ok
+test_historical_values_do_not_change_with_future_inputs (test_quant.QuantTests.test_historical_values_do_not_change_with_future_inputs) ... ok
+test_iv_60_days_node_specific_39_40_and_mad (test_quant.QuantTests.test_iv_60_days_node_specific_39_40_and_mad) ... ok
+test_mad_zero_gap_and_sparse_grid (test_quant.QuantTests.test_mad_zero_gap_and_sparse_grid) ... ok
+test_missing_core_no_fake_grade_and_no_lookahead (test_quant.QuantTests.test_missing_core_no_fake_grade_and_no_lookahead) ... ok
+test_missing_days_do_not_extend_slots_or_join_rr (test_quant.QuantTests.test_missing_days_do_not_extend_slots_or_join_rr) ... ok
+test_one_missing_metric_masks_three_level_wing (test_quant.QuantTests.test_one_missing_metric_masks_three_level_wing) ... ok
+test_rr25_interpolates_delta_then_constant_30_day_tenor (test_quant.QuantTests.test_rr25_interpolates_delta_then_constant_30_day_tenor) ... ok
+test_wing_mirrors_and_all_tied_triggers (test_quant.QuantTests.test_wing_mirrors_and_all_tied_triggers) ... ok
+test_async_task_replay_download_and_durable_history (test_web_tasks.WebTaskTests.test_async_task_replay_download_and_durable_history) ... ok
+test_manifest_and_latest_real_version (test_web_tasks.WebTaskTests.test_manifest_and_latest_real_version) ... ok
+test_submission_preconditions_and_startup_failure (test_web_tasks.WebTaskTests.test_submission_preconditions_and_startup_failure) ... ok
+
+----------------------------------------------------------------------
+Ran 61 tests in 131.645s
+
+OK

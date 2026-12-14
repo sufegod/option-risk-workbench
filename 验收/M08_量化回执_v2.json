@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "bf961390-d906-462a-8557-e64c31ec2e5e",
+  "status": "SUCCESS",
+  "response": "M08量化增量复核（0.3.0）｜总裁决：通过\n仅核查建议1–3，不含Q1–Q4及联调/建议4。\n1. 建议1（回归单测）：通过\n代码：新增test_m08_regression.py测双信号fp/fn、None/unavailable排除、单字段反例及降级保留；88组/改预期复用test_m08_routes.py。\n实测：E1过28项（退出0）；E2附源码哈希及M08_回归_v2.txt单行ok，缺尾行/退出码/哈希。\n2. 建议2（降级覆写）：通过\n代码：quant.py _assess_current将原降级、市场缺项/空等级、持仓降级/unavailable取或，不改市场分级。\n实测：E1验证原标降级及缺multiplier均整体降级，市场分级与特征不变。\n3. 建议3（compare）：通过\n代码：sim_regression.py增检S08 put_wing及S09×P01持仓degraded为True、gamma为None。\n实测：E1验证基准通过，篡改方向、降级或gamma=0均失败。\n阻断：0项。\n可选项：①补附E2单跑尾行/退出码；②增测S01缺gamma（孤立测持仓degraded）、S08倒挂篡改及errors文案。\n复测方法：.venv Python执行unittest -v同批复跑E1四模块与E2 88组用例，核验全通过、退出0。\n",
+  "usage": {
+    "input_tokens": 21967,
+    "output_tokens": 46794,
+    "thinking_tokens": 46416,
+    "cache_read_tokens": 0,
+    "total_tokens": 68761
+  },
+  "duration_seconds": 304.7469356,
+  "num_turns": 1,
+  "input_sha256": "c9bb4fc0411d613033ca8256e352f89b6f83b2175d71448a4783d0d987a15206",
+  "received_at": "2026-12-14T06:48:11.480039+00:00"
+}

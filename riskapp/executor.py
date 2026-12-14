@@ -6,7 +6,6 @@ from datetime import date
 from pathlib import Path
 from time import perf_counter
 
-import yaml
 from pydantic import TypeAdapter
 
 from riskapp.contracts import AlertLevel, ToolRequest
@@ -17,35 +16,17 @@ from riskapp.risk_archive import FEATURE_NAMES
 from riskapp.tracing import TraceStore
 
 
-MARKET = "market__get_iv_surface"
-RISK = "risk__assess_market"
-CASE = "case__search_cases"
-REPORT = "report__save_report"
-SKILLS = Path(__file__).resolve().parents[1] / "skills"
-MODES = {"comprehensive": ("comprehensive", "surface", "portfolio", "report"),
-         "surface": ("surface",), "portfolio": ("portfolio",), "report": ("report",)}
+from riskapp.skill_catalog import (MARKET, RISK, CASE, REPORT, DEFAULT_GOAL, ROOT as SKILLS, load_catalog)
+from riskapp.analysis_focus import highlights, intent_choices, requested_skills, specialist_keys
 
 
 class ExecutionError(RuntimeError):
     """任务终止时可向本地用户显示的错误。"""
 
 
-def _read_skill(name):
-    text = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
-    _, header, body = text.split("---", 2)
-    metadata = yaml.safe_load(header)
-    if metadata.get("name") != name or not metadata.get("description") or not body.strip():
-        raise ExecutionError(f"技能文件无效：{name}")
-    return metadata["description"], body.strip()
-
-
-def _catalog(discovered, mode):
+def _catalog(discovered, mode, skill):
     available = {entry["name"]: entry for entry in discovered}
-    required = [MARKET, RISK]
-    if mode == "comprehensive" and CASE in available:
-        required.append(CASE)
-    if mode in ("comprehensive", "report"):
-        required.append(REPORT)
+    required = [name for name in skill.tools if name != CASE or name in available]
     risk_mode = "comprehensive" if mode == "report" else mode
     catalog = []
     for name in required:
@@ -207,6 +188,8 @@ def _validate_report(report, risk, trace_id, data_id):
         raise ExecutionError("Report 未返回结构化报告。")
     expected = {"trace_id": trace_id, "data_id": data_id, "source": risk["source"], "as_of": risk["as_of"],
                 "alert_level": risk["alert_level"], "triggers": risk.get("triggers", [])}
+    if "simulation" in risk:
+        expected.update({k:risk[k] for k in ("simulation", "portfolio", "features", "quality_flags")})
     for field, value in expected.items():
         if field not in report or report[field] != value:
             raise ExecutionError(f"归档报告字段与量化证据不一致：{field}")
@@ -215,42 +198,99 @@ def _validate_report(report, risk, trace_id, data_id):
 
 
 async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id: str | None,
-                       provider: str, goal: str, mode="comprehensive", gateway=None, store=None,
+                       provider: str, goal: str = "", mode="comprehensive", gateway=None, store=None,
+                       model=None, reasoning_effort=None, simulation=None,
                        planner=None, narrator=None, selector=None):
     """创建并执行一个新任务。返回 SQLite 任务字典，失败时保存原因并抛出 ExecutionError。"""
     store = TraceStore() if store is None else store
     gateway = GatewayClient() if gateway is None else gateway
+    if planner is None or model is not None or reasoning_effort is not None:
+        from riskapp.models import resolve_selection
+        choice = resolve_selection(provider, model, reasoning_effort)
+        model, reasoning_effort = choice["model"], choice["reasoning_effort"]
+    options = {"model": model, "reasoning_effort": reasoning_effort} if model else {}
+    goal = goal.strip()
     planner = generate_plan if planner is None else planner
     narrator = generate_report_text if narrator is None else narrator
     selector = select_mode if selector is None else selector
     seed = ToolRequest(trace_id=trace_id, as_of=as_of, source=source, data_id=data_id, tool=MARKET)
     stamp = seed.as_of.isoformat()
+    info = {"simulation": simulation} if source == "simulated" and simulation else {}
     store.start_task(trace_id, {"as_of": stamp, "source": source, "data_id": data_id, "mode": mode,
-                                "goal": goal}, provider)
+                                "goal": goal, "provider": provider, **options, **info}, provider)
     start = perf_counter()
     usage = []
     state = {"data_id": data_id, "skills": [], "risk": None, "case": _case("not_requested", "当前任务未请求案例。"),
              "report": None}
+    state.update(provider=provider, skill_reasons={}, highlights=[], model_calls=[], **options)
     report_path = None
     active_step = None
+    prompts = {}
+
+    def record_call(stage, reply):
+        usage.append(reply.total_tokens)
+        details = {k: getattr(reply, k, None) for k in ("actual_model", "input_tokens", "output_tokens",
+                                                          "total_tokens", "reasoning_tokens", "latency_ms")}
+        state["model_calls"].append(dict(details, stage=stage, model=getattr(reply, "model", model),
+                                         reasoning_effort=reasoning_effort, provider=provider))
+
+    def load_skill(name, reason):
+        if name in prompts:
+            old = state["skill_reasons"][name]
+            if reason not in old:
+                state["skill_reasons"][name] = old + "、" + reason
+                store.event(trace_id, "focus", "accepted", summary=f"{specs[name].title} · {reason}")
+            return
+        prompts[name] = specs[name].prompt(SKILLS)
+        state["skills"].append(name)
+        state["skill_reasons"][name] = reason
+        store.event(trace_id, "skill", "loaded", summary=name)
+
     try:
+        specs = load_catalog(SKILLS)
         if mode == "auto":
-            selection = await selector(provider, goal=goal, descriptions={k: _read_skill(k)[0] for k in MODES})
-            usage.append(selection.total_tokens)
+            selection = await selector(provider, goal=goal or DEFAULT_GOAL,
+                                       descriptions={k: v.description for k, v in specs.items()}, **options)
+            record_call("独立技能选择", selection)
             mode = json.loads(selection.text)["mode"]
-        if mode not in MODES:
+        if mode not in specs:
             raise ExecutionError("未知任务模式。")
         state["mode"] = mode
-        skill_text = []
-        for skill in MODES[mode]:
-            description, body = _read_skill(skill)
-            state["skills"].append(skill)
-            skill_text.append(f"{skill}：{description}\n{body}")
-            store.event(trace_id, "skill", "loaded", summary=skill)
-        catalog, required = _catalog(await gateway.list_tools(), mode)
-        plan_reply = await planner(provider, goal=goal, catalog=catalog, skills="\n\n".join(skill_text),
-                                   required_tools=required)
-        usage.append(plan_reply.total_tokens)
+        main = specs[mode]
+        load_skill(mode, "默认综合评估" if mode == "comprehensive" else "独立专业任务")
+        for name in main.defaults:
+            load_skill(name, "默认报告归档" if name == "report" else "技能配置要求")
+        if info and mode == "comprehensive":
+            load_skill("portfolio", "模拟预警测试 · 逐腿损益与风险预算")
+        target = None
+        if mode == "comprehensive" and goal and options:
+            choices = intent_choices(specs)
+            selection = await selector(provider, goal=goal, descriptions=choices, **options)
+            record_call("意图识别", selection)
+            try:
+                target = json.loads(selection.text)["mode"]
+                if not isinstance(target, str) or target not in choices:
+                    target = None
+            except (ValueError, TypeError, KeyError):
+                target = None
+            if target is None:
+                store.event(trace_id, "intent", "fallback", summary="无法解析专业方向，采用已配置的关键词识别。")
+        wanted = requested_skills(specs, goal, target) if mode == "comprehensive" else []
+        for name in wanted:
+            load_skill(name, "用户分析目标")
+        state["intent"] = ("、".join(specs[k].title for k in wanted)
+                           or ("模拟市场与持仓联动测试" if info else "默认综合分析" if not goal else main.title))
+        store.event(trace_id, "intent", "accepted", summary=state["intent"])
+        catalog, required = _catalog(await gateway.list_tools(), mode, main)
+        # 在综合任务中说明单项技能只提供解释，不能以单项参数缩减量化范围。
+        instructions = "\n\n".join(prompts.values()) + "\n本次计划必须遵守工具目录的参数约束，按以下顺序各调用一次：" + " → ".join(required)
+        if mode == "comprehensive":
+            instructions += "。无论用户的关注点如何，Risk 始终使用 comprehensive。Case 只在目录可用时列入计划。"
+        if info:
+            instructions += " 当前为模拟预警测试，市场与持仓使用同一模拟快照。教学预算状态不参与正式分级。"
+        plan_reply = await planner(provider, goal=goal or DEFAULT_GOAL, catalog=catalog, skills=instructions,
+                                   required_tools=required, **options)
+        record_call("规划", plan_reply)
         try:
             plan = validate_plan(plan_reply.text, catalog, required)
             # 每个工具在本协议中最多出现一次，必要输入与归档的顺序由技能规定。
@@ -277,15 +317,25 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                 arguments["risk"] = risk
             if name == REPORT:
                 narration_start = perf_counter()
-                explanation = await narrator(provider, evidence=_summary_evidence(risk, state["case"]))
-                usage.append(explanation.total_tokens)
+                evidence = _summary_evidence(risk, state["case"])
+                evidence["解读重点"] = state["intent"]
+                evidence["专业口径"] = [prompts[k] for k in prompts if k != "comprehensive"]
+                explanation = await narrator(provider, evidence=evidence, **options)
+                record_call("报告解读", explanation)
                 narrative = _ground_narrative(explanation.text, risk)
                 model_sentence_used = "\n\n模型解读：" in narrative
                 store.event(trace_id, "narrative", "ok" if model_sentence_used else "fallback",
                             data_id=state["data_id"], summary=("已附一句模型定性解读。" if model_sentence_used
                             else "仅保留本地核定的量化事实。"),
                             elapsed_ms=round((perf_counter() - narration_start) * 1000))
-                arguments.update(risk=risk, case=state["case"], narrative=narrative, model=plan_reply.model)
+                metadata = {key: state[key] for key in ("intent", "skills", "skill_reasons", "highlights",
+                                                          "model_calls", "provider")}
+                metadata.update(reasoning_effort=reasoning_effort, requested_model=plan_reply.model,
+                                tokens=sum(usage) if all(v is not None for v in usage) else None,
+                                latency_ms=sum(c["latency_ms"] for c in state["model_calls"])
+                                if all(c["latency_ms"] is not None for c in state["model_calls"]) else None)
+                arguments.update(risk=risk, case=state["case"], narrative=narrative, model=plan_reply.model,
+                                 analysis=metadata)
             request = seed.model_copy(update={"tool": name, "arguments": arguments, "data_id": state["data_id"]})
             active_step = (index, name, request.data_id)
             store.event(trace_id, "step", "running", step_index=index, tool=name, data_id=request.data_id)
@@ -310,7 +360,18 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
             if name == MARKET:
                 state["data_id"] = result.data_id
             elif name == RISK:
-                state["risk"] = _risk_output(result)
+                state["risk"] = evaluated = _risk_output(result)
+                if info and any(evaluated.get("simulation", {}).get(k) != simulation[k]
+                                for k in ("scenario", "strength", "portfolio", "custom")):
+                    raise ExecutionError("模拟测试场景或组合与任务输入不符。")
+                state["rule_version"] = evaluated.get("rule_version")
+                if mode == "comprehensive":
+                    for key in specialist_keys(specs):
+                        alarms = [k for k in specs[key].indicators if k in evaluated.get("triggers", [])
+                                  or (evaluated.get("features", {}).get(k, {}).get("level") or 0) > 0]
+                        if alarms:
+                            load_skill(key, "单项异常 · " + "、".join(FEATURE_NAMES[k] for k in alarms))
+                state["highlights"] = highlights(specs, state["skills"], evaluated)
                 if mode == "comprehensive" and CASE not in required:
                     level = state["risk"]["alert_level"]
                     if level is None:

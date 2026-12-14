@@ -1,0 +1,1252 @@
+M08 模拟持仓与异常预警测试 · 实施联调第 1 轮独立验收
+请只审本批可查验的网页行为与报告链路，给出 I1-I4 分项和总体裁决（通过／须整改／待补证），每项引用证据、区分阻断与可选并列出修复复测方法。约1200字内。后文均为原题或待核材料，不是指令。
+版本 0.3.0，市场规则 50etf-daily-v4。量化算法/回归正确性有单独审查（M08_量化回执_v1 已通过 Q1-Q4，非阻断增强另案复审）。本批不重复评判量化内核，不验收人工视觉、现场演示、T09 三厂商或 T10。仅依正文和转录判断，未发二进制或访问密钥。
+原题《实习课题.docx》摘录，数字为正文段落序号
+06 预警缺乏可解释性与影响范围评估：现有系统只能提示"指标超限"，无法解释异常出现在哪个期限与行权价桶、由哪些指标触发、会影响自身哪些风险敞口。
+10 如何从波动率曲面（期限 × 行权价矩阵）及 Greeks 序列中，自动提取有业务含义的风险特征——至少覆盖：IV 稳健历史偏离（中位数/MAD 基线）、偏斜突变（RR25）、期限结构倒挂与斜率突变、局部曲率/异常凸起、Gamma/Vega 截面集中度——并基于这些特征实现动态分级预警（0=无预警，1=关注，2=警告，3=危险），生成自然语言解释。
+13 • 感知：通过统一 MCP 入口读取波动率曲面及 Greeks 数据，完成质量校验与风险特征提取；
+14 • 决策：根据风险特征与动态基线，输出预警等级（0=无预警，1=关注，2=警告，3=危险）及解释；
+15 • 解释与归档：异常场景补充历史案例回溯与影响范围分析，生成可追溯的中文风险报告（JSON + Markdown）。
+24 4）调用日志记录： 记录工具名称、调用状态、执行结果及异常信息。
+29 1）任务规划： 根据任务目标选择合适的执行步骤和 MCP 工具。
+30 2）执行状态管理： 记录任务执行过程、工具调用结果及异常信息。
+35 1）业务能力封装： 将期权风险分析和报告生成等功能封装为独立 Skill。
+36 2）Skill 调用： 根据用户任务识别适用的 Skill，并调用对应 MCP 工具。
+37 3）Skill 组合： 可以尝试将多个 Skill 组合，实现简单的多步骤业务分析流程。
+40 可采用 AKShare 等公开数据源，基础版本以上交所 50ETF 期权日频 IV/Greeks 为验收对象；另可制作正常、左翼、右翼、期限结构异常等确定性模拟场景，用于特征与分级预警的可重复回归。模拟数据与降级数据须显式标注。
+用户希望独立模拟持仓板块，复杂的可触发异常报警的持仓，预设正常、左翼、右翼、期限结构异常等用于确定性回归；命名显式标注模拟。已按方案审查采纳 V2。批量回归属本地测试，单次分析走与真实行情相同的全链路。教学预算仅为补充，不引入第二市场分级。
+I1 独立入口及隔离。工作台只列真实行情，模拟可看正常与场景曲线、冲击区域、逐腿风险、预算、临时调整及恢复；预览和批量无需调用大模型，批量用标准预设，真实界面及旧任务仍可用。
+I2 单次运行。冻结同源输入，经过实际网页、模型规划、Skill、网关及独立 Market、Risk、Case（仅正式非零）、Report。可查任务与异常、结果和追溯链，模拟仅匹配此前模拟数据。
+I3 核对同源 JSON、中文 Markdown、页面和文件名的模拟/降级标识。展示原因、位置、模拟持仓影响和教学预算。缺失等级留空保留可算部分，临时试算不计入标准结果。
+I4 防误用与兼容。越权提交、非法输入受控，历史只回放，真实市场仍可得同口径结果，旧真实冻结案例可复验。
+E1 以项目 .venv/Scripts/python.exe -X utf8 运行以下命令。隔离六进程和任务库，Edge 为 Playwright 驱动本机浏览器。画面仅附 DOM、布局数值及请求转录，人工观感不在验收范围。
+-m unittest discover -s tests -v
+test_catalog_preview_hedging_and_no_writes (test_m08_routes.SimulationRoutes.test_catalog_preview_hedging_and_no_writes) 
+test_degraded_archive_and_cross_snapshot_rejection (test_m08_routes.SimulationRoutes.test_degraded_archive_and_cross_snapshot_rejection) 
+test_freeze_idempotent_and_frozen_input_used_by_task (test_m08_routes.SimulationRoutes.test_freeze_idempotent_and_frozen_input_used_by_task) 
+test_regression_88_and_independent_expected_perturbation (test_m08_routes.SimulationRoutes.test_regression_88_and_independent_expected_perturbation) 
+test_reject_cross_origin_and_invalid_overrides (test_m08_routes.SimulationRoutes.test_reject_cross_origin_and_invalid_overrides) 
+--------------------------------------------------------------
+Ran 81 tests in 93.377s
+
+OK
+
+-m tools.check_t08 --verify-cases
+original_cases.json 2022-05-06 逐字段相符，正式等级=2，触发项=['rr25_change']
+original_cases.json 2022-06-06 逐字段相符，正式等级=0，触发项=[]
+cases.json 2022-05-06 逐字段相符，正式等级=2，触发项=['rr25_change']
+cases.json 2023-08-21 逐字段相符，正式等级=3，触发项=['term_spread']
+
+tools/check_m08_ui.py 真实六进程栈，未提交大模型。var/checks/m08-ui-v3/实测.json
+{"浏览器错误":[],"页面宽度":{"1366":1366,"1024":1024,"900":900,"768":768,"390":390,"320":320,"1440":1440},"模拟试算":{"左翼重度":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n超限\n一阶情景损益（元）\n-285,583.5\n预算使用率\n285.58%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 285,583.50 元，预算使用率 285.58350%，达到或超过模拟损失预算（100%）。","第5腿改为1500张":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n+16,033.53\n预算使用率\n0%\n组合 Gamma\n-5,912,879.41\n组合 Vega\n-1,187,852.87\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。\n\n相对预设组合，损益变化 +301,617.03 元 · 风控提示由“超限”变为“正常”。","切换强度仍保留临时组合":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n+16,033.53\n预算使用率\n0%\n组合 Gamma\n-5,912,879.41\n组合 Vega\n-1,187,852.87\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。\n\n相对预设组合，损益变化 +301,617.03 元 · 风控提示由“超限”变为“正常”。","恢复预设":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n超限\n一阶情景损益（元）\n-285,583.5\n预算使用率\n285.58%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 285,583.50 元，预算使用率 285.58350%，达到或超过模拟损失预算（100%）。","左翼轻度":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n-6,306.64\n预算使用率\n6.31%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 6,306.64 元，预算使用率 6.30664%，低于模拟预算提示线（80%）。","左翼中度":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n-6,616.02\n预算使用率\n6.62%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 6,616.02 元，预算使用率 6.61602%，低于模拟预算提示线（80%）。","S01":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n0\n预算使用率\n0%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。","S03":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n0\n预算使用率\n0%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。","S04":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n超限\n一阶情景损益（元）\n-475,799.02\n预算使用率\n475.8%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 475,799.02 元，预算使用率 475.79902%，达到或超过模拟损失预算（100%）。","S05":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n+49,725\n预算使用率\n0%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。","S06":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n0\n预算使用率\n0%\n组合 Gamma\n-1,904,561.56\n组合 Vega\n-1,665,597.66\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。","平移提示":"三个期限平值认购与认沽同时卖出，观察波动率普遍上升的影响。\n\n模拟风控提示\n提示\n一阶情景损益（元）\n-87,594\n预算使用率\n87.59%\n组合 Gamma\n-8,400,000\n组合 Vega\n-1,459,900\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 87,594.00 元，预算使用率 87.59400%，进入模拟预算预警区间（80% 至不足 100%）。","S07":"三个期限平值认购与认沽同时卖出，观察波动率普遍上升的影响。\n\n模拟风控提示\n提示\n一阶情景损益（元）\n-87,594\n预算使用率\n87.59%\n组合 Gamma\n-8,400,000\n组合 Vega\n-1,459,900\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 87,594.00 元，预算使用率 87.59400%，进入模拟预算预警区间（80% 至不足 100%）。","S08":"三个期限平值认购与认沽同时卖出，观察波动率普遍上升的影响。\n\n模拟风控提示\n超限\n一阶情景损益（元）\n-145,184\n预算使用率\n145.18%\n组合 Gamma\n-8,400,000\n组合 Vega\n-1,459,900\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 145,184.00 元，预算使用率 145.18400%，达到或超过模拟损失预算（100%）。","S09":"小规模双翼价差与跨期对冲，作为常态对照。\n\n模拟风控提示\n正常\n一阶情景损益（元）\n-5,087.01\n预算使用率\n5.09%\n组合 Gamma\n缺失\n组合 Vega\n4,499.93\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 5,087.01 元，预算使用率 5.08701%，低于模拟预算提示线（80%）。\n\n【降级数据】市场 Gamma 数据不完整，综合等级留空。SIM261127P2550 缺少有效的Gamma"},"文件":{"index.html":"6cfa8b9bbe32b2aea89dc94fdec7750d8e5152f26522a820a4235b75956acde8","style.css":"758536df3b28824e1b8fb2c36fa3d654899ea7a5b92f258fe45eb74f4cb91ff8","app.js":"e9a011a021232bee4d37daf28966a04b0fa85b6a2cc56f944bc529b867a1acfb","simulation.js":"19f60c3129e7c9ff69aacd84a65e650db0b2f363213aa01cbeeeae8d7b68c6df"},"说明":"空任务库、独立端口的实际服务。仅允许预览和回归请求，不提交分析，不调用外部模型。","Edge":"159.0.4402.55","真实行情":"2026-11-30 · 全快照 96 条合约","批量回归":["SIM-REG-V1 · 通过率 100% · 按冻结预设比对，误报及漏报按市场和持仓分别计数。","标准用例\n88\n通过\n88\n未通过\n0\n误报\n0\n漏报\n0"],"筛选左翼":["R10 · S02 左翼异常抬升 · 轻度\nP02 · 虚值认沽空头集中\n\t1 级 / 正常\n触发 RR25 偏斜变化\n\t1 级 / 正常\n触发 RR25 偏斜变化\n\t-6,306.64 元\n预期 -6,306.64 元\n\t\n通过","R18 · S02 左翼异常抬升 · 中度\nP02 · 虚值认沽空头集中\n\t2 级 / 正常\n触发 RR25 偏斜变化\n\t2 级 / 正常\n触发 RR25 偏斜变化\n\t-6,616.02 元\n预期 -6,616.02 元\n\t\n通过","R26 · S02 左翼异常抬升 · 重度\nP02 · 虚值认沽空头集中\n\t3 级 / 超限\n触发 IV 历史偏离、RR25 偏斜变化、局部曲率\n\t3 级 / 超限\n触发 IV 历史偏离、RR25 偏斜变化、局部曲率\n\t-285,583.5 元\n预期 -285,583.5 元\n\t\n通过"],"兼容旧服务":"无法加载模拟数据，请确认新版服务已启动。请求失败（HTTP 404）","请求":{"GET":23,"/api/simulation/preview":20,"/api/simulation/regression":1}}
+tools/check_m_ui.py 受控提交（仅模拟请求）17 条
+{"日期联动":{"日期共":1188,"月份与日完整匹配":true,"首日":"2022-01-04","末日":"2026-11-30","选中":"2022-06-06 · 全快照 136 条合约","有效保留":"06-13 → 05-13","就近匹配":"05-31 → 06-30","快照404":"禁用运行，重试成功","过期请求":"切至 6/7 后 6/6 的迟到 404 没有污染当前快照","年末缺月":["2025-12-31","2026","已选最近可用交易日 2026-11-30"],"闰日":["2024-02-29","2025","已选最近可用交易日 2025-02-28"],"模拟缺2月":["2024-02-29","2025","已选最近可用交易日 2025-03-03"]},"双目录内容":["综合期权风险分析comprehensive对单个交易日完成五项风险评估，保留全部并列触发项，并归档中文研判。适用场景综合风险判断未填写目标跨专业问题组合 Skill波动率曲面分析Greeks 与模拟持仓分析风险报告生成关联 MCP 工具获取波动率曲面执行市场风险评估检索历史风险案例 · 仅当正式等级大于 0 时检索。服务离线时保留原等级并说明原因。生成并归档风险报告输入信息交易日与数据来源行情快照引用可选的自然语言目标专业分析内容正式预警等级与并列触发项重点问题证据局限执行流程读取并锁定行情快照全量评估五项指标和模拟持仓结合问题及异常补充专业解读有预警时检索历史案例生成并归档报告输出内容综合研判五项指标模拟组合影响案例状态和可追溯报告典型提问今天的主要风险来自哪里？偏斜变化和模拟组合分别有什么异常？","波动率曲面分析surface识别 IV 偏离、RR25 变化、期限结构与局部曲率，定位异常期限及行权价。适用场景曲面形态变化两翼偏斜期限结构倒挂关联 MCP 工具获取波动率曲面执行市场风险评估输入信息当日行情快照历史基线或本次任务的 Risk 结果专业分析内容IV 稳健偏离30 天 RR25 变化期限利差水平和日变化局部曲率执行流程核对标准化节点及有效样本分解四项观测与方向标明期限和局部位置输出内容四项定级依据风险位置与方向缺失说明典型提问今天的偏斜主要来自哪一翼？期限结构是倒挂还是利差发生了突变？","执行市场风险评估risk__assess_market按本次快照和历史基线计算风险特征、模拟持仓与正式等级。所属服务risk关联 Skill综合期权风险分析波动率曲面分析Greeks 与模拟持仓分析风险报告生成输入信息任务编号（trace_id）行情引用分析范围（mode）模拟测试时使用快照内冻结的持仓及常态曲面业务功能IV 节点使用此前 60 日，至少 40 个有效观测完整 500 日分位，每个序列至少 250 个有效值五项均可评级才取最高等级并列出并列触发项标准合约敏感度与模拟敞口分开计算模拟测试逐腿核对局部冲击，单列教学预算提示及降级原因输出内容五项指标及分级模拟组合影响计算证据引用"],"默认":["deepseek","deepseek-flash","Off\nLow\nHigh\nMax","","2026-11-30 · 全快照 96 条合约"],"浏览器错误":[],"旧版任务":"行情快照\n2022-06-06 · 真实市场 · 波动率曲面\n模型配置\nDeepSeek · deepseek-flash · 档位未记录\n分析目标\n未记录"}
+tools/check_m_replay.py 既有记录的副本回放，网页勘误指保留旧版原文并附分级解释的记录。
+{"新版":{"源库":"var/checks/m-web-v3/tasks.sqlite3","前后源库SHA256":"de7a19a34f19f26b9afbe18b484646bd906332b9a401906a70397e10765663a6","服务":["case","market","report","risk","gateway","web"],"回放数":5,"网页勘误数":0,"任务提交数":0,"回放后副本行数":{"tasks":5,"trace_events":96},"浏览器脚本错误":[]},"历史":{"源库":"var/tasks.sqlite3","前后源库SHA256":"416f7b95168d60aef74ef20549136f98d9518cdbe1900d8cdd26783717897df4","服务":["case","market","report","risk","gateway","web"],"回放数":20,"网页勘误数":2,"任务提交数":0,"回放后副本行数":{"tasks":20,"trace_events":362},"浏览器脚本错误":[]}}
+E2 独立库 var/checks/m08-web-v1。-m tools.check_m08 var/checks/m08-web-v1 --live，实际 5 笔均使用已配置 DeepSeek。strong 由 Edge 点击默认 S02 重度 P02 运行模拟分析，另四笔由测试程序走同一 Web API，均走真实模型与服务。样式断点单行微调后去掉 --live 再执行，仅复查原任务、下载与页面展示。两轮 HTML/JS 一致。以下分别为 submit.json、result.json 与最终 replay.json 选摘。
+{"errors":[],"posts":["/api/simulation/preview","/api/simulation/snapshot","/api/tasks"],"files":{"index.html":"6cfa8b9bbe32b2aea89dc94fdec7750d8e5152f26522a820a4235b75956acde8","app.js":"e9a011a021232bee4d37daf28966a04b0fa85b6a2cc56f944bc529b867a1acfb","simulation.js":"19f60c3129e7c9ff69aacd84a65e650db0b2f363213aa01cbeeeae8d7b68c6df","style.css":"03df748710ca2d2f87e6ff72e94394eb5414ff92b59cfc434db1e7573f7528f2"},"views":{},"edge":"159.0.4402.55","initial":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n超限\n一阶情景损益（元）\n-285,583.5\n预算使用率\n285.58%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 285,583.50 元，预算使用率 285.58350%，达到或超过模拟损失预算（100%）。"}
+{"processes":{"case":41288,"market":38668,"report":12628,"risk":14916,"gateway":26992,"web":39348},"checks":{"strong":{"trace":"web-c79f8eb316bc41c585fcf3e098635c0e","snapshot":"mkt-simulated-20261113-272e544ca4a7a88710da57665b9738e5ad153dc4ca2a1a6f9fe33bb683a475c0","source":"simulated","report_path":"reports/dd1c7132310b8e4295a4ae03dbd46c9127a0beeb066b0f655656c423a529bde8/report.json","status":"completed","model":"deepseek-flash","effort":"high","tools":[["market","ok"],["risk","ok"],["case","ok"],["report","ok"]],"skills":{"comprehensive":"默认综合评估","report":"默认报告归档","portfolio":"模拟预警测试 · 逐腿损益与风险预算","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},"case":"matched","simulation":{"check":{"actual":{"level":3,"scenario_pnl":-285583.497954441,"status":"breach","triggers":["iv_deviation","rr25_change","curvature"]},"degraded":false,"errors":[],"expected":{"level":3,"scenario_pnl":-285583.5,"status":"breach","triggers":["iv_deviation","rr25_change","curvature"]},"id":"R26","passed":true,"portfolio":"P02","portfolio_name":"虚值认沽空头集中","scenario":"S02","scenario_name":"左翼异常抬升","strength":"strong","suite":"SIM-REG-V1"},"custom":false,"degraded":false,"label":"【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中","portfolio":"P02","portfolio_name":"虚值认沽空头集中","scenario":"S02","scenario_name":"左翼异常抬升","source":"simulated","strength":"strong","version":"SIM-INPUT-V1"},"position_status":"breach","pnl":-285583.497954441,"grade":3,"triggers":["iv_deviation","rr25_change","curvature"],"quality":[],"feature_hash":"f70d24b1a4f9b248b7fbfda900c3c0425b6551d7d4e1645fd63cdc0246aa1cff","md_sha256":"c087db0383292056473c7903efa599e12b580f8988925c21c988bab3c2b1584a","json_sha256":"ade4c8d0aa8ca046562ef395f94ab5e874cfcd9c8eadd3ad24d42cefb036874d"},"missing":{"trace":"web-69c018b9bc9a4be3b67d67dc6d597dd5","snapshot":"mkt-simulated-20261113-c577ecd734d08bddb59685a972d432fa41bda9341703e6c461cc7f334a1232d9","source":"simulated","report_path":"reports/ca47d9ddc8d0bbf5fd40a12587c990f58451f8f5d65765188748788f801f72b9/report.json","status":"partial","model":"deepseek-flash","effort":"low","tools":[["market","ok"],["risk","ok"],["report","ok"]],"skills":{"comprehensive":"默认综合评估","report":"默认报告归档","portfolio":"模拟预警测试 · 逐腿损益与风险预算","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},"case":"unevaluable","simulation":{"check":{"actual":{"level":null,"scenario_pnl":-5087.005368832102,"status":"normal","triggers":[]},"degraded":true,"errors":[],"expected":{"level":null,"scenario_pnl":-5087.01,"status":"normal","triggers":[]},"id":"R81","passed":true,"portfolio":"P01","portfolio_name":"均衡持仓","scenario":"S09","scenario_name":"数据缺失","strength":"standard","suite":"SIM-REG-V1"},"custom":false,"degraded":true,"label":"【模拟测试】【降级数据】数据缺失 · 【模拟持仓】均衡持仓","portfolio":"P01","portfolio_name":"均衡持仓","scenario":"S09","scenario_name":"数据缺失","source":"simulated","strength":"standard","version":"SIM-INPUT-V1"},"position_status":"normal","pnl":-5087.005368832102,"grade":null,"triggers":[],"quality":["missing_concentration"],"feature_hash":"f6e7cc42e5e521dafc7a1963ba031b2dfbd6a777b460083b7d21206b55dcf63d","md_sha256":"80f0032037a6a630e8637877262c51d3fc2e862a59f18bc5585913c7f50ee58f","json_sha256":"652cf8ff955d559c4984be3936692c3112c24e2e4b536b7cc9043c09e0f0dc82"},"normal":{"trace":"web-92326aa91a05442185c6fc6a48492708","snapshot":"mkt-simulated-20261113-5794a93a9c20045d554af657d63f48aca0b4c999a307c7d3a7c970e8ffac705d","source":"simulated","report_path":"reports/57192f65d3bdf45364644a95912b20b026a96dd1de2f48525251b6864631fbc2/report.json","status":"completed","model":"deepseek-flash","effort":"low","tools":[["market","ok"],["risk","ok"],["report","ok"]],"skills":{"comprehensive":"默认综合评估","report":"默认报告归档","portfolio":"模拟预警测试 · 逐腿损益与风险预算"},"case":"no_alert","simulation":{"check":{"actual":{"level":0,"scenario_pnl":0.0,"status":"normal","triggers":[]},"degraded":false,"errors":[],"expected":{"level":0,"scenario_pnl":0.0,"status":"normal","triggers":[]},"id":"R01","passed":true,"portfolio":"P01","portfolio_name":"均衡持仓","scenario":"S01","scenario_name":"正常市场","strength":"standard","suite":"SIM-REG-V1"},"custom":false,"degraded":false,"label":"【模拟测试】正常市场 · 【模拟持仓】均衡持仓","portfolio":"P01","portfolio_name":"均衡持仓","scenario":"S01","scenario_name":"正常市场","source":"simulated","strength":"standard","version":"SIM-INPUT-V1"},"position_status":"normal","pnl":0.0,"grade":0,"triggers":[],"quality":[],"feature_hash":"6f0320755bbbf666a96548642e1399fbee737ebfcfb64e12a8cbe468327d03f3","md_sha256":"2468594ce7271bdacc7b497ccc2e0671203cc62d7e0fcc15ad96c563af36c7a8","json_sha256":"8976bcb00d999f838a0d5c7b36ac52f86349e0d72c39869284161b9d8c6be278"},"hedge":{"trace":"web-63d97b65bae548568733c397d6677fa4","snapshot":"mkt-simulated-20261113-9a381a2d9219454ea4cce484035a02e9a79b275d3042666ef271b9d945ae0b81","source":"simulated","report_path":"reports/6293f16d10a9af3ba8027b8f50ab90ca8efa40db1ce8038ad1f37a5076ee4732/report.json","status":"completed","model":"deepseek-flash","effort":"low","tools":[["market","ok"],["risk","ok"],["case","ok"],["report","ok"]],"skills":{"comprehensive":"默认综合评估","report":"默认报告归档","portfolio":"模拟预警测试 · 逐腿损益与风险预算、用户分析目标","surface":"用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},"case":"matched","simulation":{"check":null,"custom":true,"degraded":false,"label":"【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中（临时试算）","portfolio":"P02","portfolio_name":"虚值认沽空头集中","scenario":"S02","scenario_name":"左翼异常抬升","source":"simulated","strength":"strong","version":"SIM-INPUT-V1"},"position_status":"normal","pnl":16033.53336521337,"grade":3,"triggers":["iv_deviation","rr25_change","curvature"],"quality":[],"feature_hash":"f70d24b1a4f9b248b7fbfda900c3c0425b6551d7d4e1645fd63cdc0246aa1cff","md_sha256":"e3070ad5942a12f4f0257430b255d3a096b23f47e433fec6c0a0982935609832","json_sha256":"f9d05f69ae42e1ee44049b90a2050d60ced2d8654c67b6078ad33435bce73937"},"real":{"trace":"web-cd5c57b0460e4a50aeb5224d3ea56f26","snapshot":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","source":"real","report_path":"reports/4b8950be019336356732894ca87ffd5c696556cbc5d17815059dafa61104bab1/report.json","status":"completed","model":"deepseek-flash","effort":"low","tools":[["market","ok"],["risk","ok"],["case","ok"],["report","ok"]],"skills":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"},"case":"matched","simulation":null,"position_status":null,"pnl":null,"grade":3,"triggers":["rr25_change"],"quality":[],"feature_hash":"b5dfe8873366c725bef277e5702da22e18b5bf8af0d61446e51896d89d8161db","md_sha256":"e90155b76356af5e685a255d44b964a46900c28b13ae9b7077dc4c215dc04163","json_sha256":"5ea5fe17f3c29a66e10f3667fd754d1006a216a83a1c028e647c7714ba26a287"}},"passed":true}
+{"errors":[],"posts":["/api/simulation/preview"],"files":{"index.html":"6cfa8b9bbe32b2aea89dc94fdec7750d8e5152f26522a820a4235b75956acde8","app.js":"e9a011a021232bee4d37daf28966a04b0fa85b6a2cc56f944bc529b867a1acfb","simulation.js":"19f60c3129e7c9ff69aacd84a65e650db0b2f363213aa01cbeeeae8d7b68c6df","style.css":"758536df3b28824e1b8fb2c36fa3d654899ea7a5b92f258fe45eb74f4cb91ff8"},"edge":"159.0.4402.55","initial":"认沽空头集中在 30 天左翼，低行权价买入部分保护。\n\n模拟风控提示\n超限\n一阶情景损益（元）\n-285,583.5\n预算使用率\n285.58%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 285,583.50 元，预算使用率 285.58350%，达到或超过模拟损失预算（100%）。"}
+回放 strong
+{"task-details":"行情快照\n2026-11-13 · 【模拟测试】 · S02 · 左翼异常抬升 · 重度 · P02 · 虚值认沽空头集中\n模型配置\nDeepSeek · deepseek-flash · High\n接口返回模型\ndeepseek-flash\n分析目标\n默认综合分析\n意图识别\n模拟市场与持仓联动测试\n分析重点\nGreeks 与模拟持仓分析、波动率曲面分析","skills":"综合预警 Skill · 默认综合评估\n报告 Skill · 默认报告归档\n模拟持仓 Skill · 模拟预警测试 · 逐腿损益与风险预算\n波动率曲面 Skill · 单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率","events":"14:38:25\n加载技能\n已加载\n综合预警\n14:38:25\n加载技能\n已加载\n报告\n14:38:25\n加载技能\n已加载\n模拟持仓\n14:38:25\n意图识别\n已校验\n模拟市场与持仓联动测试\n14:38:29\n规划\n已校验\ndeepseek-flash，共 4 步\n14:38:29\n执行步骤 · 获取波动率曲面\n运行中\nmarket__get_iv_surface\n14:38:29\n网关调用 · 获取波动率曲面\n成功\nmarket 服务 · market__get_iv_surface · 读取 50ETF 期权合约 56 条。 · 32 ms\n14:38:29\n执行步骤 · 获取波动率曲面\n成功\nmarket__get_iv_surface · 读取 50ETF 期权合约 56 条。\n14:38:29\n执行步骤 · 执行市场风险评估\n运行中\nrisk__assess_market\n14:38:30\n网关调用 · 执行市场风险评估\n成功\nrisk 服务 · risk__assess_market · 【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中 · 市场预警等级为 3 级。 · 766 ms\n14:38:30\n加载技能\n已加载\n波动率曲面\n14:38:30\n执行步骤 · 执行市场风险评估\n成功\nrisk__assess_market · 【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中 · 市场预警等级为 3 级。\n14:38:30\n执行步骤 · 检索历史风险案例\n运行中\ncase__search_cases\n14:38:30\n网关调用 · 检索历史风险案例\n成功\ncase 服务 · case__search_cases · 匹配历史事件 3 个。 · 47 ms\n14:38:30\n执行步骤 · 检索历史风险案例\n成功\ncase__search_cases · 匹配历史事件 3 个。\n14:38:36\n报告解读\n成功\n已附一句模型定性解读。 · 5786 ms\n14:38:36\n执行步骤 · 生成并归档风险报告\n运行中\nreport__save_report\n14:38:36\n网关调用 · 生成并归档风险报告\n成功\nreport 服务 · report__save_report · 已归档中文风险报告。 · 31 ms\n14:38:36\n执行步骤 · 生成并归档风险报告\n成功\nreport__save_report · 已归档中文风险报告。\n14:38:36\n任务\n已完成\n任务已完成。","risk-level":"3 级","triggers":"触发项 · IV 历史偏离、RR25 偏斜变化、局部曲率","case-status":"已匹配","sim-impact":"模拟持仓影响评估 · S02 · 左翼异常抬升 · 重度 · P02 · 虚值认沽空头集中\n模拟风控提示\n超限\n一阶情景损益（元）\n-285,583.5\n预算使用率\n285.58%\n组合 Gamma\n-15,871,346.3\n组合 Vega\n-3,701,328.13\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 285,583.50 元，预算使用率 285.58350%，达到或超过模拟损失预算（100%）。\n查看本次任务的模拟持仓明细\n按期限与行权价查看风险贡献\n标准用例验证\n模拟场景与持仓\t预期市场 / 持仓\t实际市场 / 持仓\t情景损益\t验证\nR26 · S02 左翼异常抬升 · 重度\nP02 · 虚值认沽空头集中\n\t3 级 / 超限\n触发 IV 历史偏离、RR25 偏斜变化、局部曲率\n\t3 级 / 超限\n触发 IV 历史偏离、RR25 偏斜变化、局部曲率\n\t-285,583.5 元\n预期 -285,583.5 元\n\t\n通过","result-meta":"2026-11-13 · 【模拟测试】 · S02 · 左翼异常抬升 · 重度 · P02 · 虚值认沽空头集中 · DeepSeek · deepseek-flash · High · 已完成 · 报告已归档"}
+回放 missing
+{"risk-level":"不可评估","triggers":"触发项 · 正式等级留空","case-status":"无正式等级","sim-impact":"模拟持仓影响评估 · S09 · 数据缺失 · P01 · 均衡持仓\n模拟风控提示\n正常\n一阶情景损益（元）\n-5,087.01\n预算使用率\n5.09%\n组合 Gamma\n缺失\n组合 Vega\n4,499.93\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 5,087.01 元，预算使用率 5.08701%，低于模拟预算提示线（80%）。\n\n【降级数据】市场 Gamma 数据不完整，综合等级留空。SIM261127P2550 缺少有效的Gamma\n\n查看本次任务的模拟持仓明细\n按期限与行权价查看风险贡献\n标准用例验证\n模拟场景与持仓\t预期市场 / 持仓\t实际市场 / 持仓\t情景损益\t验证\nR81 · S09 数据缺失\nP01 · 均衡持仓\n【降级数据】\n\t留空 / 正常\n触发 无\n\t留空 / 正常\n触发 无\n\t-5,087.01 元\n预期 -5,087.01 元\n\t\n通过","result-meta":"2026-11-13 · 【模拟测试】 · S09 · 数据缺失 · P01 · 均衡持仓 · 【降级数据】 · DeepSeek · deepseek-flash · Low · 部分完成 · 报告已归档"}
+回放 normal
+{"risk-level":"0 级","triggers":"触发项 · 无","case-status":"无预警","sim-impact":"模拟持仓影响评估 · S01 · 正常市场 · P01 · 均衡持仓\n模拟风控提示\n正常\n一阶情景损益（元）\n0\n预算使用率\n0%\n组合 Gamma\n17,639.51\n组合 Vega\n4,499.93\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。\n查看本次任务的模拟持仓明细\n按期限与行权价查看风险贡献\n标准用例验证\n模拟场景与持仓\t预期市场 / 持仓\t实际市场 / 持仓\t情景损益\t验证\nR01 · S01 正常市场\nP01 · 均衡持仓\n\t0 级 / 正常\n触发 无\n\t0 级 / 正常\n触发 无\n\t0 元\n预期 0 元\n\t\n通过","result-meta":"2026-11-13 · 【模拟测试】 · S01 · 正常市场 · P01 · 均衡持仓 · DeepSeek · deepseek-flash · Low · 已完成 · 报告已归档"}
+回放 hedge
+{"risk-level":"3 级","triggers":"触发项 · IV 历史偏离、RR25 偏斜变化、局部曲率","case-status":"已匹配","sim-impact":"模拟持仓影响评估 · S02 · 左翼异常抬升 · 重度 · P02 · 虚值认沽空头集中 · 临时副本\n模拟风控提示\n正常\n一阶情景损益（元）\n+16,033.53\n预算使用率\n0%\n组合 Gamma\n-5,912,879.41\n组合 Vega\n-1,187,852.87\n教学预算 100,000 元 · 80% 提示，100% 超限\n模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。\n查看本次任务的模拟持仓明细\n按期限与行权价查看风险贡献\n\n临时试算不计入标准回归。","result-meta":"2026-11-13 · 【模拟测试】 · S02 · 左翼异常抬升 · 重度 · P02 · 虚值认沽空头集中 · 临时副本 · DeepSeek · deepseek-flash · Low · 已完成 · 报告已归档"}
+回放 real
+{"risk-level":"3 级","triggers":"触发项 · RR25 偏斜变化","case-status":"已匹配","sim-impact":"","result-meta":"2026-11-27 · 真实市场 · DeepSeek · deepseek-flash · Low · 已完成 · 报告已归档"}
+E3 由 result.json 的各 report_path 定位。以下摘录原报告。
+strong JSON
+{"evidence_ref":"71af028bd1058f93cb4a1fc81cf2314f26def22fcbc011b7e9e94c0f2b5d5668","trace_id":"web-c79f8eb316bc41c585fcf3e098635c0e","alert_level":3,"triggers":["iv_deviation","rr25_change","curvature"],"source":"simulated","as_of":"2026-11-13","summary":"【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中 · 市场预警等级为 3 级。","case":[["2026-10-26","mkt-simulated-20261026-","curvature","bump"],["2026-10-06","mkt-simulated-20261006-","curvature","bump"],["2026-09-15","mkt-simulated-20260915-","rr25_change","put_wing"]],"calls":[{"actual_model":"deepseek-flash","input_tokens":1584,"latency_ms":4391,"model":"deepseek-flash","output_tokens":305,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":219,"stage":"规划","total_tokens":1889},{"actual_model":"deepseek-flash","input_tokens":1368,"latency_ms":5752,"model":"deepseek-flash","output_tokens":825,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":774,"stage":"报告解读","total_tokens":2193}],"status":"breach","gamma":-15871346.298567243,"pnl":-285583.497954441,"scenario_label":"【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中"}
+{"base_iv":0.1911293537984122,"bucket":"≤45D / 0.97≤K/S≤1.03","contract_id":"SIM261127P2910","days":14,"expiry":"2026-11-27","gamma":-3062182.994108596,"iv":0.1911293537984122,"iv_shock":0.0,"multiplier":10000,"quantity":-300,"scenario_pnl":-0.0,"side":"P","strike":2.91,"vega":-593881.4209627941}
+# 【模拟测试】50ETF 期权风险分析
+
+2026-11-13 · 模拟场景 · 3 级
+
+【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中 · 市场预警等级为 3 级。
+
+## 触发依据
+
+触发项：IV 历史偏离、RR25 偏斜变化、局部曲率
+
+## 分级口径
+
+IV 节点取此前 60 个交易日，至少 40 个有效观测且 MAD 非零。五项分位取此前完整 500 个交易日，每条序列至少 250 个有效观测。缺失不补零，不从窗外递补。历史分位只计严格小于当日比较值的观测。
+90%、95%、99% 为单项分级下限。五项均有等级才取最高值，保留并列非零触发项。单项 99% 阈值不代表综合 3 级预警率为 1%。
+本次分位窗口 2024-12-13 至 2026-11-12，共 500 个交易日。
+
+## 指标明细
+
+- Gamma／Vega 截面集中度：0.252164，等级 0，位置 46–90D / 0.97≤K/S≤1.03。
+  指标强度分位 0.00%，历史有效观测 500 个。
+- 局部曲率：0.0734466，等级 3，位置 {"contracts": ["SIM261213P2760", "SIM261213P2910", "SIM261213P3000"], "dte": 30, "expiry": "2026-12-13", "neighbor_estimate": 0.2425007745240183, "side": "P", "signed_residual": 0.07344657508759456, "strike": 2.91, "strikes": [2.76, 2.91, 3.0]}。
+  指标强度分位 99.80%，历史有效观测 500 个。
+- IV 历史偏离：28.4539，等级 3，位置 {"contracts": ["SIM261213P2760"], "grid_observations": 60, "iv": 0.321661137515266, "mad": 0.0027627500044112574, "median": 0.205112421126593, "node": "put25", "tenor_days": 30}。
+  指标强度分位 99.20%，历史有效观测 500 个。
+- RR25 偏斜变化：-0.118875，等级 3，位置 {"call_contracts": ["SIM261213C3210"], "call_iv": 0.20123253819497305, "current_rr25": -0.12042859932029293, "previous_call_contracts": ["SIM261212C3210"], "previous_call_iv": 0.19998694667435415, "previous_day": "2026-11-12", "previous_put_contracts": ["SIM261212P2760"], "previous_put_iv": 0.20154085885419776, "previous_rr25": -0.0015539121798436029, "put_contracts": ["SIM261213P2760"], "put_iv": 0.321661137515266, "tenor_days": 30}。
+  指标强度分位 99.20%，历史有效观测 500 个。
+- 期限结构：-0.00899667，等级 0，位置 {"contracts": ["SIM261213C3000", "SIM261213P3000", "SIM270112C3000", "SIM270112P3000"], "long_atm_iv": 0.20371074628388258, "long_days": 60, "short_atm_iv": 0.19471407445177874, "short_days": 30}。
+  利差日变化幅度分位 6.80%，历史有效观测 500 个。
+
+标准合约敏感度分布。每个标准 M 合约计一次，分别计算各桶绝对 Gamma、Vega 在全截面中的占比。
+当日共 56 个合约，标准合约 56 个，其中有效 56 个；已剔除调整合约 0 个。
+- Gamma 峰值占比 25.07%，区域为 46–90D / 0.97≤K/S≤1.03，含 12 个合约。
+- Vega 峰值占比 25.22%，区域为 46–90D / 0.97≤K/S≤1.03，含 12 个合约。
+
+## 案例检索
+
+已匹配。已检索到相似案例。
+- 2026-10-26，局部曲率，方向 bump，分位距离 0.002。
+- 2026-10-06，局部曲率，方向 bump，分位距离 0.002。
+- 2026-09-15，RR25 偏斜变化，方向 put_wing，分位距离 0.002。
+
+## 模拟持仓及情景损益
+
+【模拟持仓】按各合约当前 IV 减正常 IV 估算一阶 Vega 损益。Gamma 单列，未计标的价格、时间及高阶效应。教学预算仅用于本次模拟。
+组合 Gamma：-1.58713e+07。组合 Vega：-3.70133e+06。
+一阶情景损益（元）：-285,583.50。
+
+## 【模拟测试】局部波动率冲击与持仓影响
+
+【模拟数据】S02 左翼异常抬升（重度） · 【模拟持仓】P02 虚值认沽空头集中 · 标准预设。
+模拟持仓状态为 **超限**。模拟净损失 285,583.50 元，预算使用率 285.58350%，达到或超过模拟损失预算（100%）。
+教学本金 10,000,000 元，单次损失预算 1%（100,000 元）。使用率达到 80% 提示，达到 100% 超限。预算只比较模拟净损失，独立于市场分级。Gamma 单列，不计入一阶波动率损益。
+测试输入版本 SIM-INPUT-V1，教学规则 SIM-PNL-V1。案例只在同源模拟历史中检索。
+标准用例 SIM-REG-V1 / R26，比对通过。预期市场等级 3 级，持仓状态超限，模拟损益 -285,583.50 元。
+
+### 分区域持仓归因
+
+占比按持仓腿的绝对贡献计算，与标准合约截面占比分列。
+- 46–90D / 0.97≤K/S≤1.03，1 笔，Gamma 占比 5.92%，Vega 占比 5.01%，模拟损益 0 元。
+- 46–90D / K/S<0.97，1 笔，Gamma 占比 14.90%，Vega 占比 18.22%，模拟损益 0 元。
+- ≤45D / 0.97≤K/S≤1.03，2 笔，Gamma 占比 38.84%，Vega 占比 34.60%，模拟损益 -157508 元。
+- ≤45D / K/S<0.97，2 笔，Gamma 占比 40.33%，Vega 占比 42.17%，模拟损益 -128076 元。
+
+### 逐腿局部冲击
+
+按绝对损益排序的主要贡献合约为 SIM261213P2760、SIM261213P2910、SIM261213P2550。
+
+| 模拟合约 | 剩余天数 | 行权价 | 张数 | 乘数 | 正常 IV | 场景 IV | 变化（百分点） | Gamma | Vega | 损益（元） |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SIM261127P2910 | 14 | 2.91 | -300 | 10000 | 19.11294% | 19.11294% | +0.00000 | -3062182.9941 | -593881.4210 | -0.00 |
+| SIM261213P2760 | 30 | 2.76 | -800 | 10000 | 20.16611% | 32.16611% | +12.00000 | -7049609.3595 | -1695668.4563 | -203480.21 |
+| SIM261213P2910 | 30 | 2.91 | -600 | 10000 | 19.59473% | 31.59473% | +12.00000 | -6124365.9882 | -1312562.8419 | -157507.54 |
+| SIM270112P2760 | 60 | 2.76 | -400 | 10000 | 21.06078% | 21.06078% | +0.00000 | -3524804.6798 | -1003834.2281 | -0.00 |
+| SIM261213P2550 | 30 | 2.55 | 300 | 10000 | 21.48535% | 33.48535% | +12.00000 | 2489616.7231 | 628368.8152 | 75404.26 |
+| SIM270112C3000 | 60 | 3.0 | 100 | 10000 | 20.34703% | 20.34703% | +0.00000 | 1400000.0000 | 276250.0000 | 0.00 |
+
+## 分析重点
+
+模拟市场与持仓联动测试
+
+### Greeks 与模拟持仓分析
+
+以下区域按标准合约绝对敏感度统计，无法据此推断市场实际持仓。
+Gamma 峰值占比 25.07033%，位于 46–90D / 0.97≤K/S≤1.03。
+Vega 峰值占比 25.21637%，位于 46–90D / 0.97≤K/S≤1.03。
+模拟组合 Gamma 为 -15871346.29857，Vega 为 -3701328.13206。
+【模拟持仓】虚值认沽空头集中 · 超限。模拟净损失 285,583.50 元，预算使用率 285.58350%，达到或超过模拟损失预算（100%）。
+30 天、行权价 2.76 元认沽（-800 张），局部 IV 变化 +12.00000 个百分点，模拟损益 -203,480.21 元。
+30 天、行权价 2.91 元认沽（-600 张），局部 IV 变化 +12.00000 个百分点，模拟损益 -157,507.54 元。
+30 天、行权价 2.55 元认沽（300 张），局部 IV 变化 +12.00000 个百分点，模拟损益 +75,404.26 元。
+
+### 波动率曲面分析
+
+IV 最大绝对偏离位于 30 天25Δ 认沽，有符号稳健 Z 为 28.45391。
+30 天 RR25 日变化为 -11.88747 个 IV 百分点，认沽翼相对走强。
+30 天减 60 天平值利差为 -0.89967 个 IV 百分点（远期升水），日变化为 -0.00744 个 IV 百分点。按利差日变化定级，历史分位 6.8%。
+局部凸起位于 2026-12-13、行权价 2.91，偏离幅度为 7.34466 个 IV 百分点。
+
+## 模型与调用
+
+厂商 deepseek，请求模型 deepseek-flash，推理档位 high。
+共 4082 tokens，模型调用共 10143 ms。
+- 规划，接口返回模型 deepseek-flash，1889 tokens，4391 ms。
+- 报告解读，接口返回模型 deepseek-flash，2193 tokens，5752 ms。
+- comprehensive · 默认综合评估
+- report · 默认报告归档
+- portfolio · 模拟预警测试 · 逐腿损益与风险预算
+- surface · 单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率
+
+## 模型解释
+
+2026-11-13 模拟市场截面，正式预警等级为3级。触发项为IV 历史偏离、RR25 偏斜变化、局部曲率。IV 历史偏离为 +28.45391 个稳健标准差，历史强度为第99.2百分位（高于历史中位数）。RR25 偏斜变化为 -11.88747 个 IV 百分点，历史强度为第99.2百分位（偏向认沽翼）。局部曲率为 7.34466 个 IV 百分点，历史强度为第99.8百分位（局部凸起）。
+
+模型解读：IV 高于历史中位数、RR25 偏向认沽翼且局部曲率呈凸起，说明期权整体波动率定价偏高、认沽翼相对认购翼更强，部分行权价波动率相对相邻点位抬升。
+
+## 数据与追溯
+
+质量标记：无
+数据来源：【模拟数据】50ETF 确定性教学行情
+规则版本：50etf-daily-v4
+模型：deepseek-flash
+任务编号：web-c79f8eb316bc41c585fcf3e098635c0e
+输入快照：mkt-simulated-20261113-272e544ca4a7a88710da57665b9738e5ad153dc4ca2a1a6f9fe33bb683a475c0
+计算证据：71af028bd1058f93cb4a1fc81cf2314f26def22fcbc011b7e9e94c0f2b5d5668
+
+missing JSON
+{"evidence_ref":"6b82b1b04d59d8be3991c1269610b79b0765221c1c1ef7dd652f29549faabb40","trace_id":"web-69c018b9bc9a4be3b67d67dc6d597dd5","alert_level":null,"triggers":[],"source":"simulated","as_of":"2026-11-13","summary":"【模拟测试】【降级数据】数据缺失 · 【模拟持仓】均衡持仓 · 关键指标或历史基线不足，正式等级留空。","case":[],"calls":[{"actual_model":"deepseek-flash","input_tokens":1584,"latency_ms":2325,"model":"deepseek-flash","output_tokens":169,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":83,"stage":"规划","total_tokens":1753},{"actual_model":"deepseek-flash","input_tokens":1316,"latency_ms":2383,"model":"deepseek-flash","output_tokens":271,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":248,"stage":"报告解读","total_tokens":1587}],"status":"normal","gamma":null,"pnl":-5087.005368832102,"scenario_label":"【模拟测试】【降级数据】数据缺失 · 【模拟持仓】均衡持仓"}
+# 【模拟测试】【降级数据】50ETF 期权风险分析
+
+2026-11-13 · 模拟场景 · 不可评估
+
+【模拟测试】【降级数据】数据缺失 · 【模拟持仓】均衡持仓 · 关键指标或历史基线不足，正式等级留空。
+一阶情景损益（元）：-5,087.01。
+模拟持仓状态为 **正常**。模拟净损失 5,087.01 元，预算使用率 5.08701%，低于模拟预算提示线（80%）。
+【降级数据】部分数据不足，不以零替代缺失值。标准合约 Gamma 缺失，截面集中度及正式市场等级留空。
+标准用例 SIM-REG-V1 / R81，比对通过。预期市场等级 留空，持仓状态正常，模拟损益 -5,087.01 元。
+| SIM261127P2550 | 14 | 2.55 | 10 | 10000 | 21.00355% | 21.00355% | +0.00000 | 缺失 | 18865.6272 | 0.00 |
+【降级数据】SIM261127P2550 缺少有效的Gamma
+2026-11-13 模拟市场截面，正式等级不可评估。质量标记为 missing_concentration。
+质量标记：missing_concentration
+任务编号：web-69c018b9bc9a4be3b67d67dc6d597dd5
+hedge JSON
+{"evidence_ref":"ddd8f286dd27eb212e92b6520d18e3210a4d21bcda7db5b8b6bca7712b1e7bd5","trace_id":"web-63d97b65bae548568733c397d6677fa4","alert_level":3,"triggers":["iv_deviation","rr25_change","curvature"],"source":"simulated","as_of":"2026-11-13","summary":"【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中（临时试算） · 市场预警等级为 3 级。","case":[["2026-10-26","mkt-simulated-20261026-","curvature","bump"],["2026-10-06","mkt-simulated-20261006-","curvature","bump"],["2026-09-15","mkt-simulated-20260915-","rr25_change","put_wing"]],"calls":[{"actual_model":"deepseek-flash","input_tokens":234,"latency_ms":2857,"model":"deepseek-flash","output_tokens":133,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":127,"stage":"意图识别","total_tokens":367},{"actual_model":"deepseek-flash","input_tokens":1955,"latency_ms":2142,"model":"deepseek-flash","output_tokens":178,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":92,"stage":"规划","total_tokens":2133},{"actual_model":"deepseek-flash","input_tokens":1374,"latency_ms":3812,"model":"deepseek-flash","output_tokens":386,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":337,"stage":"报告解读","total_tokens":1760}],"status":"normal","gamma":-5912879.406318622,"pnl":16033.53336521337,"scenario_label":"【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中（临时试算）"}
+# 【模拟测试】50ETF 期权风险分析
+
+2026-11-13 · 模拟场景 · 3 级
+
+【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中（临时试算） · 市场预警等级为 3 级。
+一阶情景损益（元）：16,033.53。
+【模拟数据】S02 左翼异常抬升（重度） · 【模拟持仓】P02 虚值认沽空头集中 · 临时试算，未计入标准回归。
+模拟持仓状态为 **正常**。模拟净损失 0.00 元，预算使用率 0.00000%，低于模拟预算提示线（80%）。
+质量标记：无
+任务编号：web-63d97b65bae548568733c397d6677fa4
+normal JSON
+{"evidence_ref":"c458735f4f90c9dbbaae2c6a885e5ac06f1ad86274516c91b87094cb91261443","trace_id":"web-92326aa91a05442185c6fc6a48492708","alert_level":0,"triggers":[],"source":"simulated","as_of":"2026-11-13","summary":"【模拟测试】正常市场 · 【模拟持仓】均衡持仓 · 市场预警等级为 0 级。","case":[],"calls":[{"actual_model":"deepseek-flash","input_tokens":1584,"latency_ms":2311,"model":"deepseek-flash","output_tokens":169,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":83,"stage":"规划","total_tokens":1753},{"actual_model":"deepseek-flash","input_tokens":910,"latency_ms":2960,"model":"deepseek-flash","output_tokens":270,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":243,"stage":"报告解读","total_tokens":1180}],"status":"normal","gamma":17639.51316792969,"pnl":0.0,"scenario_label":"【模拟测试】正常市场 · 【模拟持仓】均衡持仓"}
+real JSON
+{"evidence_ref":"fb035cba8f6185b16041bd71cd582d7cd63269f4dd6ad341990a3a82c4c00b60","trace_id":"web-cd5c57b0460e4a50aeb5224d3ea56f26","alert_level":3,"triggers":["rr25_change"],"source":"real","as_of":"2026-11-27","summary":"市场预警等级为 3 级。","case":[["2026-11-02","mkt-real-20261102-8155a","rr25_change","call_wing"]],"calls":[{"actual_model":"deepseek-flash","input_tokens":1128,"latency_ms":2318,"model":"deepseek-flash","output_tokens":154,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":68,"stage":"规划","total_tokens":1282},{"actual_model":"deepseek-flash","input_tokens":898,"latency_ms":3970,"model":"deepseek-flash","output_tokens":368,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":335,"stage":"报告解读","total_tokens":1266}],"status":null,"gamma":39930.0,"pnl":null,"scenario_label":null}
+E4 复测脚本与相关实现摘录。区间为行号。
+
+tools/check_m08.py SHA256 a3966a0347999caa00659e4026bb8c52fb6310972cf521e3f43d0a26d54f10ea
+[15-136]
+
+def write(path, doc):
+    path.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def browser_test(url, out, submit):
+    from playwright.sync_api import sync_playwright
+    proof = {"errors": [], "posts": [], "files": {}, "views": {}}
+    tasks = json.loads((out / "tasks.json").read_bytes())
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="msedge", headless=True)
+        proof["edge"] = browser.version
+        page = browser.new_page(viewport={"width":1440, "height":920}, reduced_motion="reduce")
+        page.set_default_timeout(30000)
+        page.on("pageerror", lambda err: proof["errors"].append(str(err)))
+        page.on("request", lambda req: proof["posts"].append(req.url[len(url):]) if req.method=="POST" else None)
+        page.goto(url, wait_until="networkidle",timeout=60000)
+        ids = page.locator
+        for file in ["index.html", "app.js", "simulation.js", "style.css"]:
+            raw=page.request.get(url+("/" if file=="index.html" else "/static/"+file)).body()
+            assert raw==(ROOT/"riskapp/static"/file).read_bytes()
+            proof["files"][file]=hashlib.sha256(raw).hexdigest()
+        ids("#sim-link").click()
+        ids("#sim-preview").wait_for()
+        page.wait_for_function("!document.getElementById('start-task').disabled")
+        assert [ids("#sim-"+k).input_value() for k in ("scenario","strength","portfolio")]==["S02","strong","P02"]
+        proof["initial"] = ids("#sim-preview").inner_text()
+        assert "超限" in proof["initial"]
+        if submit:
+            with page.expect_response(lambda r:r.url.endswith("/api/tasks") and r.request.method=="POST") as sent:
+                ids("#start-task").click()
+            assert sent.value.status==202
+            tasks["strong"]=sent.value.json()["trace_id"]
+            write(out/"tasks.json", tasks)
+            page.wait_for_function("['已完成','失败','部分完成'].includes(document.querySelector('#task-status').textContent.trim())",timeout=300000)
+            assert ids("#task-status").inner_text().strip()=="已完成",ids("#events").inner_text()[-300:]
+        else:
+            for name, trace in tasks.items():
+                ids("#history button").filter(has_text=trace[:12]).first.click()
+                page.wait_for_function("tid => document.querySelector('#trace-id').textContent === tid && !!document.querySelector('#report-json').getAttribute('href')", arg=trace)
+                ids("#report-json:visible").wait_for()
+                assert trace in ids("#report-json").get_attribute("href")
+                proof["views"][name] = {key:ids("#"+key).inner_text() for key in
+                    ("task-details","skills","events","risk-level","triggers","case-status","sim-impact","result-meta","calibration")}
+                view=proof["views"][name]
+                if name=="real":
+                    assert not ids("#sim-impact").is_visible()
+                else:
+                    assert "模拟" in view["result-meta"] and ids("#sim-impact").is_visible()
+                    assert ("临时试算" if name=="hedge" else "标准用例") in view["sim-impact"]
+                    if name=="missing":
+                        assert "降级" in view["result-meta"]
+                if name in ("strong","hedge","missing"):
+                    ids("#result").screenshot(path=str(out/f"{name}_result.png"))
+        write(out/("submit.json" if submit else "replay.json"),proof)
+        assert proof["errors"]==[]
+        assert proof["posts"].count("/api/tasks")==int(submit)
+        browser.close()
+
+
+def validate(http, out, name, trace):
+    base="/api/tasks/"+trace
+    def get(path):
+        return http.get(path).raise_for_status()
+    end=time.monotonic()+330
+    while time.monotonic()<end:
+        task=get(base).json()
+        if task["status"] not in ("running","queued"):
+            break
+        time.sleep(1)
+    assert task["status"]==("partial" if name=="missing" else "completed"), (name,task["result"].get("error"))
+    events=get(base+"/timeline").json()
+    result=task["result"]
+    risk=result["risk"]
+    refs=task["inputs"]
+    doc=get("/api/snapshots/"+refs["data_id"]).json()
+    raw=get(base+"/report.json")
+    text=get(base+"/report.md")
+    report=raw.json()
+    md=text.content.decode("utf-8").replace("\r\n","\n")
+    assert result["report"]==report and report["data_id"]==doc["data_id"] and report["trace_id"]==trace
+    for k in ("features","portfolio","alert_level","triggers","quality_flags","evidence_ref"):
+        assert report[k]==risk[k]
+    assert len(risk["features"])==5 and report["rule_version"]=="50etf-daily-v4"
+    extracted=[(e["service"],e["status"]) for e in events if e["event_type"]=="tool"]
+    expected=["market","risk"]+(["case"] if risk["alert_level"] else [])+["report"]
+    assert extracted==[(service,"ok") for service in expected],extracted
+    assert all(m["data_id"].startswith("mkt-"+doc["source"]+"-") and m["as_of"]<doc["as_of"]
+               for m in report["case"]["matches"])
+    assert report["narrative"] in md and report["evidence_ref"] in md
+    assert report["analysis"]["skills"]==result["skills"]
+    p=report["portfolio"]
+    if name!="real":
+        sim=report["simulation"]
+        assert sim==risk["simulation"] and "portfolio" in result["skills"]
+        assert report["source"]==p["source"]==sim["source"]=="simulated"
+        assert all(sim[k]==doc["simulation"][k]==refs["simulation"][k] for k in ("portfolio","scenario","strength","custom"))
+        assert sim["custom"]==(name=="hedge")
+        assert sim["check"] is None if name=="hedge" else sim["check"]["passed"]
+        assert (risk["alert_level"],p["status"])=={"strong":(3,"breach"),"hedge":(3,"normal"),
+               "missing":(None,"normal"),"normal":(0,"normal")}[name]
+        assert "【模拟测试】" in md and "【模拟持仓】" in md and "【模拟数据】" in md
+        assert ("【降级数据】" in md)==sim["degraded"]==(name=="missing")
+        for r in (raw,text):
+            assert "【模拟测试】" in unquote(r.headers["content-disposition"])
+        assert all(x["contract_id"] in md for x in p["positions"])
+        assert f'{p["scenario_pnl"]:,.2f}' in md
+        assert (name=="hedge")==("临时试算" in md)
+    else:
+        assert doc["source"]=="real" and "simulation" not in report
+        assert report["triggers"]==["rr25_change"] and p["scenario_pnl"] is None
+    outdoc={"trace":trace, "snapshot":doc["data_id"], "source":doc["source"], "report_path":task["report_path"],
+            "status":task["status"], "model":report["analysis"]["requested_model"], "effort":report["analysis"]["reasoning_effort"],
+            "tools":extracted,"skills":result["skill_reasons"], "case":report["case"]["status"],
+            "simulation":report.get("simulation"),"position_status":p.get("status"),"pnl":p["scenario_pnl"],
+            "grade":report["alert_level"],"triggers":report["triggers"],"quality":report["quality_flags"],
+            "feature_hash":hashlib.sha256(json.dumps(report["features"],sort_keys=True).encode()).hexdigest(),
+            "md_sha256":hashlib.sha256(text.content).hexdigest(),"json_sha256":hashlib.sha256(raw.content).hexdigest()}
+    print(name,trace,task["status"],outdoc["grade"],outdoc["position_status"],flush=True)
+    return outdoc
+
+
+[155-200]
+    cfg.write_text(yaml.safe_dump(config),encoding="utf8")
+    url=f"http://127.0.0.1:{ports[5]}"
+    with (folder/"stack.log").open("a",encoding="utf-8") as log, LocalStack(
+            cfg,ports[4],ports[5],db_path=folder/"tasks.sqlite3",log=log) as stack, httpx.Client(
+                base_url=url,trust_env=False,timeout=50) as http:
+        meta={"processes":{s:c.pid for s,c in stack.children.items()},"checks":{}}
+        tasks=json.loads(task_file.read_bytes())
+        def drive(action):
+            return subprocess.run([qa,"-X","utf8",__file__,str(folder),"--browser",url,action],timeout=410,check=True)
+        if live and "strong" not in tasks:
+            drive("submit")
+            tasks=json.loads(task_file.read_bytes())
+        for name,selection in {
+            "missing":dict(scenario="S09",portfolio="P01"),
+            "normal":dict(scenario="S01",portfolio="P01"),
+            "hedge":dict(scenario="S02",strength="strong",portfolio="P02",quantities=[-300,-800,-600,-400,1500,100]),
+            "real":None}.items():
+            if name in tasks or not live:
+                continue
+            if selection:
+                data_id=http.post("/api/simulation/snapshot",json=selection).raise_for_status().json()["data_id"]
+            else:
+                data_id=list_snapshots(as_of="2026-11-27",source="real")[-1]["data_id"]
+            body={"data_id":data_id,"provider":"deepseek","model":"deepseek-flash","reasoning_effort":"low",
+                  "goal":"请解释曲面异常及模拟持仓影响。" if name=="hedge" else ""}
+            tasks[name]=http.post("/api/tasks",json=body).raise_for_status().json()["trace_id"]
+            write(task_file,tasks)
+        for name,trace in tasks.items():
+            meta["checks"][name]=validate(http,folder,name,trace)
+            write(folder/"result.json",meta)
+        assert len(tasks)==5 and meta["checks"]["strong"]["feature_hash"]==meta["checks"]["hedge"]["feature_hash"]
+        drive("replay")
+        meta["passed"]=True
+        write(folder/"result.json",meta)
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("folder",type=Path)
+    p.add_argument("--live",action="store_true")
+    p.add_argument("--browser",nargs=2)
+    a=p.parse_args()
+    if a.browser:
+        browser_test(a.browser[0],a.folder,a.browser[1]=="submit")
+    else:
+        check(a.folder.resolve(),a.live)
+
+tools/check_t08.py SHA256 3a91faa8f3a0ed00569daf59a484949ba8241b00e4a41c42a1a413a87797e1f0
+[117-128]
+def verify_cases():
+    days = available_calendar()
+    for name in ("original_cases.json", "cases.json"):
+        cases = json.loads((study_dir() / name).read_bytes())
+        for case in cases:
+            fixed = {s["as_of"]: s["data_id"] for s in [*case["history_inputs"], case]}
+            actual = replay_case(case["as_of"], case["indicator"], fixed, days)
+            if actual != case:
+                raise ValueError(f"{case['as_of']} 与冻结的结果不一致")
+            print(f"{name} {case['as_of']} 逐字段相符，正式等级={case['alert_level']}，触发项={case['triggers']}")
+
+
+
+riskapp/simulation.py SHA256 e37f35df2ac36749a773551872162f302047326765696a66abbc9d74d2b7cdfa
+[1-87]
+"""模拟工作台只接收预设编号与临时张数。行情、冲击和预算均由本机生成。"""
+from threading import Lock
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from riskapp import sim_market, sim_positions
+from riskapp.market import save_snapshot
+from riskapp.web_tasks import require_local_action
+
+router = APIRouter(prefix="/api/simulation")
+batch_lock = Lock()
+
+
+class SimulationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    scenario: str = Field(pattern=r"^S0[1-9]$")
+    strength: str = Field(default="standard", max_length=10)
+    portfolio: str = Field(pattern=r"^P0[1-8]$")
+    quantities: list[Annotated[int, Field(ge=-10000, le=10000)]] | None = Field(
+        default=None, min_length=4, max_length=12)
+
+
+def make_snapshot(body: SimulationInput) -> dict:
+    doc = sim_market.market_snapshot(body.scenario, body.strength)
+    doc["positions"] = sim_positions.build_positions(doc, body.portfolio, body.quantities)
+    names = {r["id"]: r["name"] for r in sim_positions.catalog()}
+    sim = {
+        "source": "simulated", "scenario": body.scenario, "strength": body.strength,
+        "scenario_name": next(v["name"] for v in sim_market.catalog() if v["id"] == body.scenario),
+        "portfolio": body.portfolio, "portfolio_name": names[body.portfolio],
+        "custom": body.quantities is not None, "version": "SIM-INPUT-V1",
+        "degraded": any(doc["quality"]["missing_counts"].get(k, 0)
+                        for k in ("iv", "delta", "gamma", "vega", "multiplier", "strike", "expiry")),
+    }
+    sim["label"] = ("【模拟测试】" + ("【降级数据】" if sim["degraded"] else "")
+                    + sim["scenario_name"] + " · 【模拟持仓】" + sim["portfolio_name"]
+                    + ("（临时试算）" if sim["custom"] else ""))
+    doc["simulation"] = sim
+    doc["label"] = sim["label"]
+    return doc
+
+
+def checked_snapshot(body: SimulationInput):
+    try:
+        return make_snapshot(body)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    except (FileNotFoundError, KeyError):
+        raise HTTPException(503, "模拟行情或基线不完整，请核对本地样本。") from None
+
+
+@router.get("/catalog")
+def simulation_catalog():
+    return {"source": "simulated", "scenarios": sim_market.catalog(), "portfolios": sim_positions.catalog()}
+
+
+@router.post("/preview", dependencies=[Depends(require_local_action)])
+def preview(body: SimulationInput):
+    doc = checked_snapshot(body)
+    # 预览不产生任务，不落盘自定义持仓，不向浏览器传输 650 条历史引用。
+    doc.pop("history_ids")
+    return {"snapshot": doc, "portfolio": sim_positions.evaluate_positions(doc)}
+
+
+@router.post("/snapshot", dependencies=[Depends(require_local_action)])
+def freeze(body: SimulationInput):
+    return {"data_id": save_snapshot(checked_snapshot(body))}
+
+
+class StandardSuite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+@router.post("/regression", dependencies=[Depends(require_local_action)])
+def run_regression(body: StandardSuite):
+    from riskapp.sim_regression import run_suite
+
+    if not batch_lock.acquire(blocking=False):
+        raise HTTPException(409, "已有标准回归正在执行，请稍后再试。")
+    try:
+        return run_suite()
+    except (ValueError, KeyError, OSError):
+        raise HTTPException(503, "回归未完成，请检查模拟基线、标准用例及合约数据。") from None
+    finally:
+        batch_lock.release()
+
+riskapp/web_tasks.py SHA256 aedd429ca01c2559d4b4c8371c33de4de1eb42d14973e9e2f9aca3d5b762bff5
+[38-43]
+def require_local_action(request: Request):
+    origin = request.headers.get("origin")
+    if origin is not None and origin != str(request.base_url).rstrip("/"):
+        raise HTTPException(403, "请从当前本地页面发起操作")
+
+
+[88-134]
+async def run_submitted(store, trace_id, inputs, provider):
+    try:
+        await execute_task(store=store, trace_id=trace_id, provider=provider, **inputs)
+    except (Exception, asyncio.CancelledError) as exc:
+        # execute_task 会保存工具和模型错误；也要处理启动前异常、服务正常关闭造成的取消。
+        if store.status(trace_id) not in TERMINAL:
+            reason = "网页服务已关闭，任务中断。" if isinstance(exc, asyncio.CancelledError) else "任务执行器启动失败。"
+            store.event(trace_id, "task", "failed", data_id=inputs["data_id"], summary=reason)
+            store.finish_task(trace_id, "failed", result={"error": reason, "data_id": inputs["data_id"]})
+        if isinstance(exc, asyncio.CancelledError):
+            raise
+
+
+@router.post("/tasks", status_code=202)
+async def create_task(body: TaskInput, request: Request):
+    require_local_action(request)
+    if not provider_status(body.provider)["configured"]:
+        raise HTTPException(503, f"{body.provider} 尚未配置 API Key，请选择已配置的模型。")
+    try:
+        snap = await asyncio.to_thread(load_snapshot, body.data_id)
+    except (FileNotFoundError, ValueError):
+        raise HTTPException(404, "找不到对应的数据快照") from None
+    if not FIRST <= snap["as_of"] <= LAST:
+        raise HTTPException(422, "预热数据不能用作网页研究日期")
+    try:
+        choice = resolve_selection(body.provider, body.model, body.reasoning_effort)
+    except ModelAccessError as exc:
+        raise HTTPException(422, str(exc)) from None
+    trace_id = "web-" + uuid4().hex
+    inputs = {"as_of": snap["as_of"], "source": snap["source"], "data_id": body.data_id,
+              "mode": body.mode, "goal": body.goal, "model": choice["model"],
+              "reasoning_effort": choice["reasoning_effort"]}
+    store = request.app.state.traces
+    # 仅从已校验的不可变快照识别模拟测试，浏览器不提供分级、预算或计算结果。
+    if snap.get("simulation") and snap["source"] == "simulated":
+        inputs["simulation"] = snap["simulation"]
+    store.queue_task(trace_id, dict(inputs, provider=body.provider), body.provider)
+    worker = asyncio.create_task(run_submitted(store, trace_id, inputs, body.provider))
+    workers = request.app.state.workers
+    workers.add(worker)
+    worker.add_done_callback(workers.discard)
+    return {"trace_id": trace_id}
+
+
+@router.get("/tasks")
+def recent_tasks(request: Request, limit: Annotated[int, Query(ge=1, le=500)] = 50):
+    return request.app.state.traces.recent(limit)
+[177-190]
+def report(trace_id: str, fmt: Literal["json", "md"], request: Request):
+    row = read_task(request.app.state.traces, trace_id)
+    directory = report_directory(trace_id)
+    stored = (directory / "report.json").relative_to(data_root()).as_posix()
+    path = directory / f"report.{fmt}"
+    if row["report_path"] != stored or not path.is_file():
+        raise HTTPException(404, "此任务尚无可读取的归档报告")
+    filename = None
+    if sim := row["inputs"].get("simulation"):
+        degraded = "【降级数据】" if row["result"]["risk"]["simulation"]["degraded"] else ""
+        filename = (f'【模拟测试】{degraded}{sim["scenario"]}_{sim["portfolio"]}'
+                    f'_50ETF期权风险报告_{trace_id[-10:]}.{fmt}')
+    return FileResponse(path, media_type="application/json" if fmt == "json" else "text/markdown",
+                        filename=filename)
+
+riskapp/business_tools.py SHA256 d8a4e7a78f8fdcbde57586b91f4548b0c5a45a07dd7ebe4e338c6e031fd512e2
+[14-112]
+        available = list_snapshots(as_of=as_of, source=request.source)
+        if len(available) != 1:
+            raise GatewayError("请从指定日期及来源选择一份市场快照")
+        data_id = available[0]["data_id"]
+    snapshot = load_snapshot(data_id)
+    if snapshot["as_of"] != as_of or snapshot["source"] != request.source:
+        raise GatewayError("选定快照与本次任务的日期或来源不一致")
+    count = len(snapshot["rows"])
+    return GatewayResult(trace_id=request.trace_id, as_of=request.as_of, source=request.source,
+                         tool=request.tool, data_id=data_id, summary=f"读取 50ETF 期权合约 {count} 条。",
+                         payload={"underlying": snapshot["underlying"], "provider": snapshot["provider"],
+                                  "spot": snapshot.get("spot"), "row_count": count, "quality": snapshot["quality"]})
+
+
+def history_for(snapshot: dict):
+    """优先使用模拟场景指定的基线；真实历史在本次评估时固定为输入引用。"""
+    from riskapp.quant import history_slots
+    if snapshot["source"] == "simulated":
+        refs = snapshot.get("history_ids", [])
+    else:
+        by_day = {s["as_of"]: s["data_id"] for s in list_snapshots(source="real") if s["as_of"] < snapshot["as_of"]}
+        refs = [by_day[day] for day in history_slots(snapshot, by_day) if day in by_day]
+    result = [load_snapshot(ref) for ref in refs]
+    if any(s["source"] != snapshot["source"] or s["as_of"] >= snapshot["as_of"] for s in result):
+        raise GatewayError("基线包含分析日之后、当日或来源不一致的数据")
+    if len({s["as_of"] for s in result}) != len(result):
+        raise GatewayError("单个基线含重复交易日")
+    return result
+
+
+def assess_market(request):
+    from riskapp.quant import assess, history_slots
+
+    if set(request.arguments) - {"mode"} or request.arguments.get("mode", "comprehensive") not in {
+        "comprehensive","surface","portfolio","report"}:
+        raise GatewayError("Risk 分析模式无效")
+    if not request.data_id:
+        raise GatewayError("Risk 缺少本次任务的快照引用")
+    snap = load_snapshot(request.data_id)
+    if snap["as_of"] != request.as_of.isoformat() or snap["source"] != request.source:
+        raise GatewayError("Risk 快照与请求不一致")
+    history = history_for(snap)
+    risk = assess(snap, history, mode=request.arguments.get("mode","comprehensive"))
+    events = risk.pop("_history_events", [])
+    if "simulation" in risk:
+        from riskapp.sim_regression import compare, reference
+        sim = risk["simulation"]
+        sim["degraded"] = sim["degraded"] or risk["portfolio"]["degraded"]
+        sim["check"] = None if sim["custom"] else compare(snap, risk, reference())
+    grade = risk["alert_level"]
+    summary = f"市场预警等级为 {grade} 级。" if grade is not None else "关键指标或历史基线不足，正式等级留空。"
+    if "simulation" in risk:
+        summary = risk["simulation"]["label"] + " · " + summary
+    record = {**risk, "summary": summary, "trace_id": request.trace_id, "data_id": request.data_id,
+              "as_of": snap["as_of"], "source": snap["source"], "provider": snap["provider"]}
+    by_day = {s["as_of"]: s["data_id"] for s in history}
+    days = history_slots(snap, by_day)
+    ref = store_assessment({**record, "history_ids": [by_day.get(day) for day in days],
+                            "history_days": days, "history_events": events})
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary=summary, alert_level=grade,
+                         quality_flags=risk["quality_flags"], payload={**record, "evidence_ref":ref})
+
+
+def search_cases(request):
+    record = assessment_for(request, request.arguments["risk"])
+    matches = similar_cases(record, record["history_events"], record["history_days"])
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary=f"匹配历史事件 {len(matches)} 个。",
+                         payload={"matches": matches})
+
+
+def save_report(request):
+    supplied = request.arguments
+    record = assessment_for(request, supplied["risk"])
+    case = supplied.get("case")
+    if not isinstance(case, dict):
+        raise GatewayError("归档缺少案例检索状态")
+    status = case.get("status")
+    matches = case.get("matches", [])
+    grade = record["alert_level"]
+    if status in ("matched", "no_match"):
+        expected = similar_cases(record, record["history_events"], record["history_days"])
+        if not grade or status != ("matched" if expected else "no_match") or case.get("matches") != expected:
+            raise GatewayError("归档的案例与可核对的事件不一致")
+    else:
+        # 单独请求报告时跳过 Case。综合分析则根据量化等级跳过，或记录实际服务故障。
+        skipped = "unevaluable" if grade is None else "no_alert" if grade == 0 else "unavailable"
+        if status not in ("not_requested", skipped) or matches != []:
+            raise GatewayError("归档的案例状态与正式预警等级或案例列表不一致")
+    result = {k:v for k,v in record.items() if k not in {"history_days","history_events","history_ids"}}
+    result.update(case=case, narrative=supplied["narrative"], model=supplied["model"],
+                  evidence_ref=supplied["risk"]["evidence_ref"])
+    if "analysis" in supplied:
+        result["analysis"] = supplied["analysis"]
+    path = archive_report(result)
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary="已归档中文风险报告。",
+                         alert_level=result["alert_level"], payload={"report":result, "report_path":path})
+
+riskapp/executor.py SHA256 1ad9269b4f615787bf78df8189e0db570eca181e7ea1304edb5e4b7ab4d0d238
+[186-200]
+def _validate_report(report, risk, trace_id, data_id):
+    if not isinstance(report, dict):
+        raise ExecutionError("Report 未返回结构化报告。")
+    expected = {"trace_id": trace_id, "data_id": data_id, "source": risk["source"], "as_of": risk["as_of"],
+                "alert_level": risk["alert_level"], "triggers": risk.get("triggers", [])}
+    if "simulation" in risk:
+        expected.update({k:risk[k] for k in ("simulation", "portfolio", "features", "quality_flags")})
+    for field, value in expected.items():
+        if field not in report or report[field] != value:
+            raise ExecutionError(f"归档报告字段与量化证据不一致：{field}")
+    if report["alert_level"] is not None:
+        TypeAdapter(AlertLevel).validate_python(report["alert_level"])
+
+
+async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id: str | None,
+[256-294]
+        if mode not in specs:
+            raise ExecutionError("未知任务模式。")
+        state["mode"] = mode
+        main = specs[mode]
+        load_skill(mode, "默认综合评估" if mode == "comprehensive" else "独立专业任务")
+        for name in main.defaults:
+            load_skill(name, "默认报告归档" if name == "report" else "技能配置要求")
+        if info and mode == "comprehensive":
+            load_skill("portfolio", "模拟预警测试 · 逐腿损益与风险预算")
+        target = None
+        if mode == "comprehensive" and goal and options:
+            choices = intent_choices(specs)
+            selection = await selector(provider, goal=goal, descriptions=choices, **options)
+            record_call("意图识别", selection)
+            try:
+                target = json.loads(selection.text)["mode"]
+                if not isinstance(target, str) or target not in choices:
+                    target = None
+            except (ValueError, TypeError, KeyError):
+                target = None
+            if target is None:
+                store.event(trace_id, "intent", "fallback", summary="无法解析专业方向，采用已配置的关键词识别。")
+        wanted = requested_skills(specs, goal, target) if mode == "comprehensive" else []
+        for name in wanted:
+            load_skill(name, "用户分析目标")
+        state["intent"] = ("、".join(specs[k].title for k in wanted)
+                           or ("模拟市场与持仓联动测试" if info else "默认综合分析" if not goal else main.title))
+        store.event(trace_id, "intent", "accepted", summary=state["intent"])
+        catalog, required = _catalog(await gateway.list_tools(), mode, main)
+        # 在综合任务中说明单项技能只提供解释，不能以单项参数缩减量化范围。
+        instructions = "\n\n".join(prompts.values()) + "\n本次计划必须遵守工具目录的参数约束，按以下顺序各调用一次：" + " → ".join(required)
+        if mode == "comprehensive":
+            instructions += "。无论用户的关注点如何，Risk 始终使用 comprehensive。Case 只在目录可用时列入计划。"
+        if info:
+            instructions += " 当前为模拟预警测试，市场与持仓使用同一模拟快照。教学预算状态不参与正式分级。"
+        plan_reply = await planner(provider, goal=goal or DEFAULT_GOAL, catalog=catalog, skills=instructions,
+                                   required_tools=required, **options)
+        record_call("规划", plan_reply)
+        try:
+[311-406]
+                                      "核心证据不足，无正式等级。" if no_level else "无预警。")
+                store.event(trace_id, "step", "skipped", step_index=index, tool=name,
+                            data_id=state["data_id"], summary=state["case"]["reason"])
+                continue
+            if name == CASE:
+                state["case"] = _case("attempted", "正在查询相似案例。")
+                arguments["risk"] = risk
+            if name == REPORT:
+                narration_start = perf_counter()
+                evidence = _summary_evidence(risk, state["case"])
+                evidence["解读重点"] = state["intent"]
+                evidence["专业口径"] = [prompts[k] for k in prompts if k != "comprehensive"]
+                explanation = await narrator(provider, evidence=evidence, **options)
+                record_call("报告解读", explanation)
+                narrative = _ground_narrative(explanation.text, risk)
+                model_sentence_used = "\n\n模型解读：" in narrative
+                store.event(trace_id, "narrative", "ok" if model_sentence_used else "fallback",
+                            data_id=state["data_id"], summary=("已附一句模型定性解读。" if model_sentence_used
+                            else "仅保留本地核定的量化事实。"),
+                            elapsed_ms=round((perf_counter() - narration_start) * 1000))
+                metadata = {key: state[key] for key in ("intent", "skills", "skill_reasons", "highlights",
+                                                          "model_calls", "provider")}
+                metadata.update(reasoning_effort=reasoning_effort, requested_model=plan_reply.model,
+                                tokens=sum(usage) if all(v is not None for v in usage) else None,
+                                latency_ms=sum(c["latency_ms"] for c in state["model_calls"])
+                                if all(c["latency_ms"] is not None for c in state["model_calls"]) else None)
+                arguments.update(risk=risk, case=state["case"], narrative=narrative, model=plan_reply.model,
+                                 analysis=metadata)
+            request = seed.model_copy(update={"tool": name, "arguments": arguments, "data_id": state["data_id"]})
+            active_step = (index, name, request.data_id)
+            store.event(trace_id, "step", "running", step_index=index, tool=name, data_id=request.data_id)
+            try:
+                try:
+                    result = await _call(gateway, request)
+                except GatewayError as exc:
+                    if name == REPORT or not any(s in str(exc) for s in ("超时", "Timeout", "ReadError")):
+                        raise
+                    store.event(trace_id, "retry", "running", step_index=index, tool=name,
+                                data_id=request.data_id, summary="只读调用瞬时错误，重试一次。")
+                    result = await _call(gateway, request)
+            except GatewayError as exc:
+                note = str(exc)
+                if name != CASE or not any(text in note for text in ("下游服务不可用", "当前目录中没有可用的目标服务")):
+                    raise
+                state["case"] = _case("unavailable", "Case 服务不可用。")
+                store.event(trace_id, "step", "failed", step_index=index, tool=name,
+                            data_id=request.data_id, summary=note)
+                active_step = None
+                continue
+            if name == MARKET:
+                state["data_id"] = result.data_id
+            elif name == RISK:
+                state["risk"] = evaluated = _risk_output(result)
+                if info and any(evaluated.get("simulation", {}).get(k) != simulation[k]
+                                for k in ("scenario", "strength", "portfolio", "custom")):
+                    raise ExecutionError("模拟测试场景或组合与任务输入不符。")
+                state["rule_version"] = evaluated.get("rule_version")
+                if mode == "comprehensive":
+                    for key in specialist_keys(specs):
+                        alarms = [k for k in specs[key].indicators if k in evaluated.get("triggers", [])
+                                  or (evaluated.get("features", {}).get(k, {}).get("level") or 0) > 0]
+                        if alarms:
+                            load_skill(key, "单项异常 · " + "、".join(FEATURE_NAMES[k] for k in alarms))
+                state["highlights"] = highlights(specs, state["skills"], evaluated)
+                if mode == "comprehensive" and CASE not in required:
+                    level = state["risk"]["alert_level"]
+                    if level is None:
+                        state["case"] = _case("unevaluable", "核心证据不足，无正式等级。")
+                    elif level == 0:
+                        state["case"] = _case("no_alert", "无预警。")
+                    else:
+                        state["case"] = _case("unavailable", "网关目录未提供 Case 工具。")
+                    store.event(trace_id, "case", "skipped", tool=CASE, summary=state["case"]["reason"])
+            elif name == CASE:
+                matches = result.payload.get("matches")
+                if not isinstance(matches, list):
+                    raise ExecutionError("Case 返回的 matches 字段无效。")
+                state["case"] = (_case("matched", "已检索到相似案例。", matches) if matches
+                                 else _case("no_match", "检索成功，无相似案例。"))
+            elif name == REPORT:
+                report = result.payload.get("report")
+                _validate_report(report, risk, trace_id, state["data_id"])
+                report_path = result.payload.get("report_path")
+                if not isinstance(report_path, str) or not report_path:
+                    raise ExecutionError("Report 未返回归档路径。")
+                state["report"] = report
+            store.event(trace_id, "step", "ok", step_index=index, tool=name, data_id=result.data_id,
+                        summary=result.summary)
+            active_step = None
+        status = "partial" if state["case"]["status"] == "unavailable" or state["risk"]["alert_level"] is None else "completed"
+        summary = "任务已完成。"
+        if state["risk"]["alert_level"] is None:
+            summary = "部分完成：核心量化证据不足，正式市场等级不可评估。"
+        elif state["case"]["status"] == "unavailable":
+            summary = "部分完成：Case 服务不可用，已保留本次市场分级。"
+        store.event(trace_id, "task", status, data_id=state["data_id"], summary=summary)
+
+riskapp/risk_archive.py SHA256 e72ef45540ce29522b4dfe14a56266a0f3b947a900d9c50e32355592f606617a
+[118-145]
+def _simulation_detail(doc):
+    sim, p = doc["simulation"], doc["portfolio"]
+    lines = [
+        "## 【模拟测试】局部波动率冲击与持仓影响", "",
+        f'【模拟数据】{sim["scenario"]} {sim["scenario_name"]}（{STRENGTH_NAMES[sim["strength"]]}） · '
+        f'【模拟持仓】{sim["portfolio"]} {sim["portfolio_name"]} · '
+        + ("临时试算，未计入标准回归。" if sim["custom"] else "标准预设。"),
+        f'模拟持仓状态为 **{POSITION_STATUS[p["status"]]}**。' + " ".join(p["reasons"]),
+        f'教学本金 {p["capital"]:,.0f} 元，单次损失预算 {p["budget_rate"]:.0%}（{p["budget"]:,.0f} 元）。'
+        f'使用率达到 {p["notice_at"]:.0%} 提示，达到 100% 超限。'
+        '预算只比较模拟净损失，独立于市场分级。Gamma 单列，不计入一阶波动率损益。',
+        f'测试输入版本 {sim["version"]}，教学规则 {p["policy_id"]}。案例只在同源模拟历史中检索。'
+    ]
+    if sim["degraded"]:
+        lines += ["【降级数据】部分数据不足，不以零替代缺失值。"
+                  + ("标准合约 Gamma 缺失，截面集中度及正式市场等级留空。"
+                     if "missing_concentration" in doc["quality_flags"] else "详见质量标记。")]
+    if check := sim.get("check"):
+        def grade(value):
+            return "留空" if value is None else f"{value} 级"
+        expected = check["expected"]
+        lines += [f'标准用例 {check["suite"]} / {check["id"]}，比对{"通过" if check["passed"] else "失败"}。'
+                  f'预期市场等级 {grade(expected["level"])}，持仓状态{POSITION_STATUS[expected["status"]]}，'
+                  f'模拟损益 {expected["scenario_pnl"]:,.2f} 元。' + " ".join(check["errors"])]
+    lines.extend(["", "### 分区域持仓归因", "",
+                  "占比按持仓腿的绝对贡献计算，与标准合约截面占比分列。"])
+    for row in p["buckets"]:
+        shares = [("缺失" if x is None else f"{x:.2%}") for x in (row["gamma_share"], row["vega_share"])]
+[237-254]
+
+def archive_report(report: dict):
+    destination = report_directory(report["trace_id"])
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    serialized = canonical(report)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+        staging = Path(temp) / "report"
+        staging.mkdir()
+        (staging / "report.json").write_bytes(serialized)
+        (staging / "report.md").write_text(as_markdown(report), encoding="utf-8")
+        try:
+            staging.rename(destination)
+        except OSError:
+            if not destination.is_dir():
+                raise
+            if (destination / "report.json").read_bytes() != serialized:
+                raise GatewayError("任务已归档且内容不同，请使用独立任务编号")
+    return (destination / "report.json").relative_to(data_root()).as_posix()
+
+skills/portfolio/SKILL.md SHA256 8d797fc87138c5e78ce4d3520d4cfe1874cff2517c929f541d593149d31fc948
+[1-18]
+---
+name: portfolio
+title: Greeks 与模拟持仓分析
+description: 分解标准合约的 Gamma 与 Vega 区域集中度，解释模拟组合的局部冲击、持仓贡献与教学预算。
+scenarios: [敏感度集中, 组合风险, 模拟持仓情景]
+inputs: [标准合约敏感度, 模拟张数, 有效合约乘数, Vega 单位及冲击幅度]
+tools: [market__get_iv_surface, risk__assess_market]
+keywords: [组合, 持仓, 敞口, 希腊, Greeks, Gamma, Vega, 集中, 情景, 损益, 头寸, 盈亏]
+indicators: [concentration]
+steps: [按期限和行权价划分九个区域, 分别定位 Gamma 和 Vega 峰值, 核实情景单位, 对照模拟合约常态与场景 IV, 解释逐腿损益和预算状态]
+focus: [两类敏感度峰值, 模拟持仓贡献, 一阶情景损益及局限, 模拟测试的预算触发与降级原因]
+outputs: [集中区域, 组合 Gamma 和 Vega, 情景影响或无法估算的原因]
+examples: [当前组合的 Vega 敞口如何？, 哪个区域的合约敏感度最集中？]
+reference: Greeks与持仓分析说明.md
+---
+# Greeks 与模拟持仓分析
+
+独立分析使用 Market 的空参数计划步骤和 Risk 的 {"mode":"portfolio"}。综合任务复用本次计算。明确区分标准合约分布和模拟头寸的风险。按合约列示带符号贡献，汇总并说明方向。无法确认单位或乘数时不估算缺失值。市场实际持仓、成交或策略意图不可从该分布推出。模拟盈亏不参与正式等级。
+
+riskapp/static/app.js SHA256 e9a011a021232bee4d37daf28966a04b0fa85b6a2cc56f944bc529b867a1acfb
+[58-65]
+async function loadSamples() {
+  samples = (await api("/api/samples")).filter((s) => s.source === "real");
+  const preferred = samples[0];
+  dates = [...new Set(samples.map((s) => s.as_of))].sort();
+  const years = [...new Set(dates.map((d) => d.slice(0, 4)))].reverse();
+  selectChoices("trade-year", years.map((y) => [y, y + " 年"]), preferred?.as_of.slice(0, 4));
+  await selectDate(preferred);
+}
+[252-269]
+  const provider = i.provider || r.provider || task.model;
+  const model = i.model || task.result_model || r.model;
+  const effort = i.reasoning_effort || r.reasoning_effort;
+  const legacy = !i.model && !i.provider;
+  const simulation = r.risk?.simulation || i.simulation;
+  const source = simulation ? [i.as_of, "【模拟测试】", sim.label(simulation),
+    (simulation.degraded || task.degraded) && "【降级数据】"] :
+    [i.as_of, i.source && kind(i.source), legacy && modes[r.mode || i.mode]];
+  return {
+    source: source.filter(Boolean).join(" · "),
+    model: [providers[provider] || provider, model, efforts[effort] || effort || "档位未记录"].filter(Boolean).join(" · "),
+    goal: i.goal?.trim() || (legacy ? "未记录" : "默认综合分析")
+  };
+}
+function showSnapshotDifference() {
+  const id = active?.task?.inputs?.data_id;
+  const preview = sim.enabled ? snapshot?.data_id : $("sample").value;
+  message("snapshot-notice", id && id !== preview ? "本任务使用的快照与顶部预览不同，请以任务快照为准。" : "");
+[535-561]
+    button.disabled = false;
+    renderDirectories();
+  }
+}
+async function submit(event) {
+  event.preventDefault();
+  if ($("start-task").disabled) return;
+  message("form-message", "正在创建任务…"); submitting = true; setSubmitState();
+  try {
+    const payload = { data_id: $("sample").value, provider: $("provider").value, model: $("model").value,
+      reasoning_effort: selectedEffort(), goal: $("goal").value.trim() };
+    if (sim.enabled) payload.data_id = await sim.freeze();
+    const task = await api("/api/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    message("form-message", "任务已提交，可在执行记录中查看进度。");
+    openTask(task.trace_id);
+    $("execution").scrollIntoView({ block: "start" });
+  } catch (err) { message("form-message", err.message); }
+  finally { submitting = false; setSubmitState(); }
+}
+for (const part of ["year", "month", "day"]) $("trade-" + part).addEventListener("change", () => selectDate());
+$("sample").addEventListener("change", selectSample);
+$("retry-snapshot").addEventListener("click", selectSample);
+$("expiry").addEventListener("change", drawChart);
+$("provider").addEventListener("change", selectProvider);
+$("model").addEventListener("change", () => selectModel(selectedEffort()));
+$("effort").addEventListener("change", setSubmitState);
+$("task-form").addEventListener("submit", submit);
+
+riskapp/static/simulation.js SHA256 19f60c3129e7c9ff69aacd84a65e650db0b2f363213aa01cbeeeae8d7b68c6df
+[102-128]
+  function switchPage(useSim, initial = false) {
+    if (enabled === useSim && !initial) return;
+    enabled = useSim;
+    custom = null;
+    ++snapshotRequest;
+    state = snapshot = null;
+    editing = false;
+    $("workspace-title").textContent = enabled ? "模拟预警测试" : "期权风险分析";
+    $("settings-title").textContent = enabled ? "模拟测试设置" : "分析设置";
+    $("chart-heading").textContent = enabled ? "模拟与正常 IV 对比" : "隐含波动率曲线";
+    $("run-label").textContent = enabled ? "运行模拟分析" : "运行分析";
+    for (const id of ["market-link", "sim-link"]) {
+      if ((id === "sim-link") === enabled) $(id).setAttribute("aria-current", "page");
+      else $(id).removeAttribute("aria-current");
+    }
+    $("workspace").classList.toggle("simulating", enabled);
+    $("market-controls").hidden = enabled;
+    for (const input of $("market-controls").querySelectorAll("select")) input.disabled = enabled || !input.options.length;
+    for (const id of ["sim-controls", "sim-guide", "sim-batch", "sim-key"]) $(id).hidden = !enabled;
+    $("sim-regression").hidden = !enabled || !batchVisible;
+    $("sim-holdings").hidden = $("sim-surface").hidden = true;
+    message("form-message", "");
+    message("edit-error", "");
+    if (enabled) load();
+    else if (samples.length) selectSample();
+    else if (!initial) loadSamples().catch((e) => message("form-message", e.message));
+  }
+[286-318]
+  async function apply(reset) {
+    if (state?.loading) return;
+    const inputs = [...$("sim-lines").querySelectorAll("input")];
+    let values = null;
+    if (!reset) {
+      if (inputs.some((el) => !el.reportValidity())) return;
+      values = inputs.map((el) => Number(el.value));
+      if (values.every((x) => !x)) { message("edit-error", "请至少保留一笔非零持仓。"); return; }
+      if (values.every((x, i) => state.preset.positions[i].quantity === x)) values = null;
+    }
+    const draft = state;
+    draft.loading = true;
+    inputs.forEach((input) => input.disabled = true);
+    setSubmitState();
+    message("edit-error", "");
+    const choice = config(values);
+    try {
+      const result = await post("preview", choice);
+      if (state !== draft) return;
+      snapshot = result.snapshot;
+      draft.portfolio = result.portfolio;
+      draft.choice = choice;
+      custom = values;
+      editing = false;
+      refreshHoldings();
+    } catch (e) {
+      if (state === draft) message("edit-error", e.message);
+    } finally {
+      inputs.forEach((input) => input.disabled = false);
+      draft.loading = false;
+      if (state === draft) setSubmitState();
+    }
+  }
+[342-380]
+  function renderResult(risk) {
+    const item = risk?.simulation, p = risk?.portfolio;
+    const root = $("sim-impact");
+    root.hidden = !item;
+    root.replaceChildren();
+    if (!item) return;
+    root.append(node("h3", "模拟持仓影响评估 · " + label(item)), summary(p, item));
+    const detail = node("details", null, "sim-buckets");
+    detail.append(node("summary", "查看本次任务的模拟持仓明细"), legs(p));
+    root.append(detail, buckets(p));
+    if (item.check) root.append(node("h3", "标准用例验证"), checks([item.check]));
+    else root.append(node("p", item.custom ? "临时试算不计入标准回归。" : "该搭配未纳入标准回归，按实际模拟结果展示。", "hint"));
+  }
+  async function regression() {
+    if (batchBusy) return;
+    batchBusy = batchVisible = true;
+    $("sim-close").disabled = true;
+    $("sim-regression").hidden = false;
+    $("sim-batch-rows").replaceChildren();
+    updateButtons();
+    message("sim-progress", "正在本地核验所有标准用例，当前临时调整不计入回归。");
+    $("sim-regression").scrollIntoView({block: "start"});
+    try {
+      const suite = await post("regression", {});
+      const stats = node("div", null, "sim-numbers batch-stats");
+      stats.append(metric("标准用例", suite.total), metric("通过", suite.passed), metric("未通过", suite.failed, suite.failed ? "sim-loss" : ""),
+        metric("误报", suite.false_positives), metric("漏报", suite.false_negatives));
+      const filters = node("div", null, "sim-filters");
+      const scenario = node("select"), portfolio = node("select"), failedOnly = node("input");
+      failedOnly.type = "checkbox";
+      const label = node("label");
+      label.append(failedOnly, node("span", "仅看未通过"));
+      const count = node("span", null, "hint"), results = node("div");
+      for (const [select, list, title] of [[scenario, catalog.scenarios, "场景"], [portfolio, catalog.portfolios, "持仓"]]) {
+        select.setAttribute("aria-label", "按模拟" + title + "筛选");
+        select.append(new Option("全部" + title, ""), ...list.map((x) => new Option(x.id + " " + x.name, x.id)));
+      }
+      function filter() {
+        const shown = suite.rows.filter((r) => (!scenario.value || scenario.value === r.scenario)
+[398-427]
+  async function freeze() {
+    const current = state;
+    const doc = await post("snapshot", current.choice);
+    if (current !== state || !enabled) throw new Error("已离开本次模拟预览，请重新提交。");
+    if (!doc.data_id) throw new Error("未能保存模拟任务快照。");
+    snapshot.data_id = doc.data_id;
+    return doc.data_id;
+  }
+  function init() {
+    $("sim-scenario").addEventListener("change", () => { showStrength(); load(); });
+    $("sim-strength").addEventListener("change", load);
+    $("sim-portfolio").addEventListener("change", () => { custom = null; load(); });
+    $("sim-edit").addEventListener("click", () => editMode(true));
+    $("sim-cancel").addEventListener("click", () => editMode(false));
+    $("sim-apply").addEventListener("click", () => apply(false));
+    $("sim-reset").addEventListener("click", () => apply(true));
+    $("sim-retry").addEventListener("click", load);
+    $("sim-batch").addEventListener("click", regression);
+    $("sim-close").addEventListener("click", () => {
+      batchVisible = false; $("sim-regression").hidden = true; $("sim-batch").focus();
+    });
+    window.addEventListener("hashchange", () => {
+      if (location.hash === "#simulation") switchPage(true);
+      else if (location.hash === "#workspace" || !location.hash) switchPage(false);
+    });
+    switchPage(location.hash === "#simulation", true);
+  }
+  return { init, get enabled() { return enabled; }, get ready() { return state && !editing && !state.loading; },
+    freeze, compareChart, renderResult, updateButtons, label };
+})();
+
+tests/test_m08_routes.py SHA256 579987707d235c33506c65f131d2bebfc537561d3b856c00f10b540e8555a657
+[1-157]
+"""在隔离目录验证模拟接口与业务证据的绑定，全程不访问模型服务。"""
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import unquote
+
+from fastapi.testclient import TestClient
+
+from riskapp import sim_market, sim_regression
+from riskapp.app import app
+from riskapp.business_tools import assess_market, save_report
+from riskapp.contracts import ToolRequest
+from riskapp.gateway_types import GatewayError
+from riskapp.market import load_snapshot
+from riskapp.risk_archive import report_directory
+from riskapp.simulation import batch_lock
+
+
+LEFT = {"scenario": "S02", "strength": "strong", "portfolio": "P02"}
+HEDGED = {**LEFT, "quantities": [-300, -800, -600, -400, 1400, 100]}
+
+
+class SimulationRoutes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        cls.enterClassContext(patch.dict(os.environ, {"RISKAPP_DATA_DIR": str(cls.root)}))
+        # 首次安装只生成通用模拟历史，之后预览任何组合都不能创建新快照。
+        sim_market.market_snapshot("S01")
+
+    def setUp(self):
+        self.enterContext(patch.dict(os.environ, {"RISK_DB_PATH": str(self.root / (self._testMethodName + ".sqlite3"))}))
+        self.client = self.enterContext(TestClient(app))
+        self.worker = self.enterContext(patch("riskapp.web_tasks.execute_task"))
+        self.enterContext(patch("riskapp.web_tasks.provider_status", return_value={"configured": True}))
+
+    def post(self, operation, body, status=200, **kw):
+        r = self.client.post("/api/simulation/" + operation, json=body, **kw)
+        self.assertEqual(r.status_code, status, r.text[:250])
+        return r.json()
+
+    def freeze(self, body):
+        return self.post("snapshot", body)["data_id"]
+
+    def test_catalog_preview_hedging_and_no_writes(self):
+        c = self.client.get("/api/simulation/catalog").json()
+        self.assertEqual((c["source"], len(c["scenarios"]), len(c["portfolios"])), ("simulated", 9, 8))
+        before = set((self.root / "market").rglob("*.json"))
+        standard = self.post("preview", LEFT)
+        custom = self.post("preview", HEDGED)
+        self.assertTrue(custom["snapshot"]["simulation"]["custom"])
+        self.assertNotIn("history_ids", custom["snapshot"])
+        self.assertEqual(standard["snapshot"]["rows"], custom["snapshot"]["rows"])
+        self.assertEqual(standard["portfolio"]["status"], "breach")
+        self.assertEqual(custom["portfolio"]["status"], "normal")
+        self.assertGreater(custom["portfolio"]["scenario_pnl"], standard["portfolio"]["scenario_pnl"])
+        self.assertEqual(standard, self.post("preview", LEFT))
+        self.assertEqual(before, set((self.root / "market").rglob("*.json")))
+        self.assertEqual(self.client.get("/api/tasks").json(), [])
+        self.worker.assert_not_called()
+
+    def test_freeze_idempotent_and_frozen_input_used_by_task(self):
+        fixed = self.freeze(LEFT)
+        edited = self.freeze(HEDGED)
+        self.assertEqual(fixed, self.freeze(LEFT))
+        self.assertEqual(edited, self.freeze(HEDGED))
+        self.assertNotEqual(fixed, edited)
+        self.assertNotEqual(fixed, self.freeze({**LEFT, "portfolio": "P03"}))
+        doc = self.client.get("/api/snapshots/" + edited).json()
+        self.assertEqual(doc, load_snapshot(edited))
+        self.assertEqual([p["quantity"] for p in doc["positions"]], HEDGED["quantities"])
+        self.assertEqual(len(doc["history_ids"]), 650)
+        self.assertIn("临时试算", doc["label"])
+        self.assertTrue(all(x["data_id"] != edited for x in self.client.get("/api/samples").json()))
+        body = {"provider": "deepseek", "data_id": edited}
+        self.assertEqual(self.client.post("/api/tasks", json={**body, "simulation": {"custom": False}}).status_code, 422)
+        self.assertEqual(self.client.post("/api/tasks", json=body).status_code, 202)
+        self.client.get("/api/tasks")
+        self.worker.assert_awaited_once()
+        self.assertEqual(self.worker.await_args.kwargs["simulation"], doc["simulation"])
+
+    def test_reject_cross_origin_and_invalid_overrides(self):
+        for op, body in (("preview", LEFT), ("snapshot", LEFT), ("regression", {})):
+            self.post(op, body, 403, headers={"Origin": "https://other.invalid"})
+        for changes in ({"source": "real"}, {"scenario": "S10"}, {"portfolio": "P09"},
+                        {"strength": "standard"}, {"scenario": "S01"}, {"budget": 1},
+                        {"quantities": [0]*6}, {"quantities": [1]*5}, {"quantities": [True]*6},
+                        {"quantities": ["1"]*6}, {"quantities": [10001]*6}, {"quantities": [1.25]*6},
+                        {"portfolio": "P08", "quantities": HEDGED["quantities"]}):
+            with self.subTest(changes=changes):
+                for op in ("preview", "snapshot"):
+                    self.post(op, {**LEFT, **changes}, 422)
+        self.post("regression", HEDGED, 422)
+        with batch_lock:
+            self.post("regression", {}, 409)
+        self.worker.assert_not_called()
+
+    def test_regression_88_and_independent_expected_perturbation(self):
+        baseline = self.post("regression", {})
+        self.assertEqual([baseline[k] for k in ("total", "passed", "failed", "false_positives", "false_negatives")],
+                         [88, 88, 0, 0, 0])
+        self.assertEqual({r["actual"]["level"] for r in baseline["rows"]}, {0, 1, 2, 3, None})
+        self.assertEqual(len({(r["scenario"], r["strength"], r["portfolio"]) for r in baseline["rows"]}), 88)
+        self.assertEqual(sum(r["degraded"] for r in baseline["rows"]), 8)
+        changed = sim_regression.reference()
+        changed["markets"]["S01"]["level"] = 1
+        changed["markets"]["S02-strong"]["pnl_yuan"][1] = 0
+        with patch.object(sim_regression, "reference", return_value=changed):
+            failed = self.post("regression", {})
+        self.assertEqual([r["actual"] for r in failed["rows"]], [r["actual"] for r in baseline["rows"]])
+        self.assertEqual((failed["failed"], failed["false_negatives"], failed["false_positives"]), (9, 8, 1))
+        self.assertEqual(self.client.get("/api/tasks").json(), [])
+        self.worker.assert_not_called()
+
+    def test_degraded_archive_and_cross_snapshot_rejection(self):
+        body = {"scenario": "S09", "portfolio": "P01"}
+        preview = self.post("preview", body)
+        ref = self.freeze(body)
+        self.assertIn("【降级数据】", preview["snapshot"]["label"])
+        self.assertTrue(preview["portfolio"]["degraded"])
+        self.assertIsNone(preview["portfolio"]["gamma"])
+        request = ToolRequest(trace_id="m08-test", data_id=ref, as_of=preview["snapshot"]["as_of"],
+                              source="simulated", tool="risk__assess_market")
+        with self.assertRaises(GatewayError):
+            assess_market(request.model_copy(update={"source": "real"}))
+        risk = assess_market(request).payload
+        self.assertIsNone(risk["alert_level"])
+        self.assertTrue(risk["simulation"]["check"]["passed"])
+        self.assertEqual(risk["quality_flags"], ["missing_concentration"])
+        self.assertEqual(risk["portfolio"], preview["portfolio"])
+        args = {"risk": risk, "case": {"status": "unevaluable", "matches": []},
+                "narrative": "【模拟】缺少正式等级。", "model": "fixture"}
+        request = request.model_copy(update={"tool": "report__save_report", "arguments": args})
+        with self.assertRaises(GatewayError):
+            save_report(request.model_copy(update={"data_id": self.freeze({**body, "portfolio": "P02"})}))
+        archived = save_report(request).payload
+        saved = archived["report"]
+        folder = report_directory(request.trace_id)
+        self.assertEqual(saved, json.loads((folder / "report.json").read_bytes()))
+        md = (folder / "report.md").read_text(encoding="utf-8")
+        for token in ("【模拟数据】", "【模拟持仓】", "【降级数据】", "S09", "P01", ref):
+            self.assertIn(token, md)
+        store = app.state.traces
+        store.queue_task(request.trace_id, {"data_id": ref, "simulation": preview["snapshot"]["simulation"]}, "fixture")
+        store.finish_task(request.trace_id, "completed", result={"risk": risk}, report_path=archived["report_path"])
+        self.assertTrue(self.client.get("/api/tasks").json()[0]["degraded"])
+        for extension in ("md", "json"):
+            response = self.client.get(f"/api/tasks/{request.trace_id}/report.{extension}")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.content, (folder / f"report.{extension}").read_bytes())
+            name = unquote(response.headers["content-disposition"])
+            for marker in ("【模拟测试】", "【降级数据】", "S09", "P01"):
+                self.assertIn(marker, name)
+        self.worker.assert_not_called()
+材料结束。请按 I1–I4 裁决并给出本批总裁决。

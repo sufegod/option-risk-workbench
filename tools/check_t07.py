@@ -70,7 +70,7 @@ def read_outcome(http, store, folder, name, trace, ref, expected):
     write_json(folder / detail_file, {"task": task, "events": events})
     assert task["status"] == expected[0], (name, task["status"], task["result"].get("error"))
     risk = task["result"]["risk"]
-    assert risk["rule_version"] == "50etf-daily-v3"
+    assert risk["rule_version"] == "50etf-daily-v4"
     assert task["result"]["case"]["status"] == expected[2] and risk["alert_level"] == expected[1]
     assert (task["inputs"]["data_id"], risk["data_id"]) == (ref, ref)
     history = get(http, "/api/tasks?limit=500").json()
@@ -87,7 +87,7 @@ def read_outcome(http, store, folder, name, trace, ref, expected):
     assert report["case"] == task["result"]["case"] and report["narrative"].strip()
     concentration = risk["features"]["concentration"]
     if name == "real":
-        assert risk["triggers"] == ["term_spread"] and concentration["coverage"]["valid_standard"] == 116
+        assert risk["triggers"] == ["rr25_change"] and concentration["coverage"]["valid_standard"] > 0
         assert snapshot["quality"]["missing_counts"]["open_interest"] == len(snapshot["rows"])
         assert set(concentration["location"]["peaks"]) == {"gamma", "vega"}
         assert risk["portfolio"]["scenario_pnl"] is None
@@ -98,16 +98,27 @@ def read_outcome(http, store, folder, name, trace, ref, expected):
     header = md.splitlines()[2]
     assert report["narrative"] in md
     check_source_text(report["source"], report["narrative"], header)
-    if name == "real":
-        term = risk["features"]["term_spread"]
-        assert (term["inversion_percentile"], term["change_percentile"], term["ranking_basis"]) == (.75, 1., "change")
-        assert all(token in report["narrative"] for token in ("第75百分位", "第100百分位"))
-        assert "第1.0百分位" not in report_json.text and "第1.0百分位" not in md
+    meta=report["analysis"]
+    assert meta["provider"] == task["inputs"]["provider"] and meta["requested_model"] == task["inputs"]["model"]
+    assert meta["reasoning_effort"]==task["inputs"]["reasoning_effort"] and meta["tokens"] == task["tokens"]
+    assert all(c["model"]==meta["requested_model"] and c["reasoning_effort"]==meta["reasoning_effort"]
+               for c in meta["model_calls"])
+    assert all(item["text"] in md for item in meta["highlights"])
+    assert meta["highlights"]==task["result"]["highlights"] and len(risk["features"])==5
+    if name=="browser":
+        assert not task["inputs"]["goal"]
+        if snapshot.get("simulation"):
+            assert meta["intent"] == "模拟市场与持仓联动测试" and "portfolio" in meta["skills"]
+            assert report["simulation"] == risk["simulation"] and report["simulation"]["check"]["passed"]
+        else:
+            assert meta["intent"] == "默认综合分析"
+    if name=="real":
+        assert "RR25" in report["narrative"] and "rr25_change" in risk["triggers"]
     assert ("真实市场" if report["source"] == "real" else "模拟场景") in header
     assert ("不可评估" if risk["alert_level"] is None else str(risk["alert_level"]) + " 级") in header
     assert task["elapsed_ms"] > 0 and task["tokens"] > 0
     tools = [{k:e[k] for k in ("service","tool","status","event_id","data_id","summary")} for e in events if e["event_type"] == "tool"]
-    assert [r["service"] for r in tools] == (["market","risk","report"] if risk["alert_level"] is None else
+    assert [r["service"] for r in tools] == (["market","risk","report"] if not risk["alert_level"] else
                                              ["market","risk","case","report"])
     assert [r["service"] for r in tools if r["status"] != "ok"] == (["case"] if name == "case_down" else [])
     resume = get(http, url + "/events?after=" + str(events[-2]["event_id"])).text
@@ -116,6 +127,8 @@ def read_outcome(http, store, folder, name, trace, ref, expected):
             "status": task["status"], "provider": task["model"], "model": report["model"], "elapsed_ms": task["elapsed_ms"],
             "tokens": task["tokens"], "level": risk["alert_level"], "triggers": risk["triggers"],
             "case_status": report["case"]["status"], "case_count": len(report["case"]["matches"]),
+            "intent":meta["intent"],"effort":meta["reasoning_effort"],"calls":meta["model_calls"],
+            "highlight_keys":[h["skill"] for h in meta["highlights"]],"reasons":meta["skill_reasons"],
             "skills": task["result"]["skills"], "plan_tools": [r["tool"] for r in task["plan"]],
             "rule_version": risk["rule_version"], "quality": risk["quality_flags"], "tools": tools,
             "events_count": len(events), "last_frame": resume, "report_path": task["report_path"],
@@ -135,18 +148,24 @@ def run(folder):
     browser_script = ROOT / "tools/check_t07_browser.py"
     if not Path(qa).is_file():
         raise SystemExit("请用 QA_PYTHON 指定已安装 Playwright 的 Python 解释器。")
-    refs = json.loads((data_root() / "scenarios.json").read_bytes())
-    left = load_snapshot(refs["left"])
-    short = {**left, "history_ids": left["history_ids"][-20:], "label": "左翼抬升（20 日对照）"}
-    short.pop("data_id")
-    samples = {"browser": refs["left"], "no_match": save_snapshot(short), "missing": refs["missing"],
-               "real": list_snapshots(as_of="2022-06-06", source="real")[-1]["data_id"], "case_down": refs["left"]}
+    if result.get("samples") and not load_snapshot(result["samples"]["browser"]).get("simulation"):
+        # 保留旧版已提交证据的只读回放入口。
+        refs = json.loads((data_root() / "scenarios_v4.json").read_bytes())
+    else:
+        from riskapp.simulation import SimulationInput, make_snapshot
+        refs = {k: save_snapshot(make_snapshot(SimulationInput(**spec))) for k, spec in {
+            "left": dict(scenario="S02", strength="strong", portfolio="P02"),
+            "concentrated": dict(scenario="S06", portfolio="P06"),
+            "missing": dict(scenario="S09", portfolio="P01"),
+        }.items()}
+    samples = {"browser": refs["left"], "no_match": refs["concentrated"], "missing": refs["missing"],
+               "real": list_snapshots(as_of="2026-11-27", source="real")[-1]["data_id"], "case_down": refs["left"]}
     expected = {"browser": ("completed", 3, "matched"), "no_match": ("completed", 3, "no_match"),
                 "missing": ("partial", None, "unevaluable"), "real": ("completed", 3, "matched"),
                 "case_down": ("partial", 3, "unavailable")}
     if "samples" in result:
         assert result["samples"] == samples, "输入快照已变化，请另选新证据目录"
-    result.update(samples=samples, db=str(data_root() / "tasks.sqlite3"), run_status="running")
+    result.update(samples=samples, db=str(folder / "tasks.sqlite3"), run_status="running")
     config = yaml.safe_load((ROOT / "config/gateway.yaml").read_text(encoding="utf-8"))
     ports = free_ports(6)
     for service, port in zip(config["services"].values(), ports):
@@ -175,8 +194,8 @@ def run(folder):
             if name in result["tasks"]:
                 return
             provider = "kimi" if name == "missing" else "deepseek"
-            body = {"data_id": samples[name], "provider": provider, "mode": "comprehensive",
-                    "goal": "综合分析所选交易日的 50ETF 期权曲面，说明市场风险、模拟持仓、触发依据和历史案例，归档中文报告。"}
+            goals = {"missing":"请重点分析模拟持仓的风险。","real":"请分析波动率曲面及模拟持仓的风险。"}
+            body = {"data_id": samples[name], "provider": provider,"goal": goals.get(name,"")}
             response = http.post("/api/tasks", json=body).raise_for_status()
             assert response.status_code == 202
             result["tasks"][name] = response.json()["trace_id"]

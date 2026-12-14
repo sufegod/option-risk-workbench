@@ -1,0 +1,1650 @@
+M08 · 0.3.0 · 教学模拟市场、模拟持仓及可重复回归 · 实施后量化专项第一次独立审查
+请 Gemini 4 Neon XHigh 以独立验收员身份，按 Q1–Q4 逐项引用实测证据及文件片段，给通过／须整改／待补证及总裁决。列出阻断与可选项和复测方法，约 1300～1800 字。请只审本批量化逻辑与标准回归；真实网页、MCP+Agent Loop+Skill、模型、报告归档与单次真实网页调用另批送审。此次不审原有 T09、T10，不要求重验全期 M07、行情采集或现场。材料中的陈述供审查，结论由你独立作出。均为模拟数字或公开样例，无金融账户、密钥、个人持仓。仓库本地路径供复现，判据及验证证据已附正文。
+
+项目依据为《实习课题.docx》原题相关段落
+
+06 预警缺乏可解释性与影响范围评估：现有系统只能提示"指标超限"，无法解释异常出现在哪个期限与行权价桶、由哪些指标触发、会影响自身哪些风险敞口。
+07 预警策略静态僵化，无法适应市场状态变化：固定阈值在低波动市况下误报，在高波动市况下又可能漏报，需要能动态调整预警时点与预警等级的智能体。
+10 如何从波动率曲面（期限 × 行权价矩阵）及 Greeks 序列中，自动提取有业务含义的风险特征——至少覆盖：IV 稳健历史偏离（中位数/MAD 基线）、偏斜突变（RR25）、期限结构倒挂与斜率突变、局部曲率/异常凸起、Gamma/Vega 截面集中度——并基于这些特征实现动态分级预警（0=无预警，1=关注，2=警告，3=危险），生成自然语言解释。
+14 • 决策：根据风险特征与动态基线，输出预警等级（0=无预警，1=关注，2=警告，3=危险）及解释；
+40 可采用 AKShare 等公开数据源，基础版本以上交所 50ETF 期权日频 IV/Greeks 为验收对象；另可制作正常、左翼、右翼、期限结构异常等确定性模拟场景，用于特征与分级预警的可重复回归。模拟数据与降级数据须显式标注。
+
+用户根据你对初案的审查意见修订为 M08 V2。正常、左翼、右翼、倒挂等确定性教学场景用于可重复特征和预警回归；项目自行扩充九场景与八个复杂组合。只有市场五项触发动态 0–3 分级，模拟组合独立作敞口、逐腿损益和预算使用提示，不以持仓替代市场截面集中度。批量测试完全本地，不调用模型。仅单次智能体任务的全链路在另一批验证。
+Q1 市场。固定日期 2026-11-13，S01–S09，S02 轻中重，左右翼应辨方向，覆盖 0/1/2/3、并列及缺失时留空。应沿用 M07 规则 50etf-daily-v4：单节点前60日最少40，完整此前500日最少250，严格小于，90/95/99%阈值取最高非零并列，历史按各日可见数据。模拟 650 个历史工作日有别真实交易日，不能混用。场景固定扰动为回归输入，不能把预期直接写成等级。S02 轻中度用模拟历史 RR25 绝对日变分位附近及当日常态变幅设计固定冲击，用同一基线复算得级；非参数敏感性实验，不证明未来市场识别率。
+Q2 模拟持仓。P01–P08 各 4–12 个不同合约。实际 14/30/60/90 天、行权价、认购认沽逐腿定位，局部冲击为当前 IV 与正常 IV 差。净 Gamma、Vega 分列，带符号张数乘有效乘数，一阶损益为逐腿 Vega 敞口×各自冲击/步长的和。缺失不补零，保留可算部分；S09 的市场标准合约 Gamma 缺失须标降级，若仅缺 Gamma，可独立评价一阶 Vega 损益。仅演示一阶影响，给定模拟 Greeks 不是按 IV 重定价，不宣称实盘精度。
+Q3 传导与预算。教学 SIM-PNL-V1 在矩阵测试前设定，教学本金1000万元×单次容忍1%=净损失预算10万元；预留20%缓冲。按净损失到分，低于80%正常，80%至不足100%提示，达到100%超限，损益不可得时 unavailable。不向上倒推张数、预算或正式等级。验证同组合不同冲击、同市场调仓及保护消警，编辑为副本且不计入标准测试。
+Q4 标准回归。11个行情输入×8个组合共88组，实际计算后比对固定预期。检验分级与方向、触发项、持仓状态、损益、重复运行、降级、误报漏报案例和模拟基线/真实数据隔离。误报与漏报为两种二元信号相对标准输入的差异计数，不是实际市场效果指标。测试结果应可复核，预期及校验逻辑不得进入实际量化分级。
+
+E1 项目根 .venv/Scripts/python.exe -X utf8 -m unittest tests.test_m08_market tests.test_m08_positions tests.test_quant -v ，退出 0。持仓单日测试仅 mock 历史引用，市场测试用临时目录生成历史，E2–E4 读取实际冻结基线。
+
+test_actual_local_iv_changes (tests.test_m08_market.SimulatedMarketTests.test_actual_local_iv_changes) ... ok
+test_batch_rejects_mixed_histories_days_sources_and_underlyings (tests.test_m08_market.SimulatedMarketTests.test_batch_rejects_mixed_histories_days_sources_and_underlyings) ... ok
+test_change_holdings_changes_only_portfolio (tests.test_m08_market.SimulatedMarketTests.test_change_holdings_changes_only_portfolio) ... ok
+test_dynamic_grades_and_direction (tests.test_m08_market.SimulatedMarketTests.test_dynamic_grades_and_direction) ... ok
+test_one_frozen_baseline_no_future_no_old_manifest_write (tests.test_m08_market.SimulatedMarketTests.test_one_frozen_baseline_no_future_no_old_manifest_write) ... ok
+test_preview_and_catalog_are_isolated (tests.test_m08_market.SimulatedMarketTests.test_preview_and_catalog_are_isolated) ... ok
+test_single_equals_batch_including_simulated_impacts_and_cases (tests.test_m08_market.SimulatedMarketTests.test_single_equals_batch_including_simulated_impacts_and_cases) ... ok
+test_affected_leg_and_hedge_reversal (tests.test_m08_positions.SimulatedPositionsTests.test_affected_leg_and_hedge_reversal) ... ok
+test_full_matrix_local_shocks_and_independent_aggregation (tests.test_m08_positions.SimulatedPositionsTests.test_full_matrix_local_shocks_and_independent_aggregation) ... ok
+test_quantity_and_grid_validation (tests.test_m08_positions.SimulatedPositionsTests.test_quantity_and_grid_validation) ... ok
+test_simulation_budget_boundaries (tests.test_m08_positions.SimulatedPositionsTests.test_simulation_budget_boundaries) ... ok
+test_vega_unit_and_incomplete_fields (tests.test_m08_positions.SimulatedPositionsTests.test_vega_unit_and_incomplete_fields) ... ok
+test_499_500_slots_and_249_250_observations (tests.test_quant.QuantTests.test_499_500_slots_and_249_250_observations) ... ok
+test_concentration_and_portfolio (tests.test_quant.QuantTests.test_concentration_and_portfolio) ... ok
+test_curve_residual_and_term (tests.test_quant.QuantTests.test_curve_residual_and_term) ... ok
+test_equal_contract_weight_bucket_sum_expiry_day_and_adjustment (tests.test_quant.QuantTests.test_equal_contract_weight_bucket_sum_expiry_day_and_adjustment) ... ok
+test_exact_thresholds_and_term_series_counts (tests.test_quant.QuantTests.test_exact_thresholds_and_term_series_counts) ... ok
+test_historical_values_do_not_change_with_future_inputs (tests.test_quant.QuantTests.test_historical_values_do_not_change_with_future_inputs) ... ok
+test_iv_60_days_node_specific_39_40_and_mad (tests.test_quant.QuantTests.test_iv_60_days_node_specific_39_40_and_mad) ... ok
+test_mad_zero_gap_and_sparse_grid (tests.test_quant.QuantTests.test_mad_zero_gap_and_sparse_grid) ... ok
+test_missing_core_no_fake_grade_and_no_lookahead (tests.test_quant.QuantTests.test_missing_core_no_fake_grade_and_no_lookahead) ... ok
+test_missing_days_do_not_extend_slots_or_join_rr (tests.test_quant.QuantTests.test_missing_days_do_not_extend_slots_or_join_rr) ... ok
+test_one_missing_metric_masks_three_level_wing (tests.test_quant.QuantTests.test_one_missing_metric_masks_three_level_wing) ... ok
+test_rr25_interpolates_delta_then_constant_30_day_tenor (tests.test_quant.QuantTests.test_rr25_interpolates_delta_then_constant_30_day_tenor) ... ok
+test_wing_mirrors_and_all_tied_triggers (tests.test_quant.QuantTests.test_wing_mirrors_and_all_tied_triggers) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 24.480s
+
+OK
+
+E2 已运行既有 v4 模拟历史、旧档及真实冻结样例核验，退出 0。
+M08 模拟行情核验 · .venv/Scripts/python.exe -X utf8 -m tools.check_m08_market
+SHA256 {'riskapp/sim_market.py': 'b10dd9cdbefc72d6d75aae0b1a69ab4c210d2c0d5aaaa78866b3a98f4c95482e', 'riskapp/quant.py': '1de15004fd9e03222239846e3f81464fe6f88f04afa9d9ac446426547c0dcf5c', 'tests/test_m08_market.py': 'da53d2fc1b9278ad5445640ad2b0400fa877fb22fe63564ba9fae6471ff78c8e', 'tools/check_m08_market.py': '3ef4499423e7930cf92fc5577e61a953174d36ce4343f6a3f73d02a31941b5f1'}
+同一模拟历史，按时间排序的前序工作日 2024-05-17 至 2026-11-12 650 日。引用序列 SHA256 c527e0f2ba1480b54d460a068954b33c62ca7cb8ddcb21c26cd67d408ff25fcb
+同一 P02 持仓。IV、冲击与日变化均为小数。下表为程序实测，逐行单次结果等于批量（含案例历史和持仓）。
+场景 强度 非零冲击合约数 最大ΔIV 等级 最高触发项 质量标记 RR25日变动 分位(严格小于数/有效数) P02损益元
+S01 standard 0 0.00000 0 - - +0.0011253129 327/500 0.00
+S02 light 3 0.00265 1 rr25_change - -0.0015246871 458/500 -6306.64
+S02 medium 3 0.00278 2 rr25_change - -0.0016546871 482/500 -6616.02
+S02 strong 3 0.12000 3 iv_deviation,rr25_change,curvature - -0.1188746871 496/500 -285583.50
+S03 standard 3 0.12000 3 iv_deviation,rr25_change,curvature - +0.1211253129 500/500 0.00
+S04 standard 28 0.16000 3 iv_deviation,term_spread - +0.0011253129 327/500 -475799.02
+S05 standard 1 0.18000 3 iv_deviation,term_spread,curvature - +0.0011253129 327/500 49725.00
+S06 standard 0 0.00000 3 concentration - +0.0011253129 327/500 0.00
+S07 standard 56 0.06000 3 iv_deviation - +0.0011253129 327/500 -222079.69
+S08 standard 28 0.28000 3 iv_deviation,rr25_change,term_spread,curvature - -0.1188746871 496/500 -761382.52
+S09 standard 3 0.12000 None - missing_concentration -0.1188746871 496/500 -285583.50
+11/11 批量、倒序、单次深比较及独立 RR25 分位均相同。
+原有 T05 模拟样本 7/7 报告归档哈希与旧实测摘要一致，复算与原档逐字段相等 alert_level,triggers,features,quality_flags,baseline,portfolio,calibration
+原有 scenarios_v4.json 运行前后 SHA256 均为 155b8d683e61ea3ea42ced38fe059dade3a4ffe721ceba1042b077c1828d900a
+original_cases.json 2022-05-06 逐字段相符，正式等级=2，触发项=['rr25_change']
+original_cases.json 2022-06-06 逐字段相符，正式等级=0，触发项=[]
+cases.json 2022-05-06 逐字段相符，正式等级=2，触发项=['rr25_change']
+cases.json 2023-08-21 逐字段相符，正式等级=3，触发项=['term_spread']
+
+E3 .venv/Scripts/python.exe -X utf8 -m tools.check_m08_reference 退出0，用独立 Decimal 公式复算配置中的合约模板、冲击对应损益，不调用量化代码。
+独立十进制计算核对通过，共 88 组。
+
+E4 项目根 $env:PYTHONPATH=(Get-Location).Path 后 .venv/Scripts/python.exe -X utf8 var/checks/m08-quant-v1/核对.py，退出 0。P02 同一市场两次自定义及恢复的末列表示是否排除标准比较。
+首轮 {'source': 'simulated', 'suite': 'SIM-REG-V1', 'total': 88, 'passed': 88, 'failed': 0, 'false_positives': 0, 'false_negatives': 0}
+按市场等级计数 Counter({3: 56, 0: 8, 1: 8, 2: 8, None: 8})
+按模拟持仓状态计数 Counter({'normal': 67, 'breach': 20, 'notice': 1})
+【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中 3 2fd0d4aa2a0e7f314cf3dfaf4aceddcafbbbf2bb6b0fee664df446e2fc124b01 -285583.5 2.855835 breach False
+【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中（临时试算） 3 2fd0d4aa2a0e7f314cf3dfaf4aceddcafbbbf2bb6b0fee664df446e2fc124b01 16033.53 0.0 normal True
+【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中（临时试算） 3 2fd0d4aa2a0e7f314cf3dfaf4aceddcafbbbf2bb6b0fee664df446e2fc124b01 23717.97 0.0 normal True
+【模拟测试】左翼异常抬升 · 【模拟持仓】虚值认沽空头集中 3 2fd0d4aa2a0e7f314cf3dfaf4aceddcafbbbf2bb6b0fee664df446e2fc124b01 -285583.5 2.855835 breach False
+预设每腿 ID、张数、冲击、Vega、损益
+SIM261127P2910 -300 0.0 -593881.4209627941 -0.0
+SIM261213P2760 -800 0.12 -1695668.4562773674 -203480.2147532841
+SIM261213P2910 -600 0.12 -1312562.841925588 -157507.54103107055
+SIM270112P2760 -400 0.0 -1003834.2281386836 -0.0
+SIM261213P2550 300 0.12 628368.8152492801 75404.25782991361
+SIM270112C3000 100 0.0 276250.0 0.0
+两次 run_suite 完全一致 2d79bbdc3d1df413450c98a3f9712aac5b327c7aa8e1f3e4a08e146231f6a998 2d79bbdc3d1df413450c98a3f9712aac5b327c7aa8e1f3e4a08e146231f6a998 前后输入摘要一致 {'scenarios_v4.json': '155b8d683e61ea3ea42ced38fe059dade3a4ffe721ceba1042b077c1828d900a', '模拟回归基准_v1.json': 'da4d01b6edc33ebaaf1a9f9b65ded12be974afea63076a94f37182e937cf3175', 'audit.json': 'b9bc97051eb0cafd1769bd3f383076c6674949f179e09f323582432dc8ecce6a'}
+故意令 level 不一致 ['正式市场等级与基准不符']
+故意令 pnl 不一致 ['一阶情景损益超出半分舍入容差']
+故意令 direction 不一致 ['认购与认沽翼方向不符']
+故意令 quantity 不一致 ['持仓模板已变更']
+故意令 budget 不一致 ['市场规则或教学预算已变更']
+损失 79999.99 normal
+损失 80000.0 notice
+损失 99999.99 notice
+损失 100000.0 breach
+内存副本反例，失败/误报/漏报 2 1 1
+
+E5 var/checks/m08-quant-v1/result.json 实算逐行按组合编号压缩，顺序 P01–P08，每组显示一阶损益至分及状态（n正常、t提示、b超限）。
+S01 standard 0.0n,0.0n,0.0n,0.0n,0.0n,0.0n,0.0n,0.0n
+S02 light -112.34n,-6306.64n,0.0n,0.0n,0.0n,0.0n,0.0n,-304.05n
+S02 medium -117.85n,-6616.02n,0.0n,0.0n,0.0n,0.0n,0.0n,-318.97n
+S02 strong -5087.01n,-285583.5b,0.0n,0.0n,0.0n,0.0n,0.0n,-13768.47n
+S03 standard -5087.01n,0.0n,-285583.5b,0.0n,0.0n,0.0n,0.0n,-13768.47n
+S04 standard -7528.35n,-475799.02b,-475799.02b,-145184.0b,-221104.0b,-518128.0b,75920.0n,-100063.28b
+S05 standard 0.0n,49725.0n,0.0n,-49725.0n,74587.5n,0.0n,-198900.0b,0.0n
+S06 standard 0.0n,0.0n,0.0n,0.0n,0.0n,0.0n,0.0n,0.0n
+S07 standard 270.0n,-222079.69b,-222079.69b,-87594.0t,4641.0n,-179240.49b,-177813.77b,-10041.84n
+S08 standard -12615.35n,-761382.52b,-475799.02b,-145184.0b,-221104.0b,-518128.0b,75920.0n,-113831.75b
+S09 standard -5087.01n,-285583.5b,0.0n,0.0n,0.0n,0.0n,0.0n,-13768.47n
+E6 文件摘要及源码。哈希按原文件字节，阅读文本换行统一。预期矩阵压缩空白不改变内容。
+【riskapp/sim_market.py · 文件SHA256 b10dd9cdbefc72d6d75aae0b1a69ab4c210d2c0d5aaaa78866b3a98f4c95482e】
+"""M08 确定性模拟行情。所有冲击均相对同一时点的常态曲面，IV 采用小数。"""
+import json
+from datetime import date, timedelta
+from functools import lru_cache
+
+from riskapp.market import load_snapshot, save_snapshot
+from riskapp.quant import HISTORY_DAYS
+from riskapp.risk_archive import data_root
+from riskapp.scenarios import simulated_day
+
+
+AS_OF = date(2026, 11, 13)
+# 窄幅扰动用于检验轻微偏斜变化，尾部扰动沿用既有左翼压力样本。
+# 固定的是输入幅度，运行时不读取预期等级，也不按结果反调。
+LEFT_SHOCK = {"light": .00265, "medium": .00278, "strong": .12}
+_SCENARIOS = {
+    "S01": ("正常市场", "使用常态对照曲面，不施加额外冲击。"),
+    "S02": ("左翼异常抬升", "30 天虚值认沽 IV 抬升，观察认沽翼偏斜与局部曲率。"),
+    "S03": ("右翼异常抬升", "30 天虚值认购 IV 抬升 12 个百分点。"),
+    "S04": ("期限结构异常", "14 天与 30 天 IV 抬升 16 个百分点，形成近端倒挂。"),
+    "S05": ("局部曲率异常", "60 天平值认购 IV 抬升 18 个百分点，形成局部凸起。"),
+    "S06": ("Greeks 截面集中", "保留 30 天平值合约敏感度，降低其他合约敏感度，IV 不变。"),
+    "S07": ("全曲面抬升", "全期限、全行权价的认购与认沽 IV 同时抬升 6 个百分点。"),
+    "S08": ("复合异常", "近端 IV 抬升 16 个百分点，30 天虚值认沽再抬升 12 个百分点。"),
+    "S09": ("数据缺失", "【降级数据】左翼异常且 14 天、行权价 2.55 元的认沽合约缺少 Gamma。"),
+}
+
+
+def catalog():
+    return [{"id": key, "name": name, "description": description,
+             "strengths": list(LEFT_SHOCK) if key == "S02" else ["standard"]}
+            for key, (name, description) in _SCENARIOS.items()]
+
+
+@lru_cache(maxsize=4)
+def _history_ids(root, manifest_mtime):
+    """优先复用 v4 常态样本的不可变历史引用，独立部署时只生成模拟历史。"""
+    if manifest_mtime is not None:
+        manifest = json.loads((root / "scenarios_v4.json").read_bytes())
+        normal = load_snapshot(manifest["normal"])
+        refs = normal["history_ids"]
+        if (normal["source"] != "simulated" or normal["as_of"] != AS_OF.isoformat()
+                or len(refs) != HISTORY_DAYS or len(set(refs)) != HISTORY_DAYS
+                or any(not ref.startswith("mkt-simulated-") for ref in refs)):
+            raise ValueError("模拟基线引用异常，请核对 v4 常态样本")
+        return tuple(refs)
+    # 与原 scenarios.prepare_scenarios 的模拟工作日和相位保持一致，不写旧清单。
+    days = []
+    day = AS_OF
+    while len(days) < HISTORY_DAYS:
+        day -= timedelta(days=1)
+        if day.weekday() < 5:
+            days.append(day)
+    events = {41: "left", 42: "left", 52: "term", 56: "left"}
+    return tuple(save_snapshot(simulated_day(d, .61 * phase, events.get(phase, "baseline")))
+                 for phase, d in enumerate(reversed(days), start=70 - HISTORY_DAYS))
+
+
+def market_snapshot(scenario: str, strength: str = "standard") -> dict:
+    """每次构造独立行情，不带持仓。模型与持仓配置均不能更改市场输入。"""
+    if not isinstance(scenario, str) or scenario not in _SCENARIOS:
+        raise ValueError("未知模拟市场场景")
+    allowed = LEFT_SHOCK if scenario == "S02" else ("standard",)
+    if not isinstance(strength, str) or strength not in allowed:
+        raise ValueError("模拟强度与场景不匹配")
+    root = data_root().resolve()
+    manifest = root / "scenarios_v4.json"
+    refs = _history_ids(root, manifest.stat().st_mtime_ns if manifest.is_file() else None)
+    base = simulated_day(AS_OF, .61 * 70, "normal")
+    original = {"S03": "right", "S04": "term", "S05": "kink", "S06": "concentrated",
+                "S08": "term", "S09": "missing"}.get(scenario, "normal")
+    doc = simulated_day(AS_OF, .61 * 70, original)
+    doc.update(scenario=scenario, label="【模拟】" + _SCENARIOS[scenario][0],
+               provider="【模拟数据】50ETF 确定性教学行情", history_ids=list(refs))
+    doc["units"].update(base_iv="模拟常态 IV 小数", iv_shock="模拟 IV 变化量（小数）")
+    normal = {r["contract_id"]: r["iv"] for r in base["rows"]}
+    for row in doc["rows"]:
+        dte = (date.fromisoformat(row["expiry"]) - AS_OF).days
+        if (scenario in ("S02", "S08") and dte == 30
+                and row["side"] == "P" and row["strike"] < doc["spot"]):
+            row["iv"] += LEFT_SHOCK[strength] if scenario == "S02" else LEFT_SHOCK["strong"]
+        if scenario == "S07":
+            row["iv"] += .06
+        row["iv_raw"] = row["iv"]
+        row["base_iv"] = normal[row["contract_id"]]
+        row["iv_shock"] = row["iv"] - row["base_iv"]
+    return doc
+
+【riskapp/scenarios.py · 文件SHA256 5178734b557125ef994778196b4cbedb158f6a59afe08e3a4630ffee90bd29aa · 仅相关前段】
+"""可重复的模拟曲面与历史基线。所有数据均标记为模拟，不参与真实市场统计。"""
+import json
+import math
+import os
+from datetime import date, timedelta
+from pathlib import Path
+
+from riskapp.market import build_document, save_snapshot
+from riskapp.quant import HISTORY_DAYS
+
+
+SCENARIOS = {
+    "normal": "常态对照", "left": "左翼抬升", "term": "近端倒挂",
+    "right": "右翼镜像", "missing": "标准合约 Gamma 缺失", "kink": "局部凸起",
+    "concentrated": "Greeks 集中",
+}
+STRIKES = (2.55, 2.76, 2.91, 3.00, 3.09, 3.21, 3.48)
+CALL_DELTAS = (.92, .75, .61, .50, .38, .25, .10)
+
+
+def simulated_day(day: date, phase: float, scenario: str, *, history_ids=None):
+    rows = []
+    for days in (14, 30, 60, 90):
+        expiry = day + timedelta(days=days)
+        for side in ("C", "P"):
+            for j, (strike, call_delta) in enumerate(zip(STRIKES, CALL_DELTAS)):
+                delta = call_delta if side == "C" else call_delta - 1
+                wave = .003 * math.sin(phase) + .002 * math.cos(.6 * phase + j)
+                iv = .192 + .00026 * days + .08 * (strike - 3)**2 + wave
+                iv += .0015 * math.sin(phase + days / 35 + (0.4 if side == "P" else 0))
+                oi = int((140 + 20 * math.cos(j - phase)) * (1.1 if side == "C" else 1))
+                if scenario in {"left", "missing"} and side == "P" and j <= 2 and days == 30:
+                    iv += .12
+                if scenario == "right" and side == "C" and j >= 4 and days == 30:
+                    iv += .12
+                if scenario == "term" and days <= 30:
+                    iv += .16
+                if scenario == "kink" and side == "C" and j == 3 and days == 60:
+                    iv += .18
+                gamma = .8 + .6*math.exp(-abs(j-3))
+                vega = .65 * (.26 + .002*days + .045*math.exp(-abs(j-3)))
+                if scenario == "concentrated":
+                    # 保留近月 ATM 的对照敏感度，降低其它区域的敏感度，改变截面分布。
+                    if not (j == 3 and days == 30):
+                        gamma *= .12
+                        vega *= .45
+                if scenario == "missing" and side == "P" and j == 0 and days == 14:
+                    gamma = None
+                contract_id = f"SIM{expiry:%y%m%d}{side}{int(strike*1000):04}"
+                rows.append(dict(contract_id=contract_id, trading_code=contract_id, name=contract_id,
+                                 version="M", side=side, expiry=expiry.isoformat(), expiry_month=expiry.strftime("%Y-%m"),
+                                 expiry_basis="simulated", strike=strike, strike_basis="simulated",
+                                 delta=round(delta, 4), iv_raw=iv, iv=iv, gamma=gamma, vega=vega,
+                                 theta=None, rho=None, multiplier=10000, multiplier_basis="simulated",
+                                 open_interest=oi))
+    doc = build_document(day.isoformat(), "simulated", rows, 3.0, "模拟固定标的价格", "确定性 50ETF 教学场景")
+    doc.update(scenario=scenario, label=SCENARIOS.get(scenario, "模拟基线"), vega_iv_step=1.0,
+               vega_unit="per_iv_decimal")
+    doc["units"] = {**doc["units"], "vega": "模拟：IV 小数变动 1.0（100 个百分点）的每份价格变化（元）"}
+    if history_ids is not None:
+        target_expiry = (day + timedelta(days=30)).isoformat()
+        doc["positions"] = [
+            {"contract_id": row["contract_id"], "quantity": qty, "iv_shock": .01}
+            for side, strike, qty in (("C", 3.0, 2), ("P", 2.76, -1))
+            for row in rows if row["expiry"] == target_expiry and row["side"] == side and row["strike"] == strike
+        ]
+    if history_ids is not None:
+        doc["history_ids"] = list(history_ids)
+    return doc
+
+
+
+【riskapp/simulation.py · 文件SHA256 e37f35df2ac36749a773551872162f302047326765696a66abbc9d74d2b7cdfa · 仅相关前段】
+"""模拟工作台只接收预设编号与临时张数。行情、冲击和预算均由本机生成。"""
+from threading import Lock
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from riskapp import sim_market, sim_positions
+from riskapp.market import save_snapshot
+from riskapp.web_tasks import require_local_action
+
+router = APIRouter(prefix="/api/simulation")
+batch_lock = Lock()
+
+
+class SimulationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    scenario: str = Field(pattern=r"^S0[1-9]$")
+    strength: str = Field(default="standard", max_length=10)
+    portfolio: str = Field(pattern=r"^P0[1-8]$")
+    quantities: list[Annotated[int, Field(ge=-10000, le=10000)]] | None = Field(
+        default=None, min_length=4, max_length=12)
+
+
+def make_snapshot(body: SimulationInput) -> dict:
+    doc = sim_market.market_snapshot(body.scenario, body.strength)
+    doc["positions"] = sim_positions.build_positions(doc, body.portfolio, body.quantities)
+    names = {r["id"]: r["name"] for r in sim_positions.catalog()}
+    sim = {
+        "source": "simulated", "scenario": body.scenario, "strength": body.strength,
+        "scenario_name": next(v["name"] for v in sim_market.catalog() if v["id"] == body.scenario),
+        "portfolio": body.portfolio, "portfolio_name": names[body.portfolio],
+        "custom": body.quantities is not None, "version": "SIM-INPUT-V1",
+        "degraded": any(doc["quality"]["missing_counts"].get(k, 0)
+                        for k in ("iv", "delta", "gamma", "vega", "multiplier", "strike", "expiry")),
+    }
+    sim["label"] = ("【模拟测试】" + ("【降级数据】" if sim["degraded"] else "")
+                    + sim["scenario_name"] + " · 【模拟持仓】" + sim["portfolio_name"]
+                    + ("（临时试算）" if sim["custom"] else ""))
+    doc["simulation"] = sim
+    doc["label"] = sim["label"]
+    return doc
+
+
+
+【riskapp/sim_positions.py · 文件SHA256 2d315eee8f69f2d3229c6a1317c7e8cd8fec8c85c0f32b0aaf2060e7b10c9e57】
+"""M08 教学模拟持仓。局部波动率冲击由两张曲面逐合约相减，限额独立于市场分级。"""
+from collections import defaultdict
+from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
+from math import fsum
+
+from riskapp.quant import _expiry_days, _number, _positive, _region
+
+
+# 同一教学本金和单次损失容忍度用于全部标准用例及临时试算。预留 20% 缓冲用于提示。
+# 本金与比例是教学假设，不是根据样例的预期等级反推的机构限额。
+POLICY_ID = "SIM-PNL-V1"
+CAPITAL = 10_000_000
+BUDGET_RATE = 0.01
+BUDGET = CAPITAL * BUDGET_RATE
+NOTICE_AT = 0.80
+MAX_QUANTITY = 10_000
+
+# 期限（日）、认购/认沽、行权价（元）、带符号模拟张数。每条腿唯一映射到当日合约。
+_PRESETS = {
+    "P01": ("均衡持仓", "小规模双翼价差与跨期对冲，作为常态对照。", (
+        (14, "P", 2.55, 10), (14, "C", 3.48, 10),
+        (30, "P", 2.76, -20), (30, "C", 3.21, -20),
+        (60, "P", 2.91, 10), (60, "C", 3.09, 10),
+    )),
+    "P02": ("虚值认沽空头集中", "认沽空头集中在 30 天左翼，低行权价买入部分保护。", (
+        (14, "P", 2.91, -300), (30, "P", 2.76, -800), (30, "P", 2.91, -600),
+        (60, "P", 2.76, -400), (30, "P", 2.55, 300), (60, "C", 3.00, 100),
+    )),
+    "P03": ("虚值认购空头集中", "认购空头集中在 30 天右翼，高行权价买入部分保护。", (
+        (14, "C", 3.09, -300), (30, "C", 3.21, -800), (30, "C", 3.09, -600),
+        (60, "C", 3.21, -400), (30, "C", 3.48, 300), (60, "P", 3.00, 100),
+    )),
+    "P04": ("卖出跨式组合", "三个期限平值认购与认沽同时卖出，观察波动率普遍上升的影响。", (
+        (14, "P", 3.00, -100), (14, "C", 3.00, -100),
+        (30, "P", 3.00, -100), (30, "C", 3.00, -100),
+        (60, "P", 3.00, -100), (60, "C", 3.00, -100),
+    )),
+    "P05": ("跨期错配组合", "近月卖出、远月买入，检验近端冲击下远端持仓的对冲局限。", (
+        (14, "P", 3.00, -100), (14, "C", 3.00, -100),
+        (30, "P", 3.00, -200), (30, "C", 3.00, -200),
+        (60, "P", 3.00, 150), (60, "C", 3.00, 150),
+        (90, "P", 3.00, 100), (90, "C", 3.00, 100),
+    )),
+    "P06": ("近月 Gamma 集中", "平值敏感度集中在近月，独立查看持仓 Gamma 的区域分布。", (
+        (14, "C", 3.00, -200), (14, "P", 3.00, -200),
+        (30, "C", 3.00, -500), (30, "P", 3.00, -500),
+        (60, "C", 3.21, 50), (60, "P", 2.76, 50),
+    )),
+    "P07": ("远月 Vega 集中", "60 天及 90 天合约净卖出，观察远端波动率变化。", (
+        (60, "C", 3.00, -400), (60, "P", 3.00, -200),
+        (90, "C", 3.09, -300), (90, "P", 2.91, -300),
+        (30, "C", 3.00, 100), (30, "P", 3.00, 100),
+    )),
+    "P08": ("复杂对冲组合", "同翼保护叠加跨期对冲，对比净敞口和各腿损益。", (
+        (14, "P", 2.91, -100), (14, "C", 3.09, -100),
+        (30, "P", 2.76, -400), (30, "P", 2.55, 350),
+        (30, "C", 3.21, -400), (30, "C", 3.48, 350),
+        (60, "P", 2.91, 150), (60, "C", 3.09, 150),
+        (90, "P", 3.00, -50), (90, "C", 3.00, -50),
+    )),
+}
+
+
+def catalog() -> list[dict]:
+    return [{"id": key, "name": name, "description": description}
+            for key, (name, description, _) in _PRESETS.items()]
+
+
+def _validate_quantities(quantities, count):
+    if (not isinstance(quantities, list) or len(quantities) != count
+            or any(type(q) is not int or abs(q) > MAX_QUANTITY for q in quantities)):
+        raise ValueError(f"模拟持仓须逐腿填写 {count} 个整数，绝对值不能超过 {MAX_QUANTITY} 张")
+    if not any(quantities):
+        raise ValueError("模拟持仓至少保留一笔非零张数")
+
+
+def _contracts(snapshot):
+    if snapshot.get("source") != "simulated":
+        raise ValueError("模拟持仓只接受模拟市场快照")
+    today = date.fromisoformat(snapshot["as_of"])
+    lookup = {}
+    for row in snapshot["rows"]:
+        cid = row.get("contract_id")
+        if not cid or cid in lookup:
+            raise ValueError("模拟合约编号缺失或重复")
+        lookup[cid] = (row, _expiry_days(row.get("expiry"), today))
+    return lookup
+
+
+def _shock(row):
+    # 不信任持仓端预设的冲击，使用同一合约正常和当前 IV 计算。
+    if _positive(row.get("iv")) and _positive(row.get("base_iv")):
+        return row["iv"] - row["base_iv"]
+    return None
+
+
+def build_positions(snapshot: dict, portfolio: str, quantities: list[int] | None = None) -> list[dict]:
+    if not isinstance(portfolio, str) or portfolio not in _PRESETS:
+        raise ValueError("未知的模拟持仓组合")
+    legs = _PRESETS[portfolio][2]
+    if quantities is None:
+        quantities = [leg[3] for leg in legs]
+    _validate_quantities(quantities, len(legs))
+    quotes = {}
+    for row, days in _contracts(snapshot).values():
+        key = (days, row["side"], row["strike"])
+        if key in quotes:
+            raise ValueError("同一模拟期限、方向、行权价匹配多份合约")
+        quotes[key] = row
+    positions = []
+    for (days, side, strike, _), qty in zip(legs, quantities):
+        row = quotes.get((days, side, strike))
+        if not row:
+            raise ValueError(f"模拟行情中缺少 {days} 天 {side} 行权价 {strike} 的合约")
+        positions.append({"contract_id": row["contract_id"], "quantity": qty, "iv_shock": _shock(row)})
+    return positions
+
+
+def _complete_sum(lines, field, *, absolute=False):
+    values = [p[field] for p in lines]
+    if not values or None in values:
+        return None
+    return fsum(map(abs, values) if absolute else values)
+
+
+def _buckets(active):
+    groups = defaultdict(list)
+    for line in active:
+        groups[line["bucket"]].append(line)
+    gross = {g: _complete_sum(active, g, absolute=True) for g in ("gamma", "vega")}
+    result = []
+    for bucket, lines in sorted(groups.items()):
+        summary = {"bucket": bucket, "count": len(lines)}
+        for field in ("gamma", "vega", "scenario_pnl"):
+            summary[field] = _complete_sum(lines, field)
+        for g, total in gross.items():
+            summary[g + "_share"] = _complete_sum(lines, g, absolute=True) / total if total else None
+        result.append(summary)
+    return result
+
+
+def _budget(pnl):
+    if pnl is None:
+        return {"status": "unavailable", "loss": None, "usage": None,
+                "reasons": ["部分持仓的情景损益缺少计算依据，无法判断模拟预算使用情况。"]}
+    # 教学风控按净损失取到分后比较，保留逐腿原始精度，避免临界值的浮点误差。
+    loss = float(Decimal(str(max(0.0, -pnl))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    usage = loss / BUDGET
+    if usage >= 1:
+        status, reason = "breach", "达到或超过模拟损失预算（100%）"
+    elif usage >= NOTICE_AT:
+        status, reason = "notice", f"进入模拟预算预警区间（{NOTICE_AT:.0%} 至不足 100%）"
+    else:
+        status, reason = "normal", f"低于模拟预算提示线（{NOTICE_AT:.0%}）"
+    return {"status": status, "loss": loss, "usage": usage,
+            "reasons": [f"模拟净损失 {loss:,.2f} 元，预算使用率 {usage:.5%}，{reason}。"]}
+
+
+def evaluate_positions(snapshot: dict) -> dict:
+    """按模拟局部 ΔIV 聚合一阶 Vega 损益。各列独立对待缺失，零张合约不参与汇总。"""
+    quotes = _contracts(snapshot)
+    holdings = snapshot["positions"]
+    _validate_quantities([p["quantity"] for p in holdings], len(holdings))
+    if len({p["contract_id"] for p in holdings}) != len(holdings):
+        raise ValueError("模拟持仓含重复合约")
+    step = snapshot.get("vega_iv_step")
+    if not _positive(step) or step != {"per_iv_decimal": 1.0, "per_iv_point": .01}.get(snapshot.get("vega_unit")):
+        step = None
+    spot = snapshot.get("spot")
+    lines, issues = [], []
+    for leg in holdings:
+        cid, qty = leg["contract_id"], leg["quantity"]
+        if cid not in quotes:
+            raise ValueError("找不到模拟持仓对应合约")
+        row, days = quotes[cid]
+        strike = row.get("strike")
+        multiplier = row.get("multiplier")
+        valid_region = days is not None and days > 0 and _positive(spot) and _positive(strike)
+        bucket = _region(days, strike, spot) if valid_region else "区域不可用"
+        shock = _shock(row)
+        size = qty * multiplier if _positive(multiplier) else None
+        gamma = size * row["gamma"] if size is not None and _number(row.get("gamma")) else None
+        vega = size * row["vega"] if size is not None and _number(row.get("vega")) else None
+        pnl = vega * shock / step if vega is not None and shock is not None and step else None
+        if qty:
+            missing = [name for name, valid in (
+                ("分桶依据", valid_region), ("乘数", size is not None), ("Gamma", _number(row.get("gamma"))),
+                ("Vega", _number(row.get("vega"))), ("当前或基准 IV", shock is not None)) if not valid]
+            if missing:
+                issues.append(f"{cid} 缺少有效的{'、'.join(missing)}")
+        lines.append({"contract_id": cid, "quantity": qty, "multiplier": multiplier,
+                      "expiry": row.get("expiry"), "side": row["side"], "days": days, "strike": strike,
+                      "bucket": bucket, "base_iv": row.get("base_iv"), "iv": row.get("iv"),
+                      "iv_shock": shock, "gamma": gamma, "vega": vega, "scenario_pnl": pnl})
+    if step is None:
+        issues.append("缺少或无法核对 Vega 单位与 IV 步长")
+    active = [line for line in lines if line["quantity"]]
+    totals = {k: _complete_sum(active, k) for k in ("gamma", "vega", "scenario_pnl")}
+    contributors = sorted((p for p in active if p["scenario_pnl"]),
+                          key=lambda p: (-abs(p["scenario_pnl"]), p["contract_id"]))
+    return {"source": "simulated", "market_source": snapshot["source"], "positions": lines,
+            **totals, "vega_iv_step": step, "buckets": _buckets(active),
+            "main_contributors": [p["contract_id"] for p in contributors[:3]],
+            "degraded": bool(issues), "limitation": "；".join(issues) if issues else None,
+            "policy_id": POLICY_ID, "capital": CAPITAL, "budget_rate": BUDGET_RATE,
+            "budget": BUDGET, "notice_at": NOTICE_AT, **_budget(totals["scenario_pnl"]),
+            "assumption": "【模拟持仓】按各合约当前 IV 减正常 IV 估算一阶 Vega 损益。"
+                          "Gamma 单列，未计标的价格、时间及高阶效应。教学预算仅用于本次模拟。"}
+
+【riskapp/quant.py · 文件SHA256 1de15004fd9e03222239846e3f81464fe6f88f04afa9d9ac446426547c0dcf5c】
+"""用单向滚动历史评估 50ETF 期权截面。IV 和 Greeks 均直接取自快照。"""
+import json
+import math
+from bisect import bisect_left
+from collections import defaultdict
+from copy import deepcopy
+from datetime import date, timedelta
+from functools import lru_cache
+from statistics import median
+
+
+RULE_VERSION = "50etf-daily-v4"
+TENORS = (30, 60)
+IV_WINDOW = 60
+IV_MIN_OBS = 40
+WINDOW = 500
+MIN_OBS = 250
+EVENT_DAYS = 90
+# 最早的候选案例也需要完整的历史分位及 IV 节点预热。日变化的前一日已包含在预热段内。
+HISTORY_DAYS = EVENT_DAYS + WINDOW + IV_WINDOW
+LEVEL_CUTS = (0.90, 0.95, 0.99)
+FEATURES = ("iv_deviation", "rr25_change", "term_spread", "curvature", "concentration")
+UNIT = {"iv_deviation": "稳健标准差", "rr25_change": "IV 小数",
+        "term_spread": "IV 小数", "curvature": "IV 小数", "concentration": "比例"}
+
+
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _positive(value):
+    return _number(value) and value > 0
+
+
+def _interpolate(points, target, max_span):
+    """points 为 (位置, IV, 合约编号序列)。只在有限跨度的有效双侧观测之间插值。"""
+    by_x = defaultdict(list)
+    for x, value, ids in points:
+        if _number(x) and _positive(value):
+            by_x[x].append((value, ids))
+    xs = sorted(by_x)
+    i = bisect_left(xs, target)
+    if i < len(xs) and math.isclose(xs[i], target, abs_tol=1e-10):
+        x_left = x_right = xs[i]
+    elif i == 0 or i == len(xs) or xs[i] - xs[i-1] > max_span:
+        return None
+    else:
+        x_left, x_right = xs[i-1], xs[i]
+
+    def at(x):
+        return median(v for v, _ in by_x[x])
+
+    weight = (target - x_left) / (x_right - x_left) if x_left != x_right else 0.0
+    value = at(x_left) * (1 - weight) + at(x_right) * weight
+    ids = sorted({cid for x in {x_left, x_right} for _, group in by_x[x] for cid in group})
+    return value, ids
+
+
+def _at_expiry(sides, spot):
+    # 固定 Delta 两翼；同期限 ATM 使用同一行权价位置的认购/认沽均值。
+    nodes = {}
+    atms = []
+    for side, node, delta in (("P", "put25", -0.25), ("C", "call25", 0.25)):
+        rows = sides.get(side, [])
+        delta_points = [(r["delta"], r.get("iv"), [r["contract_id"]]) for r in rows
+                        if _number(r.get("delta")) and 0 < r["delta"] / (1 if side == "C" else -1) <= 1]
+        nodes[node] = _interpolate(delta_points, delta, 0.35)
+        if _positive(spot):
+            strike_points = [(r["strike"] / spot, r.get("iv"), [r["contract_id"]]) for r in rows]
+            atm = _interpolate(strike_points, 1.0, 0.25)
+            if atm:
+                atms.append(atm)
+    if len(atms) == 2:
+        nodes["atm"] = (sum(a[0] for a in atms) / 2, sorted(set(atms[0][1] + atms[1][1])))
+    return nodes
+
+
+def _feature(value=None, direction=None, location=None):
+    return {"value": value, "direction": direction, "location": location,
+            "percentile": None, "level": None, "baseline_count": 0}
+
+
+def _curvature(surfaces):
+    strongest = _feature()
+    for dte, sides in sorted(surfaces.items()):
+        for side, rows in sorted(sides.items()):
+            # 同一行权价重合时优先标准合约；不跨过原始相邻位置上的无效点。
+            by_strike = {}
+            for row in sorted(rows, key=lambda r: (r.get("version") != "M", str(r["contract_id"]))):
+                by_strike.setdefault(row["strike"], row)
+            strikes = sorted(by_strike)
+            for left, mid, right in zip(strikes, strikes[1:], strikes[2:]):
+                trio = [by_strike[k] for k in (left, mid, right)]
+                iv = [r.get("iv") for r in trio]
+                if not all(_positive(x) for x in iv):
+                    continue
+                predicted = iv[0] + (iv[2] - iv[0]) * (mid - left) / (right - left)
+                diff = iv[1] - predicted
+                if strongest["value"] is None or abs(diff) > strongest["value"]:
+                    strongest = _feature(abs(diff), "bump" if diff >= 0 else "dip", {
+                        "side": side, "dte": dte, "expiry": trio[1]["expiry"], "strike": mid,
+                        "strikes": [left, mid, right], "contracts": [r["contract_id"] for r in trio],
+                        "signed_residual": diff, "neighbor_estimate": predicted,
+                    })
+    return strongest
+
+
+def _region(days, strike, spot):
+    maturity = "≤45D" if days <= 45 else ("46–90D" if days <= 90 else ">90D")
+    ratio = strike / spot
+    bucket = "K/S<0.97" if ratio < .97 else ("0.97≤K/S≤1.03" if ratio <= 1.03 else "K/S>1.03")
+    return maturity + " / " + bucket
+
+
+def _concentration(rows, dtes, spot):
+    """标准合约等权，分别计算 Gamma、Vega 绝对敏感度的区域占比。"""
+    stats = {"total": len(rows), "standard": 0, "adjusted_excluded": 0, "expired_excluded": 0,
+             "valid_standard": 0, "expiry_day_included": 0}
+    reasons = defaultdict(int)
+    if not _positive(spot):
+        reasons["invalid_spot"] += 1
+    buckets = {}
+    ids = set()
+    for row in rows:
+        version = row.get("version")
+        if version != "M":
+            if isinstance(version, str) and len(version) == 1 and version.isalpha():
+                stats["adjusted_excluded"] += 1
+            else:
+                reasons["unknown_version"] += 1
+            continue
+        stats["standard"] += 1
+        days = dtes.get(row.get("expiry"))
+        if days is None:
+            reasons["invalid_expiry"] += 1
+            continue
+        if days < 0:
+            stats["expired_excluded"] += 1
+            continue
+        cid = row.get("contract_id")
+        if not cid or cid in ids:
+            reasons["missing_or_duplicate_id"] += 1
+            continue
+        ids.add(cid)
+        invalid = [k for k in ("gamma", "vega") if not _number(row.get(k))]
+        if not _positive(row.get("strike")):
+            invalid.append("strike")
+        for k in invalid:
+            reasons["invalid_" + k] += 1
+        if invalid or not _positive(spot):
+            continue
+        region = _region(days, row["strike"], spot)
+        bucket = buckets.setdefault(region, {"ids": [], "gamma": 0.0, "vega": 0.0})
+        bucket["ids"].append(cid)
+        for greek in ("gamma", "vega"):
+            bucket[greek] += abs(row[greek])
+        stats["valid_standard"] += 1
+        stats["expiry_day_included"] += days == 0
+    if not buckets:
+        reasons["no_usable_standard"] += 1
+    denominators = {g: sum(b[g] for b in buckets.values()) for g in ("gamma", "vega")}
+    for g in denominators:
+        if buckets and denominators[g] <= 0:
+            reasons["zero_" + g + "_total"] += 1
+    stats["issues"] = dict(reasons)
+    if reasons:
+        return {**_feature(), "coverage": stats}
+    peaks = {}
+    summary = {r: {"count": len(b["ids"]), "gamma_sum": b["gamma"], "vega_sum": b["vega"]}
+               for r, b in buckets.items()}
+    for greek, total in denominators.items():
+        region = max(sorted(buckets), key=lambda r: buckets[r][greek])
+        peaks[greek] = {"share": buckets[region][greek] / total, "region": region,
+                        "count": len(buckets[region]["ids"]), "numerator": buckets[region][greek],
+                        "denominator": total}
+    kind = max(peaks, key=lambda k: peaks[k]["share"])
+    peak = peaks[kind]
+    feature = _feature(peak["share"], "high", {"greek": kind, "region": peak["region"], "peaks": peaks,
+                       "buckets": summary, "contracts": sorted(buckets[peak["region"]]["ids"])})
+    return {**feature, "coverage": stats}
+
+
+def _expiry_days(expiry, today):
+    try:
+        return (date.fromisoformat(expiry) - today).days
+    except (TypeError, ValueError):
+        return None
+
+
+def _day(snapshot):
+    today = date.fromisoformat(snapshot["as_of"])
+    spot = snapshot.get("spot")
+    rows = snapshot["rows"]
+    dtes = {}
+    surfaces = defaultdict(lambda: defaultdict(list))
+    for row in rows:
+        expiry = row.get("expiry")
+        if expiry and expiry not in dtes:
+            dtes[expiry] = _expiry_days(expiry, today)
+        dte = dtes.get(expiry)
+        if dte is not None and dte > 0 and row.get("side") in {"C", "P"} and _positive(row.get("strike")):
+            surfaces[dte][row["side"]].append(row)
+    observations = {d: _at_expiry(s, spot) for d, s in surfaces.items()}
+    grid = {}
+    for term in TENORS:
+        for node in ("put25", "atm", "call25"):
+            points = [(d, *values[node]) for d, values in observations.items() if values.get(node)]
+            fitted = _interpolate(points, term, 135)
+            if fitted:
+                grid[term, node] = fitted
+    def node(term, name):
+        return grid.get((term, name), (None, []))[0]
+    put, call = node(30, "put25"), node(30, "call25")
+    near, far = node(30, "atm"), node(60, "atm")
+    rr = call - put if call is not None and put is not None else None
+    spread = near - far if near is not None and far is not None else None
+    return {"as_of": snapshot["as_of"], "data_id": snapshot.get("data_id"),
+            "source": snapshot["source"], "previous_trading_day": snapshot.get("previous_trading_day"),
+            "grid": grid, "rr": rr, "spread": spread, "curvature": _curvature(surfaces),
+            "concentration": _concentration(rows, dtes, spot)}
+
+
+@lru_cache(maxsize=2)
+def _exchange_days(path, mtime):
+    with path.open(encoding="utf-8") as file:
+        days = json.load(file)["days"]
+    if not days or days != sorted(set(days)):
+        raise ValueError("分级用交易日历存在空序列、乱序或重复日期")
+    return tuple(days)
+
+
+def available_calendar():
+    from riskapp.coverage import study_dir
+    calendar = study_dir() / "history_calendar.json"
+    if calendar.exists():
+        return _exchange_days(calendar, calendar.stat().st_mtime_ns)
+    return ()
+
+
+def history_slots(snapshot, by_day):
+    """按固定交易日历取槽。缺失日留空，不得删去后从窗外补一日。"""
+    day = snapshot["as_of"]
+    if not by_day:
+        return []
+    if snapshot["source"] == "real":
+        calendar = available_calendar()
+        pos = bisect_left(calendar, day)
+        # 没有日期依据时只计算当日截面，不按稀疏行情行号推测交易日。
+        if pos == len(calendar) or calendar[pos] != day:
+            return []
+        start = max(0, pos - HISTORY_DAYS, bisect_left(calendar, min(by_day)))
+        return calendar[start:pos]
+    # 教学样本的日历约定为周一至周五，与真实市场完全分离。
+    cursor = date.fromisoformat(day)
+    first = date.fromisoformat(min(by_day))
+    days = []
+    while cursor > first and len(days) < HISTORY_DAYS:
+        cursor -= timedelta(days=1)
+        if cursor.weekday() < 5:
+            days.append(cursor.isoformat())
+    return days[::-1]
+
+
+def empty_day(day, source="real"):
+    """空槽不产生 0 级或日变动，也不会跨过缺口计算相邻日变化。"""
+    return dict(as_of=day, data_id=None, source=source, previous_trading_day=None, grid={},
+                rr=None, spread=None, curvature=_feature(), concentration=_feature())
+
+
+def _consecutive(prior, current):
+    explicit = current["previous_trading_day"]
+    if explicit:
+        return prior["as_of"] == explicit
+    if current["source"] == "real":
+        available = available_calendar()
+        index = bisect_left(available, current["as_of"])
+        return (0 < index < len(available) and available[index] == current["as_of"]
+                and prior["as_of"] == available[index-1])
+    # 未提供交易日历时只接受无工作日缺口的相邻观测。
+    expected = date.fromisoformat(current["as_of"]) - timedelta(days=1)
+    while expected.weekday() >= 5:
+        expected -= timedelta(days=1)
+    return prior["as_of"] == expected.isoformat()
+
+
+def _iv_deviation(day, past):
+    best = _feature()
+    valid_nodes = 0
+    past = past[-IV_WINDOW:]
+    for key, (iv, contracts) in day["grid"].items():
+        observed = [d["grid"][key][0] for d in past if key in d["grid"] and _positive(d["grid"][key][0])]
+        if len(observed) < IV_MIN_OBS or not _positive(iv):
+            continue
+        center = median(observed)
+        mad = median(abs(x - center) for x in observed)
+        if mad == 0:
+            continue
+        z = (iv - center) / (1.4826 * mad)
+        valid_nodes += 1
+        if best["value"] is None or abs(z) > abs(best["value"]):
+            best = _feature(z, "above" if z >= 0 else "below", {
+                "tenor_days": key[0], "node": key[1], "iv": iv, "median": center, "mad": mad,
+                "grid_observations": len(observed), "contracts": contracts})
+    best["valid_grid_nodes"] = valid_nodes
+    return best
+
+
+def _rank(value, observations, *, magnitude=False):
+    observations = observations[-WINDOW:]
+    valid = [abs(v) if magnitude else v for v in observations if _number(v)]
+    if not _number(value) or len(observations) != WINDOW or len(valid) < MIN_OBS:
+        return None, len(valid)
+    reference = abs(value) if magnitude else value
+    # 严格低于当前强度的历史占比。并列值本身不会把平稳序列推成高等级。
+    rank = sum(v < reference for v in valid) / len(valid)
+    return rank, len(valid)
+
+
+def _term_and_rr(day, prev):
+    grid = day["grid"]
+    rr25 = _feature()
+    spread = day["spread"]
+    term = _feature(spread, None, None)
+    if spread is not None:
+        term["direction"] = "inverted" if spread > 0 else "upward_term"
+        term["location"] = {"short_days": 30, "long_days": 60, "short_atm_iv": grid[30,"atm"][0],
+                            "long_atm_iv": grid[60,"atm"][0], "contracts":
+                            sorted(set(grid[30,"atm"][1] + grid[60,"atm"][1]))}
+    term["shape"] = ("inverted" if spread > 0 else "upward_term" if spread < 0 else "flat") if spread is not None else None
+    term["direction"] = term["shape"]
+    term["change"] = None
+    term["previous_spread"] = None
+    term["previous_day"] = None
+    if prev is None or not _consecutive(prev, day):
+        return term, rr25
+    if spread is not None and prev["spread"] is not None:
+        term["previous_spread"] = prev["spread"]
+        term["previous_day"] = prev["as_of"]
+        term["change"] = spread - prev["spread"]
+    if day["rr"] is not None and prev["rr"] is not None:
+        change = day["rr"] - prev["rr"]
+        rr25 = _feature(change, "call_wing" if change >= 0 else "put_wing", {
+            "tenor_days": 30, "current_rr25": day["rr"], "previous_rr25": prev["rr"],
+            "previous_day": prev["as_of"], "call_iv": grid[30,"call25"][0],
+            "put_iv": grid[30,"put25"][0], "call_contracts": grid[30,"call25"][1],
+            "put_contracts": grid[30,"put25"][1], "previous_call_iv": prev["grid"][30,"call25"][0],
+            "previous_put_iv": prev["grid"][30,"put25"][0], "previous_call_contracts": prev["grid"][30,"call25"][1],
+            "previous_put_contracts": prev["grid"][30,"put25"][1]})
+    return term, rr25
+
+
+def _score(day, past, earlier):
+    past, earlier = past[-WINDOW:], earlier[-WINDOW:]
+    if len(past) != len(earlier):
+        raise ValueError("历史截面与指标时间轴长度不一致")
+    term, rr = _term_and_rr(day, past[-1] if past else None)
+    features = {"iv_deviation": _iv_deviation(day, past), "rr25_change": rr,
+                "term_spread": term, "curvature": dict(day["curvature"]),
+                "concentration": dict(day["concentration"])}
+    flags = ["incomplete_500_day_window"] if len(earlier) < WINDOW else []
+    for name, item in features.items():
+        history_values = [e["features"][name]["value"] for e in earlier]
+        rank, count = _rank(item["value"], history_values, magnitude=name in {"iv_deviation", "rr25_change"})
+        if name == "term_spread" and item["value"] is not None:
+            # 主值为短减长；倒挂看上尾，斜率突变看同一序列单日变化的双尾。
+            rank = (rank if item["value"] > 0 else 0.0) if rank is not None else None
+            change_rank, change_count = _rank(term["change"], [e["features"][name]["change"]
+                                              for e in earlier], magnitude=True)
+            term["inversion_percentile"], term["change_percentile"] = rank, change_rank
+            term["inversion_baseline_count"] = count
+            term["change_baseline_count"] = change_count
+            term["ranking_basis"] = "spread" if rank is not None else None
+            if change_rank is not None and (rank is None or change_rank > rank):
+                rank, count = change_rank, change_count
+                term["ranking_basis"] = "change"
+                term["direction"] = "slope_rise" if term["change"] > 0 else "slope_fall"
+        item.update(unit=UNIT[name], percentile=rank, baseline_count=count)
+        item["level"] = sum(rank >= cut for cut in LEVEL_CUTS) if rank is not None else None
+        if item["value"] is None or rank is None:
+            flags.append(("missing_" if item["value"] is None else "insufficient_baseline_") + name)
+    valid = [item["level"] for item in features.values() if item["level"] is not None]
+    level = max(valid) if len(valid) == len(FEATURES) else None
+    triggers = [k for k, v in features.items() if level and v["level"] == level]
+    return {"as_of": day["as_of"], "data_id": day["data_id"], "source": day["source"],
+            "alert_level": level, "features": features, "triggers": triggers, "quality_flags": flags,
+            "baseline": {"start": past[0]["as_of"] if past else None,
+                         "end": past[-1]["as_of"] if past else None, "count": len(past),
+                         "iv_start": past[-IV_WINDOW:][0]["as_of"] if past else None,
+                         "iv_count": min(len(past), IV_WINDOW)}}
+
+
+def _default_positions(snapshot):
+    spot = snapshot.get("spot")
+    if not _positive(spot):
+        return []
+    today = date.fromisoformat(snapshot["as_of"])
+    candidates = [r for r in snapshot["rows"] if (_expiry_days(r.get("expiry"), today) or 0) > 0
+                  and _positive(r.get("strike")) and _positive(r.get("multiplier"))]
+    def proximity(row):
+        days = (date.fromisoformat(row["expiry"]) - today).days
+        return abs(days - 30), abs(row["strike"] / spot - 1), str(row["contract_id"])
+    result = []
+    for side, quantity in (("C", 2), ("P", -1)):
+        contracts = [r for r in candidates if r.get("side") == side]
+        if contracts:
+            result.append({"contract_id": min(contracts, key=proximity)["contract_id"], "quantity": quantity})
+    return result
+
+
+def _portfolio(snapshot):
+    if snapshot.get("simulation"):
+        from riskapp.sim_positions import evaluate_positions
+        return evaluate_positions(snapshot)
+    lookup = {r["contract_id"]: r for r in snapshot["rows"]}
+    holdings = snapshot["positions"] if "positions" in snapshot else _default_positions(snapshot)
+    step = snapshot.get("vega_iv_step")
+    if step is None:
+        step = {"per_iv_point": .01, "per_iv_decimal": 1.0}.get(snapshot.get("vega_unit"))
+    if step is None and snapshot["source"] == "simulated":
+        if "小数变动 1.0" in snapshot.get("units", {}).get("vega", ""):
+            step = 1.0
+    lines = []
+    for holding in holdings:
+        cid = holding.get("contract_id")
+        qty = holding.get("quantity")
+        shock = holding.get("iv_shock", .01)
+        row = lookup.get(cid, {})
+        count = qty * row["multiplier"] if _number(qty) and _positive(row.get("multiplier")) else None
+        gamma = count * row["gamma"] if count is not None and _number(row.get("gamma")) else None
+        vega = count * row["vega"] if count is not None and _number(row.get("vega")) else None
+        pnl = vega * shock / step if vega is not None and _number(shock) and _positive(step) else None
+        lines.append({"contract_id": cid, "quantity": qty, "multiplier": row.get("multiplier"),
+                      "expiry": row.get("expiry"), "strike": row.get("strike"), "iv_shock": shock,
+                      "gamma": gamma, "vega": vega, "scenario_pnl": pnl})
+    def complete_sum(field):
+        values = [p[field] for p in lines]
+        return sum(values) if values and all(v is not None for v in values) else None
+    return {"source": "simulated", "market_source": snapshot["source"],
+            "positions": lines, "gamma": complete_sum("gamma"), "vega": complete_sum("vega"),
+            "scenario_pnl": complete_sum("scenario_pnl"), "vega_iv_step": step,
+            "assumption": "带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）",
+            "limitation": "缺少明确的 Vega 波动率单位，无法估算情景损益" if not _positive(step) else None}
+
+
+def _prepare_baseline(snapshot, history):
+    """仅纳入当时可见且同源同标的的历史，缺日不删槽。"""
+    history_by_date = {}
+    for s in history:
+        if (s["source"] == snapshot["source"] and s["underlying"] == snapshot["underlying"]
+                and s["as_of"] < snapshot["as_of"]):
+            history_by_date.setdefault(s["as_of"], s)
+    dates = history_slots(snapshot, history_by_date)
+    all_days = [_day(history_by_date[t]) if t in history_by_date else empty_day(t, snapshot["source"])
+                for t in dates]
+    events = []
+    for i, current in enumerate(all_days):
+        start = max(0, i - WINDOW)
+        events.append(_score(current, all_days[start:i], events[start:i]))
+    return all_days, events
+
+
+def _assess_current(snapshot, days, events, mode, include_observations):
+    report = _score(_day(snapshot), days[-WINDOW:], events[-WINDOW:])
+    if include_observations:
+        report["_baseline_events"] = events[-WINDOW:]
+    if snapshot.get("simulation"):
+        report["simulation"] = {**snapshot["simulation"],
+                                "degraded": bool(report["quality_flags"]) or report["alert_level"] is None}
+    report.update(rule_version=RULE_VERSION, mode=mode, portfolio=_portfolio(snapshot),
+                  calibration={"window": WINDOW, "min_observations": MIN_OBS, "percentiles": list(LEVEL_CUTS),
+                               "iv_window": IV_WINDOW, "iv_min_observations": IV_MIN_OBS,
+                               "full_window_required": True, "rank_comparison": "<",
+                               "tenors_days": list(TENORS), "mad_scale": 1.4826,
+                               "concentration_bins": "≤45D / 46–90D / >90D，按 K/S 以 0.97、1.03 分桶",
+                               "concentration_basis": "未过期的标准 M 合约（含到期日）每份等权；分别按 |Gamma|、|Vega| 求桶占比，取两者峰值。这是合约敏感度分布，不代表市场实际持仓敞口。"},
+                  _history_events=events[-EVENT_DAYS:])
+    return report
+
+
+def assess(snapshot, history, *, mode="comprehensive", include_observations=False):
+    """只使用同标的、同来源、分析日前的截面。历史事件与分析日均按各自可见数据分级。"""
+    days, events = _prepare_baseline(snapshot, history)
+    return _assess_current(snapshot, days, events, mode, include_observations)
+
+
+def assess_batch(snapshots: list[dict], history: list[dict]) -> list[dict]:
+    """批量模拟回归只复用相同历史的中间计算，逐样本复用单次评估逻辑。"""
+    if not snapshots:
+        return []
+    first = snapshots[0]
+    ids = [s.get("data_id") for s in history]
+    if (not ids or any(not i for i in ids) or len(set(ids)) != len(ids)
+            or len({s["as_of"] for s in history}) != len(history)
+            or any(s["source"] != "simulated" or s["underlying"] != first["underlying"]
+                   or s["as_of"] >= first["as_of"] for s in history)):
+        raise ValueError("模拟历史必须来自同一标的、分析日之前，日期及引用不可重复")
+    if any(s["source"] != "simulated" or s["as_of"] != first["as_of"]
+           or s["underlying"] != first["underlying"] or s.get("history_ids") != ids for s in snapshots):
+        raise ValueError("批量模拟要求相同的交易日、标的和模拟基线引用")
+    days, events = _prepare_baseline(first, history)
+    reports = [_assess_current(s, days, events, "comprehensive", False) for s in snapshots]
+    # 回放层可添加逐行说明，避免某行改动串入另一行的历史案例。
+    for report in reports:
+        report["_history_events"] = deepcopy(report["_history_events"])
+    return reports
+
+【riskapp/sim_regression.py · 文件SHA256 935b0de138789ffd648b732a659180bbaf76492706757ee49fd87ade6819aa33】
+"""固定教学回归集。先算风险、后查预期。预期不传给量化计算、模型或用户试算。"""
+from hashlib import sha256
+import json
+from math import isclose
+from pathlib import Path
+
+from riskapp.market import load_snapshot
+from riskapp.quant import assess_batch
+from riskapp.risk_archive import canonical
+
+REFERENCE = Path(__file__).resolve().parents[1] / "config" / "模拟回归基准_v1.json"
+
+
+def reference():
+    ref = json.loads(REFERENCE.read_bytes())
+    if (ref["suite"] != "SIM-REG-V1" or len(ref["markets"]) != 11
+            or ref["portfolio_order"] != [f"P{i:02d}" for i in range(1, 9)]):
+        raise ValueError("模拟回归基准不完整")
+    return ref
+
+
+def compare(snapshot, result, ref):
+    sim = result["simulation"]
+    if sim["custom"]:
+        return None
+    market_id, pid = sim["scenario"], sim["portfolio"]
+    key = market_id if sim["strength"] == "standard" else market_id + "-" + sim["strength"]
+    if key not in ref["markets"] or pid not in ref["portfolios"]:
+        return None
+    market = ref["markets"][key]
+    index = ref["portfolio_order"].index(pid)
+    amount = market["pnl_yuan"][index]
+    target = "breach" if amount <= -100000 else "notice" if amount <= -80000 else "normal"
+    expected = {"level": market["level"], "triggers": market["triggers"], "status": target, "scenario_pnl": amount}
+    port = result["portfolio"]
+    actual = {"level": result["alert_level"], "triggers": result["triggers"], "status": port["status"],
+              "scenario_pnl": port["scenario_pnl"]}
+    errors = []
+    for k, text in (("level", "正式市场等级"), ("triggers", "全部并列触发项"), ("status", "持仓预算状态")):
+        if expected[k] != actual[k]:
+            errors.append(text + "与基准不符")
+    if actual["scenario_pnl"] is None or not isclose(actual["scenario_pnl"], amount, abs_tol=.005, rel_tol=0):
+        errors.append("一阶情景损益超出半分舍入容差")
+    if [[p["contract_id"], p["quantity"]] for p in snapshot["positions"]] != ref["portfolios"][pid]:
+        errors.append("持仓模板已变更")
+    if sha256(canonical(snapshot["history_ids"])).hexdigest() != ref["history_sha256"]:
+        errors.append("模拟历史引用已改变")
+    if (result["rule_version"] != ref["market_rule"] or port["policy_id"] != ref["position_rule"]
+            or port["budget"] != 100000 or port["notice_at"] != .8):
+        errors.append("市场规则或教学预算已变更")
+    if sim["degraded"] != (market_id == "S09") or result["quality_flags"] != (
+            ["missing_concentration"] if market_id == "S09" else []):
+        errors.append("降级标记或缺失原因与基准不符")
+    features = result["features"]
+    if market_id in ("S02", "S03"):
+        direction = "put_wing" if market_id == "S02" else "call_wing"
+        if features["rr25_change"]["direction"] != direction:
+            errors.append("认购与认沽翼方向不符")
+    if market_id in ("S04", "S08") and features["term_spread"]["shape"] != "inverted":
+        errors.append("未识别近端倒挂")
+    rid = list(ref["markets"]).index(key) * len(ref["portfolio_order"]) + index + 1
+    return {**{k:sim[k] for k in ("scenario", "scenario_name", "portfolio", "portfolio_name", "strength", "degraded")},
+            "suite": ref["suite"], "id": f"R{rid:02d}", "expected": expected, "actual": actual,
+            "passed": not errors, "errors": errors}
+
+
+def _signals(record):
+    return (None if record["level"] is None else record["level"] > 0,
+            None if record["status"] == "unavailable" else record["status"] in ("notice", "breach"))
+
+
+def summarize(rows):
+    """只统计实际可以判断的二元信号。缺失仍由逐项比较判定，不合并到无预警。"""
+    fp = fn = 0
+    for row in rows:
+        for want, got in zip(_signals(row["expected"]), _signals(row["actual"])):
+            if want is not None and got is not None:
+                fp += int(got and not want)
+                fn += int(want and not got)
+    passes = sum(r["passed"] for r in rows)
+    return {"source":"simulated", "suite":"SIM-REG-V1", "total":len(rows), "passed":passes,
+            "failed":len(rows)-passes, "false_positives":fp, "false_negatives":fn, "rows":rows}
+
+
+def run_suite():
+    from riskapp.simulation import SimulationInput, make_snapshot
+    from riskapp import sim_market, sim_positions
+    ref = reference()
+    docs = [
+        make_snapshot(SimulationInput(scenario=s["id"], strength=strength, portfolio=p["id"]))
+        for s in sim_market.catalog() for strength in s["strengths"] for p in sim_positions.catalog()
+    ]
+    history = [load_snapshot(i) for i in docs[0]["history_ids"]]
+    # 反向重放，重新装配输入，防止组合顺序或共享对象改变计算。
+    results = assess_batch(docs, history)
+    replay = assess_batch(list(reversed(docs)), history)
+    rows, markets = [], {}
+    for doc, risk, other in zip(docs, results, reversed(replay), strict=True):
+        row = compare(doc, risk, ref)
+        if row is None:
+            raise ValueError("标准用例未登记")
+        if any(risk[k] != other[k] for k in ("features","portfolio","alert_level","quality_flags","triggers")):
+            row["errors"].append("逆序复跑结果不一致")
+        key = (row["scenario"], row["strength"])
+        if risk["features"] != markets.setdefault(key, risk["features"]):
+            row["errors"].append("相同行情的市场特征随持仓变化")
+        row["passed"] = not row["errors"]
+        rows.append(row)
+    if len({row["id"] for row in rows}) != 88 or len(rows) != 88:
+        raise ValueError("模拟回归矩阵不完整")
+    return summarize(rows)
+
+【config/模拟回归基准_v1.json · 文件SHA256 da4d01b6edc33ebaaf1a9f9b65ded12be974afea63076a94f37182e937cf3175】
+{"suite":"SIM-REG-V1","source":"simulated","market_rule":"50etf-daily-v4","position_rule":"SIM-PNL-V1","history_sha256":"c527e0f2ba1480b54d460a068954b33c62ca7cb8ddcb21c26cd67d408ff25fcb","portfolio_order":["P01","P02","P03","P04","P05","P06","P07","P08"],"portfolios":{"P01":[["SIM261127P2550",10],["SIM261127C3480",10],["SIM261213P2760",-20],["SIM261213C3210",-20],["SIM270112P2910",10],["SIM270112C3090",10]],"P02":[["SIM261127P2910",-300],["SIM261213P2760",-800],["SIM261213P2910",-600],["SIM270112P2760",-400],["SIM261213P2550",300],["SIM270112C3000",100]],"P03":[["SIM261127C3090",-300],["SIM261213C3210",-800],["SIM261213C3090",-600],["SIM270112C3210",-400],["SIM261213C3480",300],["SIM270112P3000",100]],"P04":[["SIM261127P3000",-100],["SIM261127C3000",-100],["SIM261213P3000",-100],["SIM261213C3000",-100],["SIM270112P3000",-100],["SIM270112C3000",-100]],"P05":[["SIM261127P3000",-100],["SIM261127C3000",-100],["SIM261213P3000",-200],["SIM261213C3000",-200],["SIM270112P3000",150],["SIM270112C3000",150],["SIM270211P3000",100],["SIM270211C3000",100]],"P06":[["SIM261127C3000",-200],["SIM261127P3000",-200],["SIM261213C3000",-500],["SIM261213P3000",-500],["SIM270112C3210",50],["SIM270112P2760",50]],"P07":[["SIM270112C3000",-400],["SIM270112P3000",-200],["SIM270211C3090",-300],["SIM270211P2910",-300],["SIM261213C3000",100],["SIM261213P3000",100]],"P08":[["SIM261127P2910",-100],["SIM261127C3090",-100],["SIM261213P2760",-400],["SIM261213P2550",350],["SIM261213C3210",-400],["SIM261213C3480",350],["SIM270112P2910",150],["SIM270112C3090",150],["SIM270211P3000",-50],["SIM270211C3000",-50]]},"markets":{"S01":{"level":0,"triggers":[],"pnl_yuan":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]},"S02-light":{"level":1,"triggers":["rr25_change"],"pnl_yuan":[-112.34,-6306.64,0.0,0.0,0.0,0.0,0.0,-304.05]},"S02-medium":{"level":2,"triggers":["rr25_change"],"pnl_yuan":[-117.85,-6616.02,0.0,0.0,0.0,0.0,0.0,-318.97]},"S02-strong":{"level":3,"triggers":["iv_deviation","rr25_change","curvature"],"pnl_yuan":[-5087.01,-285583.5,0.0,0.0,0.0,0.0,0.0,-13768.47]},"S03":{"level":3,"triggers":["iv_deviation","rr25_change","curvature"],"pnl_yuan":[-5087.01,0.0,-285583.5,0.0,0.0,0.0,0.0,-13768.47]},"S04":{"level":3,"triggers":["iv_deviation","term_spread"],"pnl_yuan":[-7528.35,-475799.02,-475799.02,-145184.0,-221104.0,-518128.0,75920.0,-100063.28]},"S05":{"level":3,"triggers":["iv_deviation","term_spread","curvature"],"pnl_yuan":[0.0,49725.0,0.0,-49725.0,74587.5,0.0,-198900.0,0.0]},"S06":{"level":3,"triggers":["concentration"],"pnl_yuan":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]},"S07":{"level":3,"triggers":["iv_deviation"],"pnl_yuan":[270.0,-222079.69,-222079.69,-87594.0,4641.0,-179240.49,-177813.77,-10041.84]},"S08":{"level":3,"triggers":["iv_deviation","rr25_change","term_spread","curvature"],"pnl_yuan":[-12615.35,-761382.52,-475799.02,-145184.0,-221104.0,-518128.0,75920.0,-113831.75]},"S09":{"level":null,"triggers":[],"pnl_yuan":[-5087.01,-285583.5,0.0,0.0,0.0,0.0,0.0,-13768.47]}}}
+【tools/check_m08_reference.py · 文件SHA256 ca61828dd668b3f932043f65485600de1b1f001ec8c88790d9861f76c098d149】
+"""只读复核模拟回归基准。独立列举冲击、教学 Vega 和预设张数，不调用被测量化或评估函数。"""
+import json
+import math
+from decimal import Decimal, ROUND_HALF_UP
+from pathlib import Path
+
+BASELINE = Path(__file__).resolve().parents[1] / "config" / "模拟回归基准_v1.json"
+# 固定合约的到期日简码与相对期限。
+DAYS = {"261127": 14, "261213": 30, "270112": 60, "270211": 90}
+STRIKES = [2550, 2760, 2910, 3000, 3090, 3210, 3480]
+
+
+def pnl(case, positions):
+    total = Decimal(0)
+    for cid, qty in positions:
+        days = DAYS[cid[3:9]]
+        strike = int(cid[10:])
+        put = cid[9] == "P"
+        shock = Decimal(0)
+        if case in ("S04", "S08") and days < 60:
+            shock += Decimal("0.16")
+        if days == 30 and put and strike < 3000:
+            shock += Decimal({"S02-light": "0.00265", "S02-medium": "0.00278",
+                              "S02-strong": "0.12", "S08": "0.12", "S09": "0.12"}.get(case, "0"))
+        if case == "S03" and days == 30 and not put and strike > 3000:
+            shock += Decimal("0.12")
+        if case == "S05" and days == 60 and not put and strike == 3000:
+            shock += Decimal("0.18")
+        if case == "S07":
+            shock += Decimal("0.06")
+        # S06 只改变 Greeks 分布，所有局部冲击均为 0。
+        gap = abs(STRIKES.index(strike) - 3)
+        vega = Decimal("0.169") + Decimal("0.0013") * days + Decimal("0.02925") * Decimal(str(math.exp(-gap)))
+        total += qty * 10000 * vega * shock
+    return float(total.quantize(Decimal(".01"), rounding=ROUND_HALF_UP))
+
+
+if __name__ == "__main__":
+    data = json.loads(BASELINE.read_bytes())
+    for case, expected in data["markets"].items():
+        assert [pnl(case, legs) for legs in data["portfolios"].values()] == expected["pnl_yuan"], case
+    print("独立十进制计算核对通过，共", len(data["portfolios"]) * len(data["markets"]), "组。")
+
+【tools/check_m08_market.py · 文件SHA256 3ef4499423e7930cf92fc5577e61a953174d36ce4343f6a3f73d02a31941b5f1】
+"""只读已有 v4 数据，核对模拟行情、局部冲击、历史分位和新旧市场输出。"""
+import hashlib
+import json
+from pathlib import Path
+
+from riskapp.market import load_snapshot
+from riskapp.quant import assess, assess_batch
+from riskapp.risk_archive import canonical, data_root
+from riskapp.sim_market import catalog, market_snapshot
+from riskapp.sim_positions import build_positions
+from tools.check_t08 import verify_cases
+
+
+def _hash(payload):
+    return hashlib.sha256(payload).hexdigest()
+
+
+def audit():
+    root = data_root()
+    manifest = root / "scenarios_v4.json"
+    before = _hash(manifest.read_bytes())
+    print("M08 模拟行情核验 · .venv/Scripts/python.exe -X utf8 -m tools.check_m08_market")
+    print("SHA256", {p: _hash(Path(p).read_bytes()) for p in (
+        "riskapp/sim_market.py", "riskapp/quant.py", "tests/test_m08_market.py", "tools/check_m08_market.py")})
+    docs = []
+    for scenario in catalog():
+        for strength in scenario["strengths"]:
+            doc = market_snapshot(scenario["id"], strength)
+            doc["simulation"] = {"scenario": scenario["id"], "strength": strength}
+            doc["positions"] = build_positions(doc, "P02")
+            docs.append(doc)
+    history = [load_snapshot(ref) for ref in docs[0]["history_ids"]]
+    batch = assess_batch(docs, history)
+    assert len(docs) == len(batch) == 11
+    assert batch == assess_batch(docs[::-1], history)[::-1]
+    print("同一模拟历史，按时间排序的前序工作日", history[0]["as_of"], "至", history[-1]["as_of"],
+          len(history), "日。引用序列 SHA256", _hash(canonical(docs[0]["history_ids"])))
+    print("同一 P02 持仓。IV、冲击与日变化均为小数。下表为程序实测，逐行单次结果等于批量（含案例历史和持仓）。")
+    print("场景 强度 非零冲击合约数 最大ΔIV 等级 最高触发项 质量标记 RR25日变动 分位(严格小于数/有效数) P02损益元")
+    days = [d for d in history] + [docs[0]]
+    # 网格含有精确的 ±25Δ 节点，用固定到期与行权价独立复算，不调用 quant 的 RR 辅助函数。
+    def rr(day):
+        from datetime import date
+        rows = {row["delta"]: row["iv"] for row in day["rows"]
+                if (date.fromisoformat(row["expiry"]) - date.fromisoformat(day["as_of"])).days == 30}
+        return rows[.25] - rows[-.25]
+
+    values = [rr(day) for day in days[:-1]]
+    ref = [abs(v - u) for u, v in zip(values[-501:-1], values[-500:])]
+    assert len(ref) == 500
+    for doc, scored in zip(docs, batch, strict=True):
+        assert scored == assess(doc, history)
+        shocks = [row["iv"] - row["base_iv"] for row in doc["rows"]]
+        assert shocks == [row["iv_shock"] for row in doc["rows"]]
+        change = rr(doc) - values[-1]
+        below = sum(v < abs(change) for v in ref)
+        feature = scored["features"]["rr25_change"]
+        assert change == feature["value"] and below / 500 == feature["percentile"]
+        print(doc["scenario"], doc["simulation"]["strength"], sum(bool(x) for x in shocks),
+              f"{max(shocks):.5f}", scored["alert_level"], ",".join(scored["triggers"]) or "-",
+              ",".join(scored["quality_flags"]) or "-", f"{change:+.10f}", f"{below}/500",
+              f"{scored['portfolio']['scenario_pnl']:.2f}")
+    print("11/11 批量、倒序、单次深比较及独立 RR25 分位均相同。")
+
+    old = json.loads((root / "T05_实测摘要_v4.json").read_bytes())["scenarios"]
+    keys = ("alert_level", "triggers", "features", "quality_flags", "baseline", "portfolio", "calibration")
+    for case in old.values():
+        original = (root / case["report_json"]).read_bytes()
+        assert _hash(original) == case["report_json_sha256"]
+        report = json.loads(original)
+        sample = load_snapshot(case["data_id"])
+        assert sample["history_ids"] == docs[0]["history_ids"]
+        result = assess(sample, history)
+        assert all(result[k] == report[k] for k in keys) and "simulation" not in result
+    assert len(old) == 7 and _hash(manifest.read_bytes()) == before
+    print("原有 T05 模拟样本 7/7 报告归档哈希与旧实测摘要一致，复算与原档逐字段相等", ",".join(keys))
+    print("原有 scenarios_v4.json 运行前后 SHA256 均为", before)
+    verify_cases()
+
+
+if __name__ == "__main__":
+    audit()
+
+【tests/test_m08_market.py · 文件SHA256 da53d2fc1b9278ad5445640ad2b0400fa877fb22fe63564ba9fae6471ff78c8e】
+"""隔离的 M08 模拟行情回归。标准答案仅存在于测试层。"""
+import json
+import os
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+
+from riskapp.market import load_snapshot, save_snapshot
+from riskapp.quant import HISTORY_DAYS, RULE_VERSION, assess, assess_batch
+from riskapp.sim_market import catalog, market_snapshot
+from riskapp.sim_positions import build_positions
+
+
+class SimulatedMarketTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        cls.enterClassContext(patch.dict(os.environ, {"RISKAPP_DATA_DIR": str(cls.root)}))
+        cls.samples = {}
+        for spec in catalog():
+            for strength in spec["strengths"]:
+                doc = market_snapshot(spec["id"], strength)
+                doc["simulation"] = {"scenario": spec["id"], "strength": strength}
+                doc["positions"] = build_positions(doc, "P02")
+                cls.samples[spec["id"], strength] = load_snapshot(save_snapshot(doc))
+        cls.normal = cls.samples["S01", "standard"]
+        cls.history = [load_snapshot(ref) for ref in cls.normal["history_ids"]]
+        cls.results = dict(zip(cls.samples, assess_batch(list(cls.samples.values()), cls.history), strict=True))
+
+    def test_one_frozen_baseline_no_future_no_old_manifest_write(self):
+        self.assertFalse((self.root / "scenarios_v4.json").exists())
+        self.assertEqual(len(self.history), HISTORY_DAYS)
+        dates = [s["as_of"] for s in self.history]
+        self.assertEqual(dates, sorted(set(dates)))
+        self.assertLess(dates[-1], self.normal["as_of"])
+        self.assertTrue(all(s["source"] == "simulated" for s in self.history))
+        path = self.root / "scenarios_v4.json"
+        raw = json.dumps({"normal": self.normal["data_id"]}).encode()
+        path.write_bytes(raw)
+        self.addCleanup(path.unlink)
+        self.assertEqual(market_snapshot("S01")["history_ids"], self.normal["history_ids"])
+        self.assertEqual(path.read_bytes(), raw)
+
+    def test_preview_and_catalog_are_isolated(self):
+        first = market_snapshot("S02", "strong")
+        first["rows"].clear()
+        first["history_ids"].clear()
+        specs = catalog()
+        specs[1]["strengths"].clear()
+        fresh = market_snapshot("S02", "strong")
+        self.assertNotIn("positions", fresh)
+        self.assertNotIn("data_id", fresh)
+        self.assertEqual(len(fresh["rows"]), 56)
+        self.assertEqual(len(fresh["history_ids"]), HISTORY_DAYS)
+        self.assertEqual(catalog()[1]["strengths"], ["light", "medium", "strong"])
+        for key, strength in (("S02", "standard"), ("S03", "strong"), ("bogus", "standard")):
+            with self.assertRaises(ValueError):
+                market_snapshot(key, strength)
+
+    def test_actual_local_iv_changes(self):
+        base = {r["contract_id"]: r["iv"] for r in self.normal["rows"]}
+        expected_counts = {"S01": 0, "S02": 3, "S03": 3, "S04": 28, "S05": 1,
+                           "S06": 0, "S07": 56, "S08": 28, "S09": 3}
+        for (scenario, strength), day in self.samples.items():
+            self.assertEqual(day["source"], "simulated")
+            self.assertIn("模拟", day["label"])
+            self.assertEqual(sum(r["iv_shock"] != 0 for r in day["rows"]), expected_counts[scenario])
+            for r in day["rows"]:
+                self.assertEqual(r["base_iv"], base[r["contract_id"]])
+                self.assertEqual(r["iv_shock"], r["iv"] - r["base_iv"])
+                self.assertEqual(r["iv"], r["iv_raw"])
+                days = (date.fromisoformat(r["expiry"]) - date.fromisoformat(day["as_of"])).days
+                if scenario == "S08":
+                    left = days == 30 and r["side"] == "P" and r["strike"] < 3
+                    self.assertAlmostEqual(r["iv_shock"], .28 if left else (.16 if days <= 30 else 0))
+        missing = self.samples["S09", "standard"]
+        self.assertEqual(missing["quality"]["missing_counts"]["gamma"], 1)
+        self.assertIn("降级", catalog()[-1]["description"])
+
+    def test_dynamic_grades_and_direction(self):
+        self.assertEqual(len(self.samples), 11)
+        iv, rr, term, curve, concentration = (
+            "iv_deviation", "rr25_change", "term_spread", "curvature", "concentration")
+        expected = {"S01": [], "S03": [iv, rr, curve], "S04": [iv, term],
+                    "S05": [iv, term, curve], "S06": [concentration],
+                    "S07": [iv], "S08": [iv, rr, term, curve], "S09": []}
+        for key, triggers in expected.items():
+            report = self.results[key, "standard"]
+            self.assertEqual(report["triggers"], triggers)
+            self.assertEqual(report["alert_level"], {"S01": 0, "S09": None}.get(key, 3))
+            self.assertEqual(report["simulation"]["degraded"], key == "S09")
+        self.assertEqual(self.results["S09", "standard"]["quality_flags"], ["missing_concentration"])
+        self.assertEqual(self.results["S03", "standard"]["features"][rr]["direction"], "call_wing")
+        self.assertEqual(self.results["S04", "standard"]["features"][term]["shape"], "inverted")
+        for strength, grade, rank in (("light", 1, .916), ("medium", 2, .964), ("strong", 3, .992)):
+            report = self.results["S02", strength]
+            self.assertEqual(report["alert_level"], grade)
+            self.assertEqual(report["triggers"], [rr] if grade < 3 else [iv, rr, curve])
+            self.assertEqual(report["features"][rr]["direction"], "put_wing")
+            self.assertEqual(report["features"][rr]["percentile"], rank)
+            self.assertEqual(report["features"][rr]["baseline_count"], 500)
+
+    def test_single_equals_batch_including_simulated_impacts_and_cases(self):
+        for key, sample in self.samples.items():
+            with self.subTest(key=key):
+                self.assertEqual(self.results[key]["rule_version"], RULE_VERSION)
+                self.assertEqual(self.results[key], assess(sample, self.history))
+        repeat = assess_batch(list(reversed(self.samples.values())), self.history)
+        self.assertEqual(repeat, list(reversed(self.results.values())))
+        self.assertIsNot(repeat[0]["_history_events"][0], repeat[1]["_history_events"][0])
+
+    def test_batch_rejects_mixed_histories_days_sources_and_underlyings(self):
+        self.assertEqual(assess_batch([], self.history), [])
+        for changes in ({"source": "real"}, {"as_of": "2026-11-12"}, {"underlying": "other"},
+                        {"history_ids": self.normal["history_ids"][1:]}):
+            with self.assertRaises(ValueError):
+                assess_batch([self.normal, {**self.normal, **changes}], self.history)
+        for changes in ({"source": "real"}, {"as_of": self.normal["as_of"]},
+                        {"underlying": "other"}, {"data_id": self.history[1]["data_id"]}):
+            with self.assertRaises(ValueError):
+                assess_batch([self.normal], [{**self.history[0], **changes}, *self.history[1:]])
+
+    def test_change_holdings_changes_only_portfolio(self):
+        market = self.samples["S02", "strong"]
+        other = dict(market, positions=build_positions(market, "P03"))
+        left, right = assess_batch([market, other], self.history)
+        self.assertNotEqual(left.pop("portfolio")["scenario_pnl"], right.pop("portfolio")["scenario_pnl"])
+        self.assertEqual(left, right)
+
+【tests/test_m08_positions.py · 文件SHA256 82294fb9ca260d39f3e3eb96c68f7989edaabdaeb0e96f39c9a09caa43e6a44f】
+"""M08 模拟持仓验证。仅用同一日合约计算，独立于市场历史窗口和模型。"""
+import copy
+import json
+import math
+import unittest
+from unittest.mock import patch
+
+from riskapp import sim_market, sim_positions
+
+
+def example(scenario="S02", portfolio="P02", quantities=None, strength=None):
+    strength = strength or ("strong" if scenario == "S02" else "standard")
+    # 持仓只依赖当日曲面。无需在单元测试中读写 650 份历史快照。
+    with patch.object(sim_market, "_history_ids", return_value=()):
+        snapshot = sim_market.market_snapshot(scenario, strength)
+    snapshot["simulation"] = {"scenario": scenario, "portfolio": portfolio, "strength": strength,
+                              "custom": quantities is not None}
+    snapshot["positions"] = sim_positions.build_positions(snapshot, portfolio, quantities)
+    return snapshot
+
+
+class SimulatedPositionsTests(unittest.TestCase):
+    def test_full_matrix_local_shocks_and_independent_aggregation(self):
+        checked = 0
+        self.assertEqual([p["id"] for p in sim_positions.catalog()], [f"P{i:02}" for i in range(1, 9)])
+        for scenario in sim_market.catalog():
+            for strength in scenario["strengths"]:
+                snapshot = example(scenario["id"], strength=strength)
+                quotes = {r["contract_id"]: r for r in snapshot["rows"]}
+                for portfolio in sim_positions.catalog():
+                    holdings = sim_positions.build_positions(snapshot, portfolio["id"])
+                    self.assertTrue(4 <= len(holdings) <= 12)
+                    self.assertEqual(len({p["contract_id"] for p in holdings}), len(holdings))
+                    snapshot["positions"] = holdings
+                    snapshot["simulation"]["portfolio"] = portfolio["id"]
+                    actual = sim_positions.evaluate_positions(snapshot)
+                    self.assertEqual(actual, sim_positions.evaluate_positions(snapshot))
+                    json.dumps(actual, allow_nan=False)
+                    expected_pnl, expected_vega, expected_gamma = [], [], []
+                    for holding, line in zip(holdings, actual["positions"]):
+                        cid, qty = holding["contract_id"], holding["quantity"]
+                        q = quotes[cid]
+                        self.assertTrue(cid.startswith("SIM"))
+                        self.assertEqual((line["side"], line["expiry"], line["strike"]),
+                                         (q["side"], q["expiry"], q["strike"]))
+                        shock = q["iv"] - q["base_iv"]
+                        self.assertAlmostEqual(shock, line["iv_shock"])
+                        expected_vega.append(qty * 10000 * q["vega"])
+                        expected_pnl.append(expected_vega[-1] * shock)
+                        if q["gamma"] is not None:
+                            expected_gamma.append(qty * 10000 * q["gamma"])
+                        self.assertAlmostEqual(line["scenario_pnl"], expected_pnl[-1])
+                    self.assertAlmostEqual(actual["scenario_pnl"], sum(expected_pnl))
+                    self.assertAlmostEqual(actual["vega"], sum(expected_vega))
+                    if len(expected_gamma) == len(holdings):
+                        self.assertAlmostEqual(actual["gamma"], sum(expected_gamma))
+                    else:
+                        self.assertIsNone(actual["gamma"])
+                    self.assertAlmostEqual(actual["usage"], round(max(0, -sum(expected_pnl)), 2) / 100000)
+                    self.assertAlmostEqual(sum(b["vega_share"] for b in actual["buckets"]), 1)
+                    self.assertAlmostEqual(sum(b["scenario_pnl"] for b in actual["buckets"]), sum(expected_pnl))
+                    self.assertEqual(actual["source"], "simulated")
+                    self.assertEqual(actual["policy_id"], "SIM-PNL-V1")
+                    checked += 1
+        self.assertEqual(checked, 88)
+
+    def test_affected_leg_and_hedge_reversal(self):
+        s = example()
+        original = copy.deepcopy(s)
+        actual = sim_positions.evaluate_positions(s)
+        self.assertEqual(s, original)
+        self.assertEqual([p["quantity"] for p in actual["positions"]], [-300, -800, -600, -400, 300, 100])
+        self.assertEqual([p["contract_id"] for p in actual["positions"] if p["scenario_pnl"]],
+                         ["SIM261213P2760", "SIM261213P2910", "SIM261213P2550"])
+        self.assertEqual(actual["main_contributors"][0], "SIM261213P2760")
+        # 对 30 天虚值认沽从独立的模拟 Vega 公式复核，避免只测函数自洽。
+        vega = lambda offset: .65 * (.26 + .002 * 30 + .045 * math.exp(-offset))
+        expected = 10000 * .12 * (-800 * vega(2) - 600 * vega(1) + 300 * vega(3))
+        self.assertAlmostEqual(actual["scenario_pnl"], expected)
+        self.assertEqual((actual["loss"], actual["status"]), (285583.50, "breach"))
+        self.assertEqual(sim_positions.evaluate_positions(example("S03"))["scenario_pnl"], 0)
+        self.assertEqual(sim_positions.evaluate_positions(example("S03", "P03"))["loss"], 285583.50)
+        protection = [-300, -800, -600, -400, 1500, 100]
+        s["positions"] = sim_positions.build_positions(s, "P02", protection)
+        reduced = sim_positions.evaluate_positions(s)
+        self.assertAlmostEqual(reduced["scenario_pnl"], expected + 1200 * 10000 * .12 * vega(3))
+        self.assertEqual((reduced["loss"], reduced["status"]), (0, "normal"))
+        self.assertEqual(original, example())
+
+    def test_simulation_budget_boundaries(self):
+        self.assertEqual(sim_positions.CAPITAL * sim_positions.BUDGET_RATE, 100000)
+        for loss, expected in ((0, "normal"), (79999.99, "normal"), (80000, "notice"),
+                               (99999.99, "notice"), (100000, "breach"), (260000, "breach")):
+            self.assertEqual(sim_positions._budget(-loss)["status"], expected)
+        self.assertEqual(sim_positions._budget(None)["status"], "unavailable")
+        # 合约输入不变，改变行情事实而不改场景代码及持仓端冲击标签。
+        s = example("S01", "P01", [0, 0, -100, 0, 0, 0])
+        q = next(r for r in s["rows"] if r["contract_id"] == s["positions"][2]["contract_id"])
+        q.update(base_iv=.2, iv=.3, vega=1.0)
+        self.assertEqual(sim_positions.evaluate_positions(s)["status"], "breach")
+        q["iv"] = .28
+        self.assertEqual(sim_positions.evaluate_positions(s)["status"], "notice")
+        q["iv"] = .2
+        self.assertEqual(sim_positions.evaluate_positions(s)["status"], "normal")
+        self.assertEqual(sim_positions.evaluate_positions(example("S07", "P04"))["status"], "notice")
+
+    def test_vega_unit_and_incomplete_fields(self):
+        s = example()
+        expected = sim_positions.evaluate_positions(s)
+        s.update(vega_unit="per_iv_point", vega_iv_step=.01)
+        for q in s["rows"]:
+            q["vega"] *= .01
+        self.assertAlmostEqual(sim_positions.evaluate_positions(s)["scenario_pnl"], expected["scenario_pnl"])
+        for step in (None, 0, 1, -1, True):
+            s["vega_iv_step"] = step
+            p = sim_positions.evaluate_positions(s)
+            self.assertTrue(p["degraded"])
+            self.assertIsNone(p["usage"])
+            self.assertIsNone(p["scenario_pnl"])
+            self.assertIsNotNone(p["gamma"])
+            self.assertEqual(p["status"], "unavailable")
+        missing = sim_positions.evaluate_positions(example("S09", "P01"))
+        self.assertTrue(missing["degraded"])
+        self.assertIsNone(missing["gamma"])
+        self.assertTrue(all(b["gamma_share"] is None for b in missing["buckets"]))
+        self.assertIsNotNone(missing["scenario_pnl"])
+        self.assertIn("Gamma", missing["limitation"])
+        for key in ("base_iv", "iv", "vega", "multiplier"):
+            s = example()
+            row = next(q for q in s["rows"] if q["contract_id"] == "SIM261213P2760")
+            row[key] = None
+            actual = sim_positions.evaluate_positions(s)
+            self.assertIsNone(actual["scenario_pnl"])
+            self.assertIsNone(actual["loss"])
+            self.assertEqual(actual["status"], "unavailable")
+            self.assertIsNotNone(actual["positions"][2]["scenario_pnl"])
+            self.assertIn(row["contract_id"], actual["limitation"])
+            s["positions"][1]["quantity"] = 0
+            self.assertIsNotNone(sim_positions.evaluate_positions(s)["scenario_pnl"])
+
+    def test_quantity_and_grid_validation(self):
+        s = example()
+        for invalid in ([0] * 6, [], [1] * 7, [1] * 5, [1.5] * 6, [True] * 6, ["3"] * 6,
+                        [10001] * 6, [-10001] * 6, "123456"):
+            with self.assertRaises(ValueError):
+                sim_positions.build_positions(s, "P02", invalid)
+        self.assertEqual(sim_positions.build_positions(s, "P02", [10000, -10000, 0, 0, 0, 0])[1]["quantity"],
+                         -10000)
+        with self.assertRaises(ValueError):
+            sim_positions.build_positions(s, "P09")
+        with self.assertRaises(ValueError):
+            sim_positions.build_positions({**s, "source": "real"}, "P02")
+        with self.assertRaises(ValueError):
+            sim_positions.build_positions({**s, "rows": s["rows"] + [s["rows"][0]]}, "P02")
+        with self.assertRaises(ValueError):
+            sim_positions.build_positions({**s, "rows": []}, "P02")
+        with self.assertRaises(ValueError):
+            sim_positions.evaluate_positions({**s, "positions": s["positions"] * 2})
+
+【var/checks/m08-quant-v1/核对.py · 文件SHA256 b96ecb89c97df40ca6f75288aa2aa69adf2871b9ef719ac8dd9b8747441ceff9】
+"""M08 审查附加断言，仅写本次核对目录。"""
+from copy import deepcopy
+from collections import Counter
+from hashlib import sha256
+import json
+from pathlib import Path
+from riskapp import sim_regression as reg
+from riskapp import sim_positions as pos
+from riskapp.simulation import make_snapshot, SimulationInput
+from riskapp.market import load_snapshot
+from riskapp.quant import assess_batch
+from riskapp.risk_archive import canonical
+
+def digest(data):
+    return sha256(data).hexdigest()
+files=[Path('var/scenarios_v4.json'),reg.REFERENCE,Path('var/study_v4/audit.json')]
+def checks():return {f.name:digest(f.read_bytes()) for f in files}
+before=checks()
+ref=reg.reference()
+first=reg.run_suite()
+print('首轮', {k:v for k,v in first.items() if k!='rows'})
+assert first['passed']==first['total']==88 and not first['false_negatives'] and not first['false_positives']
+print('按市场等级计数', Counter(v['actual']['level'] for v in first['rows']))
+print('按模拟持仓状态计数', Counter(v['actual']['status'] for v in first['rows']))
+def left(q=None):
+    return make_snapshot(SimulationInput(scenario='S02', portfolio='P02', strength='strong',quantities=q))
+docs=[left(),left([-300,-800,-600,-400,1500,100]),left([-300,-100,-100,-400,300,100]),left()]
+hist=[load_snapshot(i) for i in docs[0]['history_ids']]
+rows=assess_batch(docs, hist)
+for i,(doc,row) in enumerate(zip(docs,rows)):
+    assert row['features']==rows[0]['features'] and row['alert_level']==3
+    r=reg.compare(doc,row,ref)
+    p=row['portfolio']
+    if i in (1,2):
+        assert r is None and p['status']=='normal'
+    else:
+        assert r['passed'] and p['status']=='breach'
+    print(doc['simulation']['label'],row['alert_level'],digest(canonical(row['features'])),round(p['scenario_pnl'],2),p['usage'],p['status'],r is None)
+print('预设每腿 ID、张数、冲击、Vega、损益')
+for p in rows[0]['portfolio']['positions']:
+    print(*[p[k] for k in ('contract_id','quantity','iv_shock','vega','scenario_pnl')])
+assert docs[0]==docs[-1] and rows[0]==rows[-1]
+later=reg.run_suite()
+assert first==later and before==checks()
+print('两次 run_suite 完全一致',digest(canonical(first)),digest(canonical(later)),'前后输入摘要一致',before)
+# 独立反例：仅改比较输入的一份内存副本，禁止假通过
+for k,v in [('level',0),('pnl',1000),('direction','call_wing'),('quantity',-100),('budget',120000)]:
+    doc,r=deepcopy(docs[0]),deepcopy(rows[0])
+    if k=='level':r['alert_level']=v
+    if k=='pnl':r['portfolio']['scenario_pnl']=v
+    if k=='direction':r['features']['rr25_change']['direction']=v
+    if k=='quantity':doc['positions'][0]['quantity']=v
+    if k=='budget':r['portfolio']['budget']=v
+    cmp=reg.compare(doc,r,ref)
+    assert not cmp['passed'] and cmp['errors']
+    print('故意令',k,'不一致',cmp['errors'])
+for val in (79999.99,80000.,99999.99,100000.):
+    print('损失',val,pos._budget(-val)['status'])
+fake=deepcopy(first['rows'])
+fake[0]['actual']['level']=1
+fake[0]['passed']=False
+fake[9]['actual']['level']=0
+fake[9]['passed']=False
+sm=reg.summarize(fake)
+assert sm['failed']==2 and sm['false_positives']==sm['false_negatives']==1
+print('内存副本反例，失败/误报/漏报',sm['failed'],sm['false_positives'],sm['false_negatives'])
+with Path('var/checks/m08-quant-v1/result.json').open('x',encoding='utf8') as f:
+    json.dump(first,f,ensure_ascii=False)
+
+【结束】请给出 Q1、Q2、Q3、Q4 的逐项及总裁决。

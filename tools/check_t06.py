@@ -139,7 +139,7 @@ async def main():
         assert results[0]["reported"] and results[2]["reported"] and results[4]["reported"]
         assert [c["tool"] for c in results[1]["calls"]] == [MARKET, RISK, CASE, REPORT]
         assert all(CASE not in [c["tool"] for c in results[i]["calls"]] for i in (0, 2, 5))
-        assert results[5]["skills"] == ["surface"] and results[1]["skills"] == ["comprehensive","surface","portfolio","report"]
+        assert results[5]["skills"] == ["surface"] and results[1]["skills"] == ["comprehensive","report"]
         # 每条负例保留原始提案、实际输入与写入 SQLite 后再读出的结果。
         additions = [
             await scenario(store, "portfolio", mode="portfolio", data_id="portfolio-input"),

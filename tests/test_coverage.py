@@ -13,6 +13,17 @@ from riskapp.market import build_document, save_snapshot
 
 
 class StudyCoverageTests(unittest.TestCase):
+    def test_unrated_interrupts_runs_and_ties_do_not_duplicate_days(self):
+        from riskapp.coverage import risk_statistics
+        events = [{"as_of": str(i), "alert_level": grade,
+                   "triggers": ["iv_deviation", "rr25_change"] if grade else []}
+                  for i, grade in enumerate((0, 1, 3, None, 3, 0))]
+        out = risk_statistics(events)
+        self.assertEqual((out["alert_days"], out["rated_days"], out["unrated_days"]), (3, 5, 1))
+        self.assertEqual((out["multiple_days"], out["longest_alert_run"]), (3, 2))
+        self.assertEqual(out["alerts_per_rated"], .6)
+        self.assertEqual(out["trigger_days"]["rr25_change"], 3)
+
     def test_version_and_source_filter_and_missing_day(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"RISKAPP_DATA_DIR": root}):
             row = {key: None for key in FIELDS}
@@ -34,7 +45,7 @@ class StudyCoverageTests(unittest.TestCase):
             self.assertEqual(output["fields"]["iv"], {"valid": 0, "missing": 1})
             self.assertEqual(output["fields"]["delta"], {"valid": 1, "missing": 0})
             self.assertEqual(output["invalid_nonpositive_iv"], 1)
-            data = Path(root) / "study"
+            data = Path(root) / "study_v4"
             self.assertEqual(json.loads((data / "coverage.json").read_bytes()), output)
             with (data / "coverage.csv").open(encoding="utf-8", newline="") as file:
                 lines = list(csv.DictReader(file))

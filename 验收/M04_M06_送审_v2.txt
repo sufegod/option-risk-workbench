@@ -1,0 +1,405 @@
+0.2.0 版二轮补证，M04_M06。请 Gemini 4 Neon XHigh 独立复核各待补证项，按 M 编号分别裁决通过／须整改／待补证，列明证据、阻断、可选建议和复测方法。请精简到 1200 字以内。首轮已经核实的结论见下文，本次重点为首轮缺口与修订部分。独立自测限于行为、接口、Edge DOM 转录及程序断言，不主张独立目视审过图片、演示投影或现场验收。所有用户输入实证为本次开发构造，历史库仅摘取必要非敏感字段，模型凭证未提供。其他 T 任务和金融方法不在本批。
+首轮 M04_M06_回执_v1.json SHA256 a536df018a7846a36e8b870f5fdfa2bdc70f8949a9ca705621a77a75bb83df96，model=gemini-4-neon-xhigh status=SUCCESS。首轮原裁决
+### 审查范围说明
+本意见仅依据随附 E1–E5 材料与源码自测证据独立作出；网页证据为 Edge 自动化日志及 DOM 文字转录，不据此断言图表绘制、视觉排版、投影效果或答辩现场表现；新旧报告复核仅限本次相关行为。
+
+---
+
+### A. M04 专业 Skill —— **通过**
+
+**核验依据**
+1. **Skill 与按需 references**：E4 附 4 份中文 `SKILL.md`（`comprehensive`/`surface`/`portfolio`/`report`），均完整覆盖输入、适用场景、工具参数、步骤条件、专业口径、输出、边界与典型提问；3 份 `references/*.md` 经 `skill_catalog.py:Skill.prompt` 做路径校验后按需拼接。E4 `test_configuration_changes_real_load_and_references`、`test_user_goal_and_unrelated_alert_merge_once`、`test_single_modes_and_combined_decision`（E5 61/61 OK）证实参考资料仅在命中后进入 `plan` 或 `report` 解读；E1/E2 真实模型 `input_tokens` 亦印证按需注入（E2 `规划` 由 `1014` 增至 `1415`/`1355`/`1774`，`报告解读` 由 `380` 增至 `812`/`763`/`1183`；E1 异常触发后 `报告解读` 升至 `737`/`863`/`1148`）。
+2. **轻量元数据控制**：`Skill.public` 不暴露 `body`/`reference`/`keywords`（E4 `test_public_catalog_and_cross_links`、E2 `skills`、E3 `双目录内容`）；`models.py:select_mode` 仅传入 `descriptions`，无效语义回退 `keywords`（E4 `test_bad_semantic_choice_falls_back_to_metadata`）；`includes`/`defaults`/`indicators`/`focus` 分别控制组合、默认加载、异常触发与输出重点。
+3. **白名单、顺序与本地数值权威**：`skill_catalog.py:load_catalog` 动态校验工具白名单、先后顺序及 `conditions`；`executor.py:_catalog`、`models.py:validate_plan` 与执行前精确序列比对防止越权或乱序；`business_tools.py`/`risk_archive.py` 经 SHA256 `evidence_ref`（`assessment_for`）绑定本地 Risk 输出，`_ground_narrative`/`_qualitative_sentence` 限制模型仅附一句无数字定性解读，不改写正式数值。
+4. **独立模式与动态配置**：内部可调用 `surface`/`portfolio`/`report` 独立模式（E4 `test_single_modes_and_combined_decision`、E5 `test_report_and_single_modes`）；修改 `comprehensive/SKILL.md` 的 `defaults` 即时改变真实加载与 `highlights`，写入非法工具 `unknown__tool` 触发 `ExecutionError` 并置任务 `failed`（E4 `test_configuration_changes_real_load_and_references`）。
+
+**阻断项**：无。
+
+**可选改进**
+- 增补修改 `keywords`、`indicators`、`focus` 及缺失/空 `reference` 的动态加载单测。
+- 为内部 `mode="auto"` 补齐 `json.loads` 与非法键回退，避免未捕获异常。
+- 补附 E4 提及但未提供原始输出的 `tools.check_t06` 35 组验证日志。
+
+**复验方法**：复跑 `unittest discover -s tests -v`（重点核对 `test_adjustments.py`），核查配置变更前后的 `skills`、`highlights`、`plan` 注入文本及拒绝日志。
+
+---
+
+### B. M06 后续修正 —— **待补证**
+
+**已证实部分**
+1. **入口与全量计算归档**：E3 `设置项.模式选择数=0`、`目标必填=false`、17 组 `受控提交` 均无 `mode`；E4 `web_tasks.py:TaskInput` 锁死 `mode="comprehensive"`，非综合 `mode` 返回 422（`test_history_no_invented_effort_and_no_warmup_in_dates`）；空/空白目标统一落入 `DEFAULT_GOAL`（E1 `browser`、E2 `web-4d399a8e...`、`test_configuration_changes_real_load_and_references`）；E1 五案与 E2 四案均计算五指标并归档同源 JSON/MD。
+2. **聚焦组合、预警保护与案例分支**：E2 空白仅加载 `["comprehensive","report"]`，按提问可单选或联合组合，4 组同快照均 `level=0`、`case="no_alert"` 且 `features_hash` 同为 `7bd4fd45...`；E1 实证 `matched`（`browser`/`real`）、`no_match`（`no_match`）、`unevaluable`+`partial`（`missing`，`missing_concentration` 下仍按单项异常加载 `surface`）、`unavailable`+`partial`（`case_down` 停止 `case` PID `39156` 后保留 3 级并归档）；E4 `test_user_goal_and_unrelated_alert_merge_once` 证实用户关注点不覆盖无关 3 级正式预警。
+3. **模型与档位分离、旧版兼容**：E1/E2 `calls`/`model_calls` 与 `risk_archive.py:as_markdown` 均分开保存请求模型（`model`/`requested_model`）、接口返回模型（`actual_model`）、请求档位（`reasoning_effort`）及可选 `reasoning_tokens`（`none` 档位为 `null`，未假设披露内部推理）；E3 `旧版任务`/`旧版口径` 及 E4 单测证实不伪造历史档位。
+
+**阻断项（待补证缺口）**
+1. **终版静态资源缺真实后端 Edge 联调闭环，且前端未实证“接口返回模型”与合并触发事件**：E1 `browser.json` 运行于最终静态文件细调之前（特征仍显 `put25`/`vega`，终版 E3 为 `25Δ 认沽`/`Vega`），且未转录 `#task-details`、`#skills`、`#highlights`；E3 虽锁定终版 SHA256，但全程拦截网络使用受控模拟响应，且模拟任务未含 `model_calls[*].actual_model`，致 `详情.task-details` 完全缺失“接口返回模型”（前端“请求与返回模型分开展示”零 DOM 实证）。此外 E3 的 `intent`/`skill_reasons` 为模拟文案且未转录 `#events`，送审材料亦省略 `app.js` 顶部映射表，无法核验用户目标与异常合并触发时写入的 `event_type="focus"`（如 E1 `real` 场景 `events_count=21`）在前端是否正常显示中文而非裸英文。
+2. **同一输入量化不变性缺少 `portfolio` 跨组实证**：E2 `tools/check_m_focus.py` 仅对 `risk["features"]` 计算 `features_hash`，未对 `risk["portfolio"]`（组合 Gamma/Vega/情景损益）做跨模型、跨提问哈希比对或在 `result.json` 输出，尚不足以直接实证模拟持仓量化值同样与模型和提问无关。
+
+**可选改进**
+- E2 可补充一组非零预警快照的跨模型一致性校验。
+- `executor.py` 中 `case__search_cases` 超时重试仍失败时，评估是否同样降级为 `unavailable` 并保留正式分级，而非整单失败。
+- `app.js:renderTask` 在 `model_calls` 非空但厂商未返回 `actual_model` 时可显示“未提供”，与 `report.md` 口径一致；`as_markdown` 技能列表可改用中文名称。
+
+**复验方法**
+1. 锁定终版静态文件 SHA256，启动真实六进程跑 `check_t07`（或增补一条“用户提问+单项异常合并触发”任务），在 Edge 真实后端 DOM 中转录并断言 `#task-details`（须含 `模型配置` 与 `接口返回模型` 分列、`意图识别`、`分析重点`）、`#skills`（真实 `skill_reasons`）、`#highlights` 及 `#events`（含 `focus` 事件中文渲染），同时附 `app.js` 顶部 `eventTypes`/`modes` 映射表。
+2. 在 `tools/check_m_focus.py` 增加 `portfolio_hash`（基于 `canonical(risk["portfolio"])`）跨 4 组一致断言，重跑并提交 `result.json`。
+
+---
+
+### 总体裁决
+- **M04**：**通过**（专业 Skill、按需 references、轻量元数据控制、工具白名单/顺序校验、本地 Risk 权威及配置动态生效均有充分代码与实测闭环）。
+- **M06**：**待补证**（后端编排、案例分支、档位记录与旧版兼容无确证代码缺陷；补齐终版前端与真实后端 Edge DOM 闭环及 E2 `portfolio_hash` 实证后可复裁）。
+
+B1. 本次终版脚本实测。项目根 .venv/Scripts/python.exe -X utf8 -m tools.check_t07 --output var/checks/m-web-v3，另 -m tools.check_m_focus 独立任务库。实际模型和独立六进程，公开测试提问，隔离于历史库。复验使用新目录。Edge 用 tools/check_m_replay.py 启动独立六进程，复制原始 SQLite 回放，不写回原库。var/checks/m-ui-replay-v2/回放汇总.json 及 新版/实测.json、历史/实测.json。# 表示 DOM 实际文本或转录。Edge 的回放锁定最终版静态资源，普通 T07 测试观测 API 及生成归档，以回放核实最终 DOM。浏览器回放不打外部模型，不进行新任务。另 tools/check_m_ui.py 为拦截受控场景，与真实后端回放区分。新旧档均核对双格式下载字节。
+{"新版":{"源库":"var/checks/m-web-v3/tasks.sqlite3","前后源库SHA256":"de7a19a34f19f26b9afbe18b484646bd906332b9a401906a70397e10765663a6","服务":["case","market","report","risk","gateway","web"],"回放数":5,"网页勘误数":0,"任务提交数":0,"回放后副本行数":{"tasks":5,"trace_events":96},"浏览器脚本错误":[]},"历史":{"源库":"var/tasks.sqlite3","前后源库SHA256":"4d1ba8407d9f2cf04bbf32c19b17848963b4a88eeefb4e5c3cb31824b146edbf","服务":["case","market","report","risk","gateway","web"],"回放数":19,"网页勘误数":2,"任务提交数":0,"回放后副本行数":{"tasks":19,"trace_events":343},"浏览器脚本错误":[]}}
+{"前端哈希":{"index.html":"ab3883a80a0289dab678c665e3e6619b9546453eac7432b4766f16ff83f7d6d5","style.css":"af599e5a266a5eede81e4eb5e27425719ae8fd2faf62c43851dc3d07787f7602","app.js":"1c52040cb8e5d7a8fcd8ba323184a0eb402d45b19fbd6466e617e0cb00fe54da"},"Edge":"159.0.4402.55","任务":[{"编号":"web-a4a3ced8","日期":"2026-11-13","版本":"50etf-daily-v4","状态":"部分完成","等级":"3 级","来源":"simulated","案例":"服务不可用","专项数":1,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":3},{"编号":"web-415b9551","日期":"2026-11-13","版本":"50etf-daily-v4","状态":"已完成","等级":"3 级","来源":"simulated","案例":"已匹配","专项数":1,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":3},{"编号":"web-3155778b","日期":"2026-11-27","版本":"50etf-daily-v4","状态":"已完成","等级":"3 级","来源":"real","案例":"已匹配","专项数":2,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-93993230","日期":"2026-11-13","版本":"50etf-daily-v4","状态":"部分完成","等级":"不可评估","来源":"simulated","案例":"无正式等级","专项数":2,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":0},{"编号":"web-a74d75bc","日期":"2026-11-13","版本":"50etf-daily-v4","状态":"已完成","等级":"3 级","来源":"simulated","案例":"无匹配","专项数":1,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1}],"浏览器错误":[],"合并触发":{"GET /api/tasks":{"trace_id":"web-3155778b…","inputs":{"as_of":"2026-11-27","source":"real","provider":"deepseek","model":"deepseek-flash","mode":"comprehensive","reasoning_effort":"high"},"model":"deepseek","result_model":"deepseek-flash","status":"completed"},"#history button":"2026-11-27 · 真实市场\nDeepSeek · deepseek-flash · High\n2026/12/14 13:49:28\nweb-3155778b…\n已完成","#task-details":"行情快照\n2026-11-27 · 真实市场\n模型配置\nDeepSeek · deepseek-flash · High\n接口返回模型\ndeepseek-flash\n分析目标\n请分析波动率曲面及模拟持仓的风险。\n意图识别\n波动率曲面分析、Greeks 与模拟持仓分析\n分析重点\n波动率曲面分析、Greeks 与模拟持仓分析","#calibration":"50etf-daily-v4 · IV 基线 60 日，节点至少 40 个有效值 · 历史分位窗口 500 个交易日 · 至少 250 个有效值 · 单项 99% 分位阈值不代表综合 3 级预警率为 1%。","#result-meta":"2026-11-27 · 真实市场 · DeepSeek · deepseek-flash · High · 已完成 · 报告已归档","model_calls":[["意图识别","deepseek-flash","high","deepseek-flash"],["规划","deepseek-flash","high","deepseek-flash"],["报告解读","deepseek-flash","high","deepseek-flash"]],"focus":[{"接口":["focus","accepted","波动率曲面分析 · 单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"],"网页":"13:49:34\n重点分析\n已校验\n波动率曲面分析 · 单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"}],"事件数":21,"goal":"请分析波动率曲面及模拟持仓的风险。","intent":"波动率曲面分析、Greeks 与模拟持仓分析","skill_reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构","portfolio":"用户分析目标"},"triggers":["rr25_change"],"skills":"综合预警 Skill · 默认综合评估\n报告 Skill · 默认报告归档\n波动率曲面 Skill · 用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构\n模拟持仓 Skill · 用户分析目标","events":"13:49:28\n加载技能\n已加载\n综合预警\n13:49:28\n加载技能\n已加载\n报告\n13:49:30\n加载技能\n已加载\n波动率曲面\n13:49:30\n加载技能\n已加载\n模拟持仓\n13:49:30\n意图识别\n已校验\n波动率曲面分析、Greeks 与模拟持仓分析\n13:49:32\n规划\n已校验\ndeepseek-flash，共 4 步\n13:49:32\n执行步骤 · 获取波动率曲面\n运行中\nmarket__get_iv_surface\n13:49:32\n网关调用 · 获取波动率曲面\n成功\nmarket 服务 · market__get_iv_surface · 读取 50ETF 期权合约 92 条。 · 32 ms\n13:49:32\n执行步骤 · 获取波动率曲面\n成功\nmarket__get_iv_surface · 读取 50ETF 期权合约 92 条。\n13:49:32\n执行步骤 · 执行市场风险评估\n运行中\nrisk__assess_market\n13:49:34\n网关调用 · 执行市场风险评估\n成功\nrisk 服务 · risk__assess_market · 市场预警等级为 3 级。 · 2328 ms\n13:49:34\n重点分析\n已校验\n波动率曲面分析 · 单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构\n13:49:34\n执行步骤 · 执行市场风险评估\n成功\nrisk__assess_market · 市场预警等级为 3 级。\n13:49:34\n执行步骤 · 检索历史风险案例\n运行中\ncase__search_cases\n13:49:34\n网关调用 · 检索历史风险案例\n成功\ncase 服务 · case__search_cases · 匹配历史事件 1 个。 · 31 ms\n13:49:34\n执行步骤 · 检索历史风险案例\n成功\ncase__search_cases · 匹配历史事件 1 个。\n13:49:42\n报告解读\n成功\n已附一句模型定性解读。 · 8113 ms\n13:49:42\n执行步骤 · 生成并归档风险报告\n运行中\nreport__save_report\n13:49:43\n网关调用 · 生成并归档风险报告\n成功\nreport 服务 · report__save_report · 已归档中文风险报告。 · 47 ms\n13:49:43\n执行步骤 · 生成并归档风险报告\n成功\nreport__save_report · 已归档中文风险报告。\n13:49:43\n任务\n已完成\n任务已完成。","highlights":"波动率曲面分析\n\nIV 最大绝对偏离位于 30 天25Δ 认购，有符号稳健 Z 为 4.7916。\n30 天 RR25 日变化为 7.91979 个 IV 百分点，认购翼相对走强。\n30 天减 60 天平值利差为 0.03257 个 IV 百分点（近端倒挂），日变化为 0.41314 个 IV 百分点。按利差水平定级，历史分位 93.82979%。\n局部凸起位于 2026-12-23、行权价 3.2，偏离幅度为 2.45 个 IV 百分点。\n\nGreeks 与模拟持仓分析\n\n以下区域按标准合约绝对敏感度统计，无法据此推断市场实际持仓。\nGamma 峰值占比 18.26287%，位于 >90D / 0.97≤K/S≤1.03。\nVega 峰值占比 28.67452%，位于 >90D / K/S>1.03。\n模拟组合 Gamma 为 39930，Vega 为 3100。\n10011428 × 2 张，贡献 Gamma 66840、Vega 6220。\n10011437 × -1 张，贡献 Gamma -26910、Vega -3120。\n缺少明确的 Vega 波动率单位，无法估算情景损益","features":"IV 历史偏离\t4.7916（稳健 Z）\t94.2%\n有效 500 日\n\t1 级\t高于历史中位数 · 30D · 25Δ 认购\nRR25 偏斜变化\t7.91979 个 IV 百分点\t100%\n有效 330 日\n\t3 级\t认购翼 · 30D\n期限结构\n据利差水平定级\n\t0.03257 个 IV 百分点\t93.83%\n有效 470 日\n\t1 级\t近端倒挂 · 30D / 60D\n局部曲率\t2.45 个 IV 百分点\t52.6%\n有效 500 日\n\t0 级\t局部凸起 · 2026-12-23 · K 3.2\nGamma／Vega 截面集中度\t28.67%\t25.4%\n有效 500 日\n\t0 级\t区域集中 · Vega · >90D / K/S>1.03","risk-level":"3 级","portfolio":"模拟持仓\n10011428 × 2 张；10011437 × -1 张\n组合 Gamma\n39,930\n组合 Vega\n3,100\n情景损益\n缺失\n限制\n缺少明确的 Vega 波动率单位，无法估算情景损益"}}
+T07 m-web-v3/result.json 关键字段 {"no_match":{"trace_id":"web-a74d75bc8c454aa891fc184b6c28feb2","level":3,"status":"completed","effort":"high","case_status":"no_match","skills":["comprehensive","report","portfolio"],"reasons":{"comprehensive":"默认综合评估","portfolio":"单项异常 · Gamma／Vega 截面集中度","report":"默认报告归档"},"events_count":19,"rule_version":"50etf-daily-v4"},"missing":{"trace_id":"web-9399323088a8405c90e8c78efd1c97b1","level":null,"status":"partial","effort":"max","case_status":"unevaluable","skills":["comprehensive","report","portfolio","surface"],"reasons":{"comprehensive":"默认综合评估","portfolio":"用户分析目标","report":"默认报告归档","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},"events_count":18,"rule_version":"50etf-daily-v4"},"real":{"trace_id":"web-3155778bdcea4bae9f83141b837f00da","level":3,"status":"completed","effort":"high","case_status":"matched","skills":["comprehensive","report","surface","portfolio"],"reasons":{"comprehensive":"默认综合评估","portfolio":"用户分析目标","report":"默认报告归档","surface":"用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"},"events_count":21,"rule_version":"50etf-daily-v4"},"browser":{"trace_id":"web-415b955156c549c9b19e45f544320943","level":3,"status":"completed","effort":"high","case_status":"matched","skills":["comprehensive","report","surface"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},"events_count":19,"rule_version":"50etf-daily-v4"},"case_down":{"trace_id":"web-a4a3ced8456749bea07c9644a88129b2","level":3,"status":"partial","effort":"high","case_status":"unavailable","skills":["comprehensive","report","surface"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},"events_count":19,"rule_version":"50etf-daily-v4"}}
+B2. 最新全套自动回归 .venv/Scripts/python.exe -X utf8 -m unittest discover -s tests -v。var/checks/新版回归_v2.txt 摘录
+test_history_no_invented_effort_and_no_warmup_in_dates (test_adjustments.ApiBoundaries.test_history_no_invented_effort_and_no_warmup_in_dates)
+test_public_catalog_and_cross_links (test_adjustments.ApiBoundaries.test_public_catalog_and_cross_links)
+test_optional_case_timeout_keeps_market_assessment (test_adjustments.SkillBehavior.test_optional_case_timeout_keeps_market_assessment)
+test_skill_metadata_and_reference_boundaries (test_adjustments.SkillBehavior.test_skill_metadata_and_reference_boundaries)
+test_all_17_combinations_through_agents_sdk (test_model_plan.RequestTests.test_all_17_combinations_through_agents_sdk)
+test_reserved_gpt_default_sends_no_effort (test_model_plan.RequestTests.test_reserved_gpt_default_sends_no_effort)
+-------------------------------------------------------------------
+Ran 64 tests in 48.169s
+
+OK
+
+B3. M04 既有通过保持，补充校核 M06。首轮 M06 的两个缺口为合并触发及实际返回模型的终版 DOM、持仓跨组一致性。补充测试中修改 skills/comprehensive/SKILL.md 正文明确缺失不补零、不从窗外补样与并列；v4 报告加规则说明。M03 更严格过滤公开目录，未动执行器和数值计算。对真实案例任务 web-3155778b 请核 B1 的 #events、#task-details、#skills 与 #highlights。下附 app.js 映射与合并记录代码。
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const providers = { deepseek: "DeepSeek", kimi: "Kimi", gpt: "GPT" };
+const modes = { comprehensive: "综合预警", surface: "波动率曲面", portfolio: "模拟持仓", report: "报告", auto: "自动选择" };
+const efforts = { none: "Off", low: "Low", high: "High", max: "Max", default: "默认" };
+const tools = { market__get_iv_surface: "获取波动率曲面", risk__assess_market: "执行市场风险评估", case__search_cases: "检索历史风险案例", report__save_report: "生成并归档风险报告" };
+const features = { iv_deviation: "IV 历史偏离", rr25_change: "RR25 偏斜变化", term_spread: "期限结构", curvature: "局部曲率", concentration: "Gamma／Vega 截面集中度" };
+const directions = { above: "高于历史中位数", below: "低于历史中位数", call_wing: "认购翼", put_wing: "认沽翼", inverted: "近端倒挂", upward_term: "远期升水", flat: "期限平坦", slope_rise: "利差上升", slope_fall: "利差下降", bump: "局部凸起", dip: "局部下凹", high: "区域集中", atm: "平值" };
+const caseLabels = { matched: "已匹配", no_match: "无匹配", unavailable: "服务不可用", unevaluable: "无正式等级", no_alert: "无预警", not_requested: "未请求", failed: "检索失败", denied: "调用拒绝", attempted: "检索中" };
+const statuses = { queued: "已排队", running: "运行中", completed: "已完成", partial: "部分完成", failed: "失败", ok: "成功", skipped: "跳过", loaded: "已加载", accepted: "已校验", rejected: "已拒绝", denied: "已拒绝", started: "开始", fallback: "使用本地说明" };
+const eventTypes = { task: "任务", step: "执行步骤", skill: "加载技能", plan: "规划", retry: "重试", case: "历史案例", tool: "网关调用", auth: "网关鉴权", intent: "意图识别", narrative: "报告解读", focus: "重点分析" };
+    radio.name = "reasoning_effort";
+    node("span", [(modes[s] || s) + " Skill", result?.skill_reasons?.[s]].filter(Boolean).join(" · "))));
+    const title = [eventTypes[e.event_type] || e.event_type, tools[e.tool]].filter(Boolean).join(" · ");
+  const effort = i.reasoning_effort || r.reasoning_effort;
+  const highlights = result.highlights || [];
+  $("focus").hidden = !highlights.length;
+  $("highlights").replaceChildren(...highlights.map((item) => {
+  const actualModels = [...new Set(r.model_calls?.map((c) => c.actual_model).filter(Boolean))];
+    ["接口返回模型", actualModels.join("、") || (r.model_calls?.length && "未提供")], ["分析目标", info.goal],
+    ["意图识别", r.intent], ["分析重点", r.highlights?.map((item) => item.title || modes[item.skill]).join("、")]]);
+      reasoning_effort: selectedEffort(), goal: $("goal").value.trim() };
+B4. 新重跑的 m-focus-20261214-134926/result.json 去掉单独验收的目录，其余完整。
+{"sample":"mkt-simulated-20261113-f656f87e2ddb3e1445d550b05121ea62ee4641f96d5d48908a5df942d68cddc8","tasks":{"web-dd33777787c9481b89b056da65de5584":["   ","deepseek","deepseek-flash","none",[]],"web-237c2f00813d4c0d8f7cdfc1d45e734b":["请分析今天的波动率曲面，尤其是偏斜与期限结构。","deepseek","deepseek-flash","low",["surface"]],"web-5eccb07ba38e4166938320743da89611":["请重点解释模拟组合的 Gamma 和 Vega 敞口及情景损益。","kimi","kimi-k3.1-pro","low",["portfolio"]],"web-96553e0fc7194b1c891824b3c1cad094":["请联合分析波动率曲面和模拟持仓风险。","deepseek","deepseek-v4-pro","high",["surface","portfolio"]]},"checks":[{"trace_id":"web-dd33777787c9481b89b056da65de5584","goal":"","intent":"默认综合分析","model":"deepseek-flash","effort":"none","highlights":[],"skills":["comprehensive","report"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档"},"level":0,"case":"no_alert","tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"features_hash":"7bd4fd453421609e29550e53e51ccb2fc093ae34001f1066cb9ed63b536abbb4","portfolio_hash":"05ae6571a10c9ed45fa1055eb88e6a5aa8c649301d7beb2a90d3300f8b6c99ae","model_calls":[{"actual_model":"deepseek-flash","input_tokens":1033,"latency_ms":2376,"model":"deepseek-flash","output_tokens":85,"provider":"deepseek","reasoning_effort":"none","reasoning_tokens":null,"stage":"规划","total_tokens":1118},{"actual_model":"deepseek-flash","input_tokens":380,"latency_ms":1818,"model":"deepseek-flash","output_tokens":22,"provider":"deepseek","reasoning_effort":"none","reasoning_tokens":null,"stage":"报告解读","total_tokens":402}],"archived":"reports/b9131beade928a2ca09215551023245d478632a95cda22c56b9b6dba3b57693f/report.json"},{"trace_id":"web-237c2f00813d4c0d8f7cdfc1d45e734b","goal":"请分析今天的波动率曲面，尤其是偏斜与期限结构。","intent":"波动率曲面分析","model":"deepseek-flash","effort":"low","highlights":["surface"],"skills":["comprehensive","report","surface"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"用户分析目标"},"level":0,"case":"no_alert","tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"features_hash":"7bd4fd453421609e29550e53e51ccb2fc093ae34001f1066cb9ed63b536abbb4","portfolio_hash":"05ae6571a10c9ed45fa1055eb88e6a5aa8c649301d7beb2a90d3300f8b6c99ae","model_calls":[{"actual_model":"deepseek-flash","input_tokens":237,"latency_ms":2029,"model":"deepseek-flash","output_tokens":115,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":109,"stage":"意图识别","total_tokens":352},{"actual_model":"deepseek-flash","input_tokens":1434,"latency_ms":2911,"model":"deepseek-flash","output_tokens":208,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":122,"stage":"规划","total_tokens":1642},{"actual_model":"deepseek-flash","input_tokens":812,"latency_ms":2678,"model":"deepseek-flash","output_tokens":265,"provider":"deepseek","reasoning_effort":"low","reasoning_tokens":228,"stage":"报告解读","total_tokens":1077}],"archived":"reports/837469e6c91b3e5df9ace9f6d7d51ec2f9e3b094451a5d688fb55f599a79d078/report.json"},{"trace_id":"web-5eccb07ba38e4166938320743da89611","goal":"请重点解释模拟组合的 Gamma 和 Vega 敞口及情景损益。","intent":"Greeks 与模拟持仓分析","model":"kimi-k3.1-pro","effort":"low","highlights":["portfolio"],"skills":["comprehensive","report","portfolio"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","portfolio":"用户分析目标"},"level":0,"case":"no_alert","tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"features_hash":"7bd4fd453421609e29550e53e51ccb2fc093ae34001f1066cb9ed63b536abbb4","portfolio_hash":"05ae6571a10c9ed45fa1055eb88e6a5aa8c649301d7beb2a90d3300f8b6c99ae","model_calls":[{"actual_model":"kimi-k3.1-pro","input_tokens":325,"latency_ms":5689,"model":"kimi-k3.1-pro","output_tokens":87,"provider":"kimi","reasoning_effort":"low","reasoning_tokens":67,"stage":"意图识别","total_tokens":412},{"actual_model":"kimi-k3.1-pro","input_tokens":1373,"latency_ms":4816,"model":"kimi-k3.1-pro","output_tokens":115,"provider":"kimi","reasoning_effort":"low","reasoning_tokens":26,"stage":"规划","total_tokens":1488},{"actual_model":"kimi-k3.1-pro","input_tokens":763,"latency_ms":15417,"model":"kimi-k3.1-pro","output_tokens":339,"provider":"kimi","reasoning_effort":"low","reasoning_tokens":296,"stage":"报告解读","total_tokens":1102}],"archived":"reports/a4514c0c5207c00bb474ff20d244f006e2b15e4cdf4b76351bcbc5ae1cd4539d/report.json"},{"trace_id":"web-96553e0fc7194b1c891824b3c1cad094","goal":"请联合分析波动率曲面和模拟持仓风险。","intent":"波动率曲面分析、Greeks 与模拟持仓分析","model":"deepseek-v4-pro","effort":"high","highlights":["surface","portfolio"],"skills":["comprehensive","report","surface","portfolio"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"用户分析目标","portfolio":"用户分析目标"},"level":0,"case":"no_alert","tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"features_hash":"7bd4fd453421609e29550e53e51ccb2fc093ae34001f1066cb9ed63b536abbb4","portfolio_hash":"05ae6571a10c9ed45fa1055eb88e6a5aa8c649301d7beb2a90d3300f8b6c99ae","model_calls":[{"actual_model":"deepseek-v4-pro","input_tokens":285,"latency_ms":4058,"model":"deepseek-v4-pro","output_tokens":169,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":163,"stage":"意图识别","total_tokens":454},{"actual_model":"deepseek-v4-pro","input_tokens":1793,"latency_ms":7829,"model":"deepseek-v4-pro","output_tokens":578,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":492,"stage":"规划","total_tokens":2371},{"actual_model":"deepseek-v4-pro","input_tokens":1183,"latency_ms":7765,"model":"deepseek-v4-pro","output_tokens":425,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":394,"stage":"报告解读","total_tokens":1608}],"archived":"reports/40ebc8bef121c2c352fde9d7a977209c004f0de1155cf4d12be34cedaaa2b9e7/report.json"}],"status":"passed","tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"]}
+实际归档 JSON 模拟组合原文，四组均采用排序键紧凑 UTF-8 的 canonical 计算哈希。
+{"assumption":"带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）","gamma":19187.988300580324,"limitation":null,"market_source":"simulated","positions":[{"contract_id":"SIM261213C3000","expiry":"2026-12-13","gamma":28000.0,"iv_shock":0.01,"multiplier":10000,"quantity":2,"scenario_pnl":47.45,"strike":3.0,"vega":4745.0},{"contract_id":"SIM261213P2760","expiry":"2026-12-13","gamma":-8812.011699419676,"iv_shock":0.01,"multiplier":10000,"quantity":-1,"scenario_pnl":-21.195855703467092,"strike":2.76,"vega":-2119.585570346709}],"scenario_pnl":26.25414429653291,"source":"simulated","vega":2625.414429653291,"vega_iv_step":1.0}
+【tools/check_m_focus.py SHA256 fc05fe3c74265359cbfd3c6b10064eef2c09974644443924cbebf47ea9c0e426】
+"""同一模拟快照四个目标，验证不同专业解读下五项指标、持仓与情景损益的一致性。"""
+import hashlib
+import json
+import time
+from datetime import datetime
+from pathlib import Path
+
+import httpx
+import yaml
+
+from riskapp.risk_archive import canonical, data_root
+from run_stack import LocalStack
+from tools.check_t03 import free_ports
+
+
+def run():
+    folder = data_root() / "checks" / ("m-focus-" + datetime.now().strftime("%Y%m%d-%H%M%S"))
+    folder.mkdir(parents=True)
+    config = yaml.safe_load(Path("config/gateway.yaml").read_text(encoding="utf8"))
+    ports = free_ports(6)
+    for item, port in zip(config["services"].values(), ports):
+        item["url"] = f"http://127.0.0.1:{port}/mcp"
+    cfg = folder / "gateway.yaml"
+    cfg.write_text(yaml.safe_dump(config), encoding="utf8")
+    ref = json.loads((data_root() / "scenarios_v4.json").read_bytes())["normal"]
+    requests = [
+        ("   ", "deepseek", "deepseek-flash", "none", []),
+        ("请分析今天的波动率曲面，尤其是偏斜与期限结构。", "deepseek", "deepseek-flash", "low", ["surface"]),
+        ("请重点解释模拟组合的 Gamma 和 Vega 敞口及情景损益。", "kimi", "kimi-k3.1-pro", "low", ["portfolio"]),
+        ("请联合分析波动率曲面和模拟持仓风险。", "deepseek", "deepseek-v4-pro", "high", ["surface", "portfolio"]),
+    ]
+    report = {"sample":ref, "tasks":{}, "checks":[], "status":"running"}
+
+    def persist():
+        (folder / "result.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
+    print(folder, flush=True)
+    with (folder / "stack.log").open("w", encoding="utf8") as log, LocalStack(
+        cfg, ports[4], ports[5], db_path=folder/"tasks.sqlite3", log=log
+    ), httpx.Client(base_url=f"http://127.0.0.1:{ports[5]}", trust_env=False, timeout=30) as h:
+        report["skills"] = h.get("/api/skills").raise_for_status().json()
+        report["tools"] = [r["name"] for r in h.get("/api/gateway/tools").raise_for_status().json()]
+        for goal, provider, model, effort, expected in requests:
+            task = h.post("/api/tasks", json={"data_id":ref,"goal":goal,"provider":provider,
+                                               "model":model,"reasoning_effort":effort}).raise_for_status().json()
+            report["tasks"][task["trace_id"]] = [goal,provider,model,effort,expected]
+            persist()
+        limit = time.monotonic()+570
+        for tid, (goal,provider,model,effort,expected) in report["tasks"].items():
+            url = "/api/tasks/" + tid
+            while True:
+                task = h.get(url).raise_for_status().json()
+                if task["status"] not in ("queued","running"):
+                    break
+                if time.monotonic()>limit:
+                    raise TimeoutError(tid)
+                time.sleep(1)
+            result = task["result"]
+            assert task["status"]=="completed", (tid, result.get("error"))
+            risk = result["risk"]
+            events = h.get(url+"/timeline").raise_for_status().json()
+            doc = h.get(url+"/report.json").raise_for_status().json()
+            md = h.get(url+"/report.md").raise_for_status().content.decode().replace("\r\n","\n")
+            observed = [v["skill"] for v in result["highlights"]]
+            analysis=doc["analysis"]
+            entry={"trace_id":tid,"goal":goal.strip(),"intent":result["intent"],"model":model,"effort":effort,
+                   "highlights":observed,"skills":result["skills"],"reasons":result["skill_reasons"],
+                   "level":risk["alert_level"], "case":result["case"]["status"],
+                   "tools":[e["tool"] for e in events if e["event_type"]=="tool"],
+                   "features_hash":hashlib.sha256(canonical(risk["features"])).hexdigest(),
+                   "portfolio_hash":hashlib.sha256(canonical(risk["portfolio"])).hexdigest(),
+                   "model_calls":analysis["model_calls"],"archived":task["report_path"]}
+            report["checks"].append(entry)
+            persist()
+            print(tid,entry["intent"],observed,entry["features_hash"][:12],entry["portfolio_hash"][:12],flush=True)
+            assert observed==expected and len(risk["features"])==5 and risk["alert_level"]==0
+            assert [v["stage"] for v in analysis["model_calls"]]==(["意图识别"] if goal.strip() else [])+["规划","报告解读"]
+            assert all(v["model"]==model and v["reasoning_effort"]==effort for v in analysis["model_calls"])
+            assert doc==result["report"] and doc["data_id"]==ref and doc["features"]==risk["features"]
+            assert doc["portfolio"]==risk["portfolio"] and doc["portfolio"]
+            assert doc["model"]==analysis["requested_model"]==model
+            assert analysis["provider"]==provider and analysis["reasoning_effort"]==effort
+            assert all(c["provider"]==provider and c["actual_model"] in md for c in analysis["model_calls"])
+            assert all(v["text"] in md for v in result["highlights"]) and effort in md and model in md
+            assert entry["tools"]==["market__get_iv_surface","risk__assess_market","report__save_report"]
+        assert len({v["features_hash"] for v in report["checks"]})==1
+        assert len({v["portfolio_hash"] for v in report["checks"]})==1
+    report["status"]="passed"
+    persist()
+
+
+if __name__=="__main__":
+    run()
+
+B5. 可选建议实测，在原有下游超时重试逻辑上新增 Case 二次超时测试，原行为验证为保留等级并继续归档；权限错误仍中止。技能配置变更与缺失附件验证。
+_keeps_market_assessment(self):
+        row = await scenario(self.store, "timeout-case",
+                             gateway=FixedGateway(level=2, timeout_tool=CASE, timeout_count=2))
+        self.assertEqual((row["status"], row["case"], row["level"]), ("partial", "unavailable", 2))
+        self.assertEqual([v["tool"] for v in row["calls"]], [MARKET, RISK, CASE, CASE, REPORT])
+        self.assertTrue(row["reported"])
+
+    async def test_skill_metadata_and_reference_boundaries(self):
+        file = self.root / "surface" / "SKILL.md"
+        content = file.read_text(encoding="utf-8").replace("keywords: [", "keywords: [定制目标, ")
+        content = content.replace("indicators: [", "indicators: [concentration, ")
+        file.write_text(content.replace("focus: [", "focus: [定制说明, "), encoding="utf-8")
+        row, calls, _ = await self.exercise("new_keyword", "定制目标", "outside")
+        self.assertIn("surface", row["skills"])
+        self.assertIn("定制说明", calls["plan"]["skills"])
+        row, _, _ = await self.exercise("new_alarm", alert=True)
+        self.assertIn("单项异常", row["skill_reasons"]["surface"])
+        doc = next((self.root / "surface" / "references").glob("*.md"))
+        doc.write_text("", encoding="utf-8")
+        with self.assertRaisesRegex(ExecutionError, "参考资料为空"):
+            await self.exercise("empty_ref", "定制目标", "outside")
+        doc.unlink()
+        with self.assertRaisesRegex(ExecutionError, "缺少参考资料"):
+            await self.exercise("missing_ref", "定制目标", "outside")
+Windows / Edge 159.0.4402.55 无头自动化。以下为 DOM 文字、属性与接口摘录，不能核实投影或现场效果。任务 ID 仅留前 12 字符，旧任务不展示用户输入。
+riskapp/static 终版 SHA256，实机 HTTP 200 回包逐字节等于磁盘，受控回归同版。
+{"app.js":"1c52040cb8e5d7a8fcd8ba323184a0eb402d45b19fbd6466e617e0cb00fe54da","index.html":"ab3883a80a0289dab678c665e3e6619b9546453eac7432b4766f16ff83f7d6d5","style.css":"af599e5a266a5eede81e4eb5e27425719ae8fd2faf62c43851dc3d07787f7602"}
+复现用项目 .venv/Scripts/python.exe 依次运行 tools/check_m_ui.py 和 tools/check_m_replay.py var/checks/m-web-v3/tasks.sqlite3。两命令退出码 0，均无 pageerror。下次自动另建版本目录。
+前者用本地静态文件、行情和目录，Playwright 拦截全部请求。后者在隔离端口对两个真实 SQLite 库分别复制并启动六进程 LocalStack，浏览器放行同源 GET 和每批 1 次 POST /api/gateway/refresh。无分析提交或新增模型调用。
+底稿在 var/checks/m-ui-v3/浏览器回归.json 和 var/checks/m-ui-replay-v2/{新版,历史}/实测.json。实机测试操作逐项点击 #history button，取 GET /api/tasks/{id}、/timeline 核对页面，非模拟响应。
+【M06】终版静态资源与六进程真实后端 Edge 回放。数据库为本轮 m-web-v3 的真实执行记录，未在回放时重新请求厂商。所有 5 条均对齐 result.intent、result.skill_reasons、result.highlights 的数量、标题与原文，#skills 无重复；#events li 数逐笔等于 /timeline，所有 focus 行呈现“重点分析”及原摘要且无英文 focus。
+{"源库":"var/checks/m-web-v3/tasks.sqlite3","前后源库SHA256":"de7a19a34f19f26b9afbe18b484646bd906332b9a401906a70397e10765663a6","服务":["case","market","report","risk","gateway","web"],"回放数":5,"网页勘误数":0,"任务提交数":0,"回放后副本行数":{"tasks":5,"trace_events":96},"浏览器脚本错误":[]}
+app.js 顶部映射原文
+const modes = { comprehensive: "综合预警", surface: "波动率曲面", portfolio: "模拟持仓", report: "报告", auto: "自动选择" };
+const eventTypes = { task: "任务", step: "执行步骤", skill: "加载技能", plan: "规划", retry: "重试", case: "历史案例", tool: "网关调用", auth: "网关鉴权", intent: "意图识别", narrative: "报告解读", focus: "重点分析" };
+下为含用户提问和单项异常的 real 场景。GET /api/tasks 为历史响应字段节选。model_calls 每项依次取 stage、model、reasoning_effort、actual_model。focus 从 /timeline 和 #events 同行抽取。任务详情逐条断言“模型配置”与“接口返回模型”分列，后者等于实际返回模型名去重。仅报告请求档位，不推断接口内部推理强度。
+GET /api/tasks
+{"trace_id":"web-3155778b…","inputs":{"as_of":"2026-11-27","source":"real","provider":"deepseek","model":"deepseek-flash","mode":"comprehensive","reasoning_effort":"high"},"model":"deepseek","result_model":"deepseek-flash","status":"completed"}
+#history button
+2026-11-27 · 真实市场
+DeepSeek · deepseek-flash · High
+2026/12/14 13:49:28
+web-3155778b…
+已完成
+#task-details
+行情快照
+2026-11-27 · 真实市场
+模型配置
+DeepSeek · deepseek-flash · High
+接口返回模型
+deepseek-flash
+分析目标
+请分析波动率曲面及模拟持仓的风险。
+意图识别
+波动率曲面分析、Greeks 与模拟持仓分析
+分析重点
+波动率曲面分析、Greeks 与模拟持仓分析
+#calibration
+50etf-daily-v4 · IV 基线 60 日，节点至少 40 个有效值 · 历史分位窗口 500 个交易日 · 至少 250 个有效值 · 单项 99% 分位阈值不代表综合 3 级预警率为 1%。
+#result-meta
+2026-11-27 · 真实市场 · DeepSeek · deepseek-flash · High · 已完成 · 报告已归档
+model_calls
+[["意图识别","deepseek-flash","high","deepseek-flash"],["规划","deepseek-flash","high","deepseek-flash"],["报告解读","deepseek-flash","high","deepseek-flash"]]
+focus
+[{"接口":["focus","accepted","波动率曲面分析 · 单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"],"网页":"13:49:34\n重点分析\n已校验\n波动率曲面分析 · 单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"}]
+事件数
+21
+goal
+请分析波动率曲面及模拟持仓的风险。
+intent
+波动率曲面分析、Greeks 与模拟持仓分析
+skill_reasons
+{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构","portfolio":"用户分析目标"}
+triggers
+["rr25_change"]
+#skills
+综合预警 Skill · 默认综合评估
+报告 Skill · 默认报告归档
+波动率曲面 Skill · 用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构
+模拟持仓 Skill · 用户分析目标
+#events
+13:49:28
+加载技能
+已加载
+综合预警
+13:49:28
+加载技能
+已加载
+报告
+13:49:30
+加载技能
+已加载
+波动率曲面
+13:49:30
+加载技能
+已加载
+模拟持仓
+13:49:30
+意图识别
+已校验
+波动率曲面分析、Greeks 与模拟持仓分析
+13:49:32
+规划
+已校验
+deepseek-flash，共 4 步
+13:49:32
+执行步骤 · 获取波动率曲面
+运行中
+market__get_iv_surface
+13:49:32
+网关调用 · 获取波动率曲面
+成功
+market 服务 · market__get_iv_surface · 读取 50ETF 期权合约 92 条。 · 32 ms
+13:49:32
+执行步骤 · 获取波动率曲面
+成功
+market__get_iv_surface · 读取 50ETF 期权合约 92 条。
+13:49:32
+执行步骤 · 执行市场风险评估
+运行中
+risk__assess_market
+13:49:34
+网关调用 · 执行市场风险评估
+成功
+risk 服务 · risk__assess_market · 市场预警等级为 3 级。 · 2328 ms
+13:49:34
+重点分析
+已校验
+波动率曲面分析 · 单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构
+13:49:34
+执行步骤 · 执行市场风险评估
+成功
+risk__assess_market · 市场预警等级为 3 级。
+13:49:34
+执行步骤 · 检索历史风险案例
+运行中
+case__search_cases
+13:49:34
+网关调用 · 检索历史风险案例
+成功
+case 服务 · case__search_cases · 匹配历史事件 1 个。 · 31 ms
+13:49:34
+执行步骤 · 检索历史风险案例
+成功
+case__search_cases · 匹配历史事件 1 个。
+13:49:42
+报告解读
+成功
+已附一句模型定性解读。 · 8113 ms
+13:49:42
+执行步骤 · 生成并归档风险报告
+运行中
+report__save_report
+13:49:43
+网关调用 · 生成并归档风险报告
+成功
+report 服务 · report__save_report · 已归档中文风险报告。 · 47 ms
+13:49:43
+执行步骤 · 生成并归档风险报告
+成功
+report__save_report · 已归档中文风险报告。
+13:49:43
+任务
+已完成
+任务已完成。
+#highlights
+波动率曲面分析
+
+IV 最大绝对偏离位于 30 天25Δ 认购，有符号稳健 Z 为 4.7916。
+30 天 RR25 日变化为 7.91979 个 IV 百分点，认购翼相对走强。
+30 天减 60 天平值利差为 0.03257 个 IV 百分点（近端倒挂），日变化为 0.41314 个 IV 百分点。按利差水平定级，历史分位 93.82979%。
+局部凸起位于 2026-12-23、行权价 3.2，偏离幅度为 2.45 个 IV 百分点。
+
+Greeks 与模拟持仓分析
+
+以下区域按标准合约绝对敏感度统计，无法据此推断市场实际持仓。
+Gamma 峰值占比 18.26287%，位于 >90D / 0.97≤K/S≤1.03。
+Vega 峰值占比 28.67452%，位于 >90D / K/S>1.03。
+模拟组合 Gamma 为 39930，Vega 为 3100。
+10011428 × 2 张，贡献 Gamma 66840、Vega 6220。
+10011437 × -1 张，贡献 Gamma -26910、Vega -3120。
+缺少明确的 Vega 波动率单位，无法估算情景损益
+#features
+IV 历史偏离	4.7916（稳健 Z）	94.2%
+有效 500 日
+	1 级	高于历史中位数 · 30D · 25Δ 认购
+RR25 偏斜变化	7.91979 个 IV 百分点	100%
+有效 330 日
+	3 级	认购翼 · 30D
+期限结构
+据利差水平定级
+	0.03257 个 IV 百分点	93.83%
+有效 470 日
+	1 级	近端倒挂 · 30D / 60D
+局部曲率	2.45 个 IV 百分点	52.6%
+有效 500 日
+	0 级	局部凸起 · 2026-12-23 · K 3.2
+Gamma／Vega 截面集中度	28.67%	25.4%
+有效 500 日
+	0 级	区域集中 · Vega · >90D / K/S>1.03
+#risk-level
+3 级
+#portfolio
+模拟持仓
+10011428 × 2 张；10011437 × -1 张
+组合 Gamma
+39,930
+组合 Vega
+3,100
+情景损益
+缺失
+限制
+缺少明确的 Vega 波动率单位，无法估算情景损益
+

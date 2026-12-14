@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "c2a0918d-d17c-4e2f-bf5b-698a47fd15e8",
+  "status": "SUCCESS",
+  "response": "审查边界：仅据首轮结论与 B1–B6 证据，限于行为、接口、Edge DOM 转录及断言，不主张目视审过图像、投影或现场验收；其余任务与金融方法不在本批。\n\n【M01 交易日联动与研究区间：通过】\n证据：①补附 coverage.py 边界（2022-01-01~2026-11-30）及 web_tasks.py 真实与模拟同口径过滤；真实六进程测得 /api/samples 含 1188 日，与 650 条预热快照交集为 0，直传 2021-12-31 返 422 未入库，模拟注入预热亦剔除。②终版 Edge 补录三态曲线 DOM，证 #expiry 排序与默认近 30 天联动、aria-label 刷新、#chart-message 清空隐藏及两色像素非零；跨年缺月、闰日及模拟缺 2 月经 UTC 月末夹紧验证。\n阻断：无。\n可选建议：超末日提交复用“预热”提示，可区分文案。\n复测方法：改日历、样本接口或曲线后，复跑接口补证、UI 回归与单测。\n\n【M03 历史通栏、双目录与新旧兼容：通过】\n证据：①tool_directory 与 refresh_gateway 已改白名单，仅采工具名与状态枚举，说明取本地表；真实六进程两网关接口完整响应仅含公开字段，哨兵注入与刷新 503 无泄密。②附 tracing.py 查询，隔离六进程回放 19 条旧 SQLite 任务（源库哈希不变、0 错、0 新提交），全量证“档位未记录”、v3 20/10 口径、双格式逐字节一致及 2 条勘误；补测 /api/skills 503 清空、#gateway 锚点与实机双目录刷新。\n阻断：无。\n可选建议：新增工具/字段须同步白名单与哨兵单测，防恢复透传。\n复测方法：改网关、目录或历史库后，复跑接口补证、双库回放与单测。\n\n【M05 模型与原生档位适配（含 M06）：通过】\n证据：①补齐完整 executor.py 与归档/MD 代码；复核 9 笔真实任务双格式归档（含 DeepSeek/Kimi、none–max 与哈希），证 analysis 与逐阶段 model_calls 一致。②实机回放 5 条新版任务，证历史行、详情与元信息均展厂商、模型、档位及“接口返回模型”（actual_model）；受控补证缺失显“未提供”及 GPT 选中态。③补齐路由非法档位 422、未配 GPT 503 实测及 GPT default 无 reasoning_effort/thinking 单测（64/64 通过）。\n阻断：无。\n可选建议：报告源码未标文件名与哈希；可补 actual_model 异值拼接单测。\n复测方法：改模型清单、执行器或报告模板后，复跑 64 项单测、接口补证、双格式核对与回放。\n\n总体裁决：M01 通过｜M03 通过｜M05 通过（首轮阻断全部闭合，无遗留阻断）。\n",
+  "usage": {
+    "input_tokens": 46041,
+    "output_tokens": 25025,
+    "thinking_tokens": 24239,
+    "cache_read_tokens": 0,
+    "total_tokens": 71066
+  },
+  "duration_seconds": 181.9273612,
+  "num_turns": 1,
+  "input_sha256": "07cac754d04565e5ac6d3e8478436b1cc14b31c0e915af6f32967abca7bddc43",
+  "received_at": "2026-12-14T05:56:49.608910+00:00"
+}

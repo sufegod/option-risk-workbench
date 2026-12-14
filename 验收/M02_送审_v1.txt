@@ -1,0 +1,512 @@
+M02 业务工具精简（对应 T03 网关和四独立服务），第1轮。请独立逐项引用本材料的证据，给出业务结论“通过／须整改／待补证”，区分阻断和可选，并给整改复测建议。按本文范围审查。M03目录可视化与M04至M07最终全链路另批送审，此次不申报金融结果。
+验收标准：
+1 移除四个进程中 inspect_service 注册及网关中两个联调白名单项，正式启动刷新只有四项业务工具，旧名无法经网关或直连执行。
+2 保留服务存活、名称和 PID 检查作为内部 HTTP 诊断，共用原服务认证，网关和网页均无转发入口。检测子服务缺少、错误凭证和误用外层凭证。检查独立进程。
+3 使用真实 Market 和 Risk 工具（非桩）在隔离模拟数据目录进行网关实际转发，与合法直连做相同请求的结果逐字段比对和摘要核验。同名路由必须在隔离测试保留。
+4 保留下游、网关及管理入口鉴权，授权刷新启停、目录、拒绝和 SQLite 双表追踪通过。
+
+改动：原通用 build_service 注册联调工具加各自业务工具，现只取注册表 BUSINESS_TOOLS[service]；网关配置仅保留四项业务；新 GET /internal/health 只挂在下游进程、与 MCP 共用 ServiceAuth，服务绑定127.0.0.1，MCP 处理入口没有健康路由。网关只接受配置 path=/mcp 的目标，路由只支持 /mcp 和管理刷新，Web 进程启动时移除下游凭证。复现：项目根 .venv/Scripts/python.exe -X utf8 tools/check_t03.py，实测进程退出0。MCP SDK 版本见证据。生成目录 var/checks/t03-d38bbf9284b848beaed6fa1838a62519/ 中有 result.json、两组启动日志、两份测试配置和独立 SQLite。每次复现随机端口和 PID。数据 source=simulated，固定 56 行、无历史引用，故风险评估因证据不足不定级，此处只比较真实转发的一致性。health 的 rejected 按缺少、错误、外层凭证依次记录响应。脚本核对四个诊断 PID 各不相同、与真实服务器 Uvicorn 日志相符（Windows 启动器句柄 PID 不用于证明），额外隔离测试子进程仅在夹具把 Market 和 Risk 的实际处理函数别名设为同一局部名 sample。生产进程无此表项。事件列表直接从本次 SQLite 只读取出。
+版本 SHA-256
+{
+  "riskapp/services.py": "603dba07c6352aeb84ec40ed222b940f764862fff974fd4a37a0c7983785e2e6",
+  "riskapp/gateway.py": "e76bb9c1bc17f4b42d487c70c1e2969090d49e177510cbcb3b59321544b776ae",
+  "riskapp/gateway_transport.py": "53fe868b4c01cb4c449c74c61d99001a7342da1f1b5907ad2641f2c83c088eb6",
+  "config/gateway.yaml": "774c081bb46bc1c70b9cffe94a331f36e409c363f9492a1c6947bd2a3b965269",
+  "tools/check_t03.py": "399b0b23f8b9e562a18376bf8c40d30adf6c39a016422addb0b2761bd15ffd53",
+  "run_stack.py": "824d29151d8bf3c2eee01ca9e5690dc6dcb87675dcba5b945073b1b64d749832",
+  "var\\checks\\t03-d38bbf9284b848beaed6fa1838a62519\\result.json": "d32831c20ef380cbc7971ebfba839282ad82c303567f14558598d73c82a253e2"
+}
+正式服务源码
+"""四个独立 MCP 业务进程的共同入口。"""
+import argparse
+import os
+
+import anyio
+import uvicorn
+from mcp import types
+from mcp.server import Server
+from pydantic import ValidationError
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from riskapp.gateway_transport import ServiceAuth, mcp_app
+from riskapp.gateway_types import GatewayError, GatewayResult, RequestArguments
+from riskapp.service_plugins import BUSINESS_TOOLS
+
+
+def build_service(service):
+    handlers = BUSINESS_TOOLS[service]
+    server = Server(f"risk-{service}")
+
+    async def health(request):
+        """只用于本机联调。与 MCP 共用服务鉴权，网关不会转发此路径。"""
+        return JSONResponse({"status": "ok", "service": service, "pid": os.getpid()},
+                            headers={"Cache-Control": "no-store"})
+
+    @server.list_tools()
+    async def list_tools():
+        return [types.Tool(name=name, description=description, inputSchema=RequestArguments.model_json_schema())
+                for name, (description, _) in handlers.items()]
+
+    @server.call_tool(validate_input=False)
+    async def call_tool(name, arguments):
+        if name not in handlers:
+            raise GatewayError("业务服务未注册此工具")
+        try:
+            request = RequestArguments.model_validate(arguments).request
+            if request.tool != f"{service}__{name}":
+                raise GatewayError("工具名与请求不一致")
+            data = await anyio.to_thread.run_sync(handlers[name][1], request)
+            return GatewayResult.model_validate(data).model_dump(mode="json")
+        except ValidationError:
+            raise GatewayError("服务输入或输出未通过契约校验") from None
+        except GatewayError:
+            raise
+        except Exception as exc:
+            raise GatewayError(f"业务处理失败（{type(exc).__name__}）") from None
+
+    routes = [Route("/internal/health", health, methods=["GET"])]
+    return ServiceAuth(mcp_app(server, routes=routes), os.environ.get("RISK_SERVICE_KEY"))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="启动单个 MCP 业务服务")
+    parser.add_argument("service", choices=BUSINESS_TOOLS)
+    parser.add_argument("--port", type=int, required=True)
+    args = parser.parse_args()
+    uvicorn.run(build_service(args.service), host="127.0.0.1", port=args.port, access_log=False)
+
+夹具定义
+(LocalStack):
+    """仅子测试进程将两种业务处理函数重命名为同一局部名，复用正式网关。"""
+    def launch(self, name, *args):
+        if name in ("market", "risk"):
+            return super().launch(name, "tools/check_t03.py", "--fixture", name, args[-1])
+        super().launch(name, *args)
+
+
+def fixture_main(name, port):
+    import uvicorn
+    from riskapp.services import build_service
+    from riskapp.service_plugins import BUSINESS_TOOLS
+    original = next(iter(BUSINESS_TOOLS[name].values()))
+    BUSINESS_TOOLS[name] = {"sample": original}
+    uvicorn.run(build_service(name), host="127.0.0.1", port=int(port), access_log=False)
+
+
+
+本次实证
+{
+ "trace_id": "t03-d38bbf9284b848beaed6fa1838a62519",
+ "sdk": "1.30.0",
+ "source": "simulated",
+ "config": {
+  "services": {
+   "market": {
+    "url": "http://127.0.0.1:51235/mcp",
+    "timeout": 10
+   },
+   "risk": {
+    "url": "http://127.0.0.1:51236/mcp",
+    "timeout": 30,
+    "enabled": true
+   },
+   "case": {
+    "url": "http://127.0.0.1:51237/mcp",
+    "timeout": 10
+   },
+   "report": {
+    "url": "http://127.0.0.1:51238/mcp",
+    "timeout": 15
+   }
+  },
+  "allowlist": [
+   "market__get_iv_surface",
+   "risk__assess_market",
+   "case__search_cases",
+   "report__save_report"
+  ]
+ },
+ "startup_directory": [
+  "case__search_cases",
+  "market__get_iv_surface",
+  "report__save_report",
+  "risk__assess_market"
+ ],
+ "discovery": {
+  "services": {
+   "risk": {
+    "status": "online",
+    "tool_count": 1
+   },
+   "market": {
+    "status": "online",
+    "tool_count": 1
+   },
+   "case": {
+    "status": "online",
+    "tool_count": 1
+   },
+   "report": {
+    "status": "online",
+    "tool_count": 1
+   }
+  },
+  "tools": [
+   "case__search_cases",
+   "market__get_iv_surface",
+   "report__save_report",
+   "risk__assess_market"
+  ]
+ },
+ "health": {
+  "market": {
+   "status": "ok",
+   "service": "market",
+   "pid": 38160,
+   "rejected": [
+    401,
+    401,
+    401
+   ],
+   "tools": [
+    "get_iv_surface"
+   ]
+  },
+  "risk": {
+   "status": "ok",
+   "service": "risk",
+   "pid": 25316,
+   "rejected": [
+    401,
+    401,
+    401
+   ],
+   "tools": [
+    "assess_market"
+   ]
+  },
+  "case": {
+   "status": "ok",
+   "service": "case",
+   "pid": 19840,
+   "rejected": [
+    401,
+    401,
+    401
+   ],
+   "tools": [
+    "search_cases"
+   ]
+  },
+  "report": {
+   "status": "ok",
+   "service": "report",
+   "pid": 36116,
+   "rejected": [
+    401,
+    401,
+    401
+   ],
+   "tools": [
+    "save_report"
+   ]
+  }
+ },
+ "removed": {
+  "market": {
+   "gateway": "工具不在白名单",
+   "direct": "业务服务未注册此工具"
+  },
+  "risk": {
+   "gateway": "工具不在白名单",
+   "direct": "业务服务未注册此工具"
+  },
+  "case": {
+   "gateway": "工具不在白名单",
+   "direct": "业务服务未注册此工具"
+  },
+  "report": {
+   "gateway": "工具不在白名单",
+   "direct": "业务服务未注册此工具"
+  }
+ },
+ "allowed_calls": [
+  {
+   "tool": "market__get_iv_surface",
+   "summary": "读取 50ETF 期权合约 56 条。",
+   "gateway_sha256": "1b4d2ac401056c927ac83d7358f04fa535daa023ef79e7baf1715e70d4477a17",
+   "direct_sha256": "1b4d2ac401056c927ac83d7358f04fa535daa023ef79e7baf1715e70d4477a17"
+  },
+  {
+   "tool": "risk__assess_market",
+   "summary": "关键指标或历史基线不足，正式等级留空。",
+   "gateway_sha256": "b59b8156f1b9eb58234e11f894f2fa921dae2f15d86010d63bfcd293b1c84bc7",
+   "direct_sha256": "b59b8156f1b9eb58234e11f894f2fa921dae2f15d86010d63bfcd293b1c84bc7"
+  }
+ ],
+ "auth_checks": [
+  [
+   "gateway",
+   "missing",
+   401
+  ],
+  [
+   "gateway",
+   "wrong",
+   401
+  ],
+  [
+   "admin",
+   "missing",
+   401
+  ],
+  [
+   "admin",
+   "wrong",
+   401
+  ],
+  [
+   "market",
+   "missing",
+   401
+  ],
+  [
+   "market",
+   "wrong",
+   401
+  ],
+  [
+   "risk",
+   "missing",
+   401
+  ],
+  [
+   "risk",
+   "wrong",
+   401
+  ],
+  [
+   "case",
+   "missing",
+   401
+  ],
+  [
+   "case",
+   "wrong",
+   401
+  ],
+  [
+   "report",
+   "missing",
+   401
+  ],
+  [
+   "report",
+   "wrong",
+   401
+  ]
+ ],
+ "directory_after_unauthorized_refresh": [
+  "case__search_cases",
+  "market__get_iv_surface",
+  "report__save_report",
+  "risk__assess_market"
+ ],
+ "authorized_refresh_http": 200,
+ "disabled_call": "当前目录中没有可用的目标服务",
+ "disabled_then_restored": [
+  {
+   "services": {
+    "risk": {
+     "status": "disabled",
+     "tool_count": 0
+    },
+    "market": {
+     "status": "online",
+     "tool_count": 1
+    },
+    "report": {
+     "status": "online",
+     "tool_count": 1
+    },
+    "case": {
+     "status": "online",
+     "tool_count": 1
+    }
+   },
+   "tools": [
+    "case__search_cases",
+    "market__get_iv_surface",
+    "report__save_report"
+   ]
+  },
+  {
+   "services": {
+    "case": {
+     "status": "online",
+     "tool_count": 1
+    },
+    "report": {
+     "status": "online",
+     "tool_count": 1
+    },
+    "risk": {
+     "status": "online",
+     "tool_count": 1
+    },
+    "market": {
+     "status": "online",
+     "tool_count": 1
+    }
+   },
+   "tools": [
+    "case__search_cases",
+    "market__get_iv_surface",
+    "report__save_report",
+    "risk__assess_market"
+   ]
+  }
+ ],
+ "local_bindings": [
+  "http://127.0.0.1:51238",
+  "http://127.0.0.1:51237",
+  "http://127.0.0.1:51235",
+  "http://127.0.0.1:51236",
+  "http://127.0.0.1:51239"
+ ],
+ "isolated_aliases": {
+  "pids": [
+   32348,
+   12684
+  ],
+  "calls": [
+   {
+    "tool": "market__sample",
+    "summary": "读取 50ETF 期权合约 56 条。",
+    "gateway_sha256": "8820c47293a0eddf0032a5d887d4de0cec2b58b13c07aabc1301f70ed3849a73",
+    "direct_sha256": "8820c47293a0eddf0032a5d887d4de0cec2b58b13c07aabc1301f70ed3849a73"
+   },
+   {
+    "tool": "risk__sample",
+    "summary": "关键指标或历史基线不足，正式等级留空。",
+    "gateway_sha256": "371d3e682864397986004a15964ef6437930629139907630329fbb96b58516b1",
+    "direct_sha256": "371d3e682864397986004a15964ef6437930629139907630329fbb96b58516b1"
+   }
+  ]
+ },
+ "uvicorn_pids": [
+  "38160",
+  "36116",
+  "19840",
+  "25316",
+  "27716"
+ ],
+ "tasks_db": [
+  [
+   "t03-d38bbf9284b848beaed6fa1838a62519",
+   "completed"
+  ]
+ ],
+ "events_db": [
+  [
+   "t03-d38bbf9284b848beaed6fa1838a62519",
+   1,
+   null,
+   "market__inspect_service",
+   "tool",
+   "denied",
+   "工具不在白名单"
+  ],
+  [
+   "t03-d38bbf9284b848beaed6fa1838a62519",
+   2,
+   null,
+   "risk__inspect_service",
+   "tool",
+   "denied",
+   "工具不在白名单"
+  ],
+  [
+   "t03-d38bbf9284b848beaed6fa1838a62519",
+   3,
+   null,
+   "case__inspect_service",
+   "tool",
+   "denied",
+   "工具不在白名单"
+  ],
+  [
+   "t03-d38bbf9284b848beaed6fa1838a62519",
+   4,
+   null,
+   "report__inspect_service",
+   "tool",
+   "denied",
+   "工具不在白名单"
+  ],
+  [
+   "t03-d38bbf9284b848beaed6fa1838a62519",
+   5,
+   "market",
+   "market__get_iv_surface",
+   "tool",
+   "ok",
+   "读取 50ETF 期权合约 56 条。"
+  ],
+  [
+   "t03-d38bbf9284b848beaed6fa1838a62519",
+   6,
+   "risk",
+   "risk__assess_market",
+   "tool",
+   "ok",
+   "关键指标或历史基线不足，正式等级留空。"
+  ],
+  [
+   "t03-d38bbf9284b848beaed6fa1838a62519",
+   7,
+   null,
+   null,
+   "auth",
+   "denied",
+   "/mcp 无凭证"
+  ],
+  [
+   "t03-d38bbf9284b848beaed6fa1838a62519",
+   8,
+   null,
+   null,
+   "auth",
+   "denied",
+   "/mcp 凭证不匹配"
+  ],
+  [
+   "t03-d38bbf9284b848beaed6fa1838a62519",
+   9,
+   null,
+   null,
+   "auth",
+   "denied",
+   "/admin/refresh 无凭证"
+  ],
+  [
+   "t03-d38bbf9284b848beaed6fa1838a62519",
+   10,
+   null,
+   null,
+   "auth",
+   "denied",
+   "/admin/refresh 凭证不匹配"
+  ],
+  [
+   "t03-d38bbf9284b848beaed6fa1838a62519",
+   11,
+   "risk",
+   "risk__assess_market",
+   "tool",
+   "failed",
+   "当前目录中没有可用的目标服务"
+  ]
+ ]
+}

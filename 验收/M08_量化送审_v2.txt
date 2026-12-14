@@ -1,0 +1,239 @@
+M08 量化增量复核 · 0.3.0
+仅请 Gemini 4 Neon XHigh 核查上次建议 1、2、3 的落实情况，各项依据代码和实测分别给“通过／须整改／待补证”，附总裁决。指出阻断与可选项及复测方法，控制在 600 字内。本轮不重审已通过的 Q1–Q4，不涉及网页、工具调用及报告等联调（含建议4，另批）。仅用随附证据。均为教学模拟，不含客户持仓。
+E0 前轮回执 验收/M08_量化回执_v1.json · 输入SHA256 9d7d22ed044d890fa41fbf04c520b0ddf0e1b6154248fb4a1a54d57ea8bec6f5
+### 独立审查结论摘要
+
+本次审查仅针对 M08 V2（0.3.0）量化逻辑与标准回归（不含真实网页、MCP/Agent/Skill、模型、报告归档及旧 T09/T10）。基于随附源码（E6）及实测记录（E1–E5），**总裁决：通过**（Q1–Q4 均通过，阻断项 0 项，可选项 4 项）。
+
+：
+  1. **补建正式回归单元测试**：新增 `tests/test_m08_regression.py`，将 E4 的 88 组闭环、单字段防假通过、市场与持仓**双信号**误报/漏报计数及 `None`/`unavailable` 不计入 `fp/fn` 的边界测试纳入常规 `unittest`。
+  2. **修复降级标记覆写风险**：`quant.py` `_assess_current` 将 `report["simulation"]["degraded"]` 覆写为 `bool(report["quality_flags"]) or report["alert_level"] is None`。若未来场景仅缺持仓字段（如 `multiplier`）而不触发市场 `quality_flags`，会与 `label` 中的 `【降级数据】` 矛盾，建议与原 `snapshot["simulation"]["degraded"]` 取逻辑或，或区分市场/持仓降级字段。
+  3. **增强 `compare()` 断言维度**：在 `sim_regression.compare` 中补充检验 S08 的 `rr25_change` 为 `put_wing` 方向，以及 S09+P01 下的持仓级降级（`portfolio["degraded"] is True` 且 `gamma is None`）。
+
+
+E1 增量预期与实测。正式市场等级 0–3 或证据不足留空，教学预算独立。市场已预警指等级>0，预算已提示指 notice 或 breach。二元统计逐个信号排除任一侧不可判定的比较，仍计入逐行失败。单缺持仓乘数仅应使持仓不可估，整体标记降级且不影响市场分级；原快照已标降级也须保留。S08 左翼叠加近端倒挂，S09×P01 缺持仓 Gamma，须在标准比对中捕获错误方向、错误降级或把缺失伪作0。量化层不得读取预期。
+以下测试本次实跑。新文件 test_m08_regression 的 3 个用例按源码断言，5 份快照在临时目录用同一 650 日模拟历史批量测。市场及仓位、分位定级原测试同步复跑。命令 .venv/Scripts/python.exe -X utf8 -m unittest tests.test_m08_regression tests.test_m08_market tests.test_m08_positions tests.test_quant -v ，退出 0。
+
+test_preserve_degradation_without_changing_market_grade (tests.test_m08_regression.RegressionTests.test_preserve_degradation_without_changing_market_grade) ... ok
+test_single_field_changes_fail_reference (tests.test_m08_regression.RegressionTests.test_single_field_changes_fail_reference) ... ok
+test_binary_signals_and_missing_exclusions (tests.test_m08_regression.SignalTests.test_binary_signals_and_missing_exclusions) ... ok
+test_actual_local_iv_changes (tests.test_m08_market.SimulatedMarketTests.test_actual_local_iv_changes) ... ok
+test_batch_rejects_mixed_histories_days_sources_and_underlyings (tests.test_m08_market.SimulatedMarketTests.test_batch_rejects_mixed_histories_days_sources_and_underlyings) ... ok
+test_change_holdings_changes_only_portfolio (tests.test_m08_market.SimulatedMarketTests.test_change_holdings_changes_only_portfolio) ... ok
+test_dynamic_grades_and_direction (tests.test_m08_market.SimulatedMarketTests.test_dynamic_grades_and_direction) ... ok
+test_one_frozen_baseline_no_future_no_old_manifest_write (tests.test_m08_market.SimulatedMarketTests.test_one_frozen_baseline_no_future_no_old_manifest_write) ... ok
+test_preview_and_catalog_are_isolated (tests.test_m08_market.SimulatedMarketTests.test_preview_and_catalog_are_isolated) ... ok
+test_single_equals_batch_including_simulated_impacts_and_cases (tests.test_m08_market.SimulatedMarketTests.test_single_equals_batch_including_simulated_impacts_and_cases) ... ok
+test_affected_leg_and_hedge_reversal (tests.test_m08_positions.SimulatedPositionsTests.test_affected_leg_and_hedge_reversal) ... ok
+test_full_matrix_local_shocks_and_independent_aggregation (tests.test_m08_positions.SimulatedPositionsTests.test_full_matrix_local_shocks_and_independent_aggregation) ... ok
+test_quantity_and_grid_validation (tests.test_m08_positions.SimulatedPositionsTests.test_quantity_and_grid_validation) ... ok
+test_simulation_budget_boundaries (tests.test_m08_positions.SimulatedPositionsTests.test_simulation_budget_boundaries) ... ok
+test_vega_unit_and_incomplete_fields (tests.test_m08_positions.SimulatedPositionsTests.test_vega_unit_and_incomplete_fields) ... ok
+test_499_500_slots_and_249_250_observations (tests.test_quant.QuantTests.test_499_500_slots_and_249_250_observations) ... ok
+test_concentration_and_portfolio (tests.test_quant.QuantTests.test_concentration_and_portfolio) ... ok
+test_curve_residual_and_term (tests.test_quant.QuantTests.test_curve_residual_and_term) ... ok
+test_equal_contract_weight_bucket_sum_expiry_day_and_adjustment (tests.test_quant.QuantTests.test_equal_contract_weight_bucket_sum_expiry_day_and_adjustment) ... ok
+test_exact_thresholds_and_term_series_counts (tests.test_quant.QuantTests.test_exact_thresholds_and_term_series_counts) ... ok
+test_historical_values_do_not_change_with_future_inputs (tests.test_quant.QuantTests.test_historical_values_do_not_change_with_future_inputs) ... ok
+test_iv_60_days_node_specific_39_40_and_mad (tests.test_quant.QuantTests.test_iv_60_days_node_specific_39_40_and_mad) ... ok
+test_mad_zero_gap_and_sparse_grid (tests.test_quant.QuantTests.test_mad_zero_gap_and_sparse_grid) ... ok
+test_missing_core_no_fake_grade_and_no_lookahead (tests.test_quant.QuantTests.test_missing_core_no_fake_grade_and_no_lookahead) ... ok
+test_missing_days_do_not_extend_slots_or_join_rr (tests.test_quant.QuantTests.test_missing_days_do_not_extend_slots_or_join_rr) ... ok
+test_one_missing_metric_masks_three_level_wing (tests.test_quant.QuantTests.test_one_missing_metric_masks_three_level_wing) ... ok
+test_rr25_interpolates_delta_then_constant_30_day_tenor (tests.test_quant.QuantTests.test_rr25_interpolates_delta_then_constant_30_day_tenor) ... ok
+test_wing_mirrors_and_all_tied_triggers (tests.test_quant.QuantTests.test_wing_mirrors_and_all_tied_triggers) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 41.200s
+
+OK
+
+E2 完整 88 组合及改预期已在 tests/test_m08_routes.py，本次复用该测试，避免重复建立第二套矩阵。复现 .venv/Scripts/python.exe -X utf8 -m unittest tests.test_m08_routes.SimulationRoutes.test_regression_88_and_independent_expected_perturbation -v。摘自本版整套回归 var/checks/M08_回归_v2.txt 已完成的该项。
+test_regression_88_and_independent_expected_perturbation (test_m08_routes.SimulationRoutes.test_regression_88_and_independent_expected_perturbation) ... ok
+【tests/test_m08_routes.py  SHA256 579987707d235c33506c65f131d2bebfc537561d3b856c00f10b540e8555a657 相关摘录】
+def test_regression_88_and_independent_expected_perturbation(self):
+        baseline = self.post("regression", {})
+        self.assertEqual([baseline[k] for k in ("total", "passed", "failed", "false_positives", "false_negatives")],
+                         [88, 88, 0, 0, 0])
+        self.assertEqual({r["actual"]["level"] for r in baseline["rows"]}, {0, 1, 2, 3, None})
+        self.assertEqual(len({(r["scenario"], r["strength"], r["portfolio"]) for r in baseline["rows"]}), 88)
+        self.assertEqual(sum(r["degraded"] for r in baseline["rows"]), 8)
+        changed = sim_regression.reference()
+        changed["markets"]["S01"]["level"] = 1
+        changed["markets"]["S02-strong"]["pnl_yuan"][1] = 0
+        with patch.object(sim_regression, "reference", return_value=changed):
+            failed = self.post("regression", {})
+        self.assertEqual([r["actual"] for r in failed["rows"]], [r["actual"] for r in baseline["rows"]])
+        self.assertEqual((failed["failed"], failed["false_negatives"], failed["false_positives"]), (9, 8, 1))
+        self.assertEqual(self.client.get("/api/tasks").json(), [])
+        self.worker.assert_not_called()
+E3 变更文件（哈希为整文件）。聚合码复用同一次持仓结果，市场分级未改。与 v1 相比回归层仅增加 S08 左翼和 S09×P01 降级检查，summarize 等保持原样。
+【riskapp/quant.py  SHA256 843e9232d3ee4c964a3a27d8b93b08c00d23f60ccd80ffe2534bff39beac30bf 相关摘录】
+def _assess_current(snapshot, days, events, mode, include_observations):
+    report = _score(_day(snapshot), days[-WINDOW:], events[-WINDOW:])
+    if include_observations:
+        report["_baseline_events"] = events[-WINDOW:]
+    portfolio = _portfolio(snapshot)
+    if snapshot.get("simulation"):
+        sim = snapshot["simulation"]
+        # 汇总降级原因，持仓字段缺失不改变市场等级。
+        degraded = (bool(sim.get("degraded")) or bool(report["quality_flags"]) or report["alert_level"] is None
+                    or portfolio["degraded"] or portfolio["status"] == "unavailable")
+        report["simulation"] = {**sim, "degraded": degraded}
+    report.update(rule_version=RULE_VERSION, mode=mode, portfolio=portfolio,
+                  calibration={"window": WINDOW, "min_observations": MIN_OBS, "percentiles": list(LEVEL_CUTS),
+                               "iv_window": IV_WINDOW, "iv_min_observations": IV_MIN_OBS,
+                               "full_window_required": True, "rank_comparison": "<",
+                               "tenors_days": list(TENORS), "mad_scale": 1.4826,
+                               "concentration_bins": "≤45D / 46–90D / >90D，按 K/S 以 0.97、1.03 分桶",
+                               "concentration_basis": "未过期的标准 M 合约（含到期日）每份等权；分别按 |Gamma|、|Vega| 求桶占比，取两者峰值。这是合约敏感度分布，不代表市场实际持仓敞口。"},
+                  _history_events=events[-EVENT_DAYS:])
+    return report
+【riskapp/sim_regression.py  SHA256 35a0635219a5a9aa2e7d6eab7530d0bca72ee54633baf68e643c6589826e9b42 相关摘录】
+def compare(snapshot, result, ref):
+    sim = result["simulation"]
+    if sim["custom"]:
+        return None
+    market_id, pid = sim["scenario"], sim["portfolio"]
+    key = market_id if sim["strength"] == "standard" else market_id + "-" + sim["strength"]
+    if key not in ref["markets"] or pid not in ref["portfolios"]:
+        return None
+    market = ref["markets"][key]
+    index = ref["portfolio_order"].index(pid)
+    amount = market["pnl_yuan"][index]
+    target = "breach" if amount <= -100000 else "notice" if amount <= -80000 else "normal"
+    expected = {"level": market["level"], "triggers": market["triggers"], "status": target, "scenario_pnl": amount}
+    port = result["portfolio"]
+    actual = {"level": result["alert_level"], "triggers": result["triggers"], "status": port["status"],
+              "scenario_pnl": port["scenario_pnl"]}
+    errors = []
+    for k, text in (("level", "正式市场等级"), ("triggers", "全部并列触发项"), ("status", "持仓预算状态")):
+        if expected[k] != actual[k]:
+            errors.append(text + "与基准不符")
+    if actual["scenario_pnl"] is None or not isclose(actual["scenario_pnl"], amount, abs_tol=.005, rel_tol=0):
+        errors.append("一阶情景损益超出半分舍入容差")
+    if [[p["contract_id"], p["quantity"]] for p in snapshot["positions"]] != ref["portfolios"][pid]:
+        errors.append("持仓模板已变更")
+    if sha256(canonical(snapshot["history_ids"])).hexdigest() != ref["history_sha256"]:
+        errors.append("模拟历史引用已改变")
+    if (result["rule_version"] != ref["market_rule"] or port["policy_id"] != ref["position_rule"]
+            or port["budget"] != 100000 or port["notice_at"] != .8):
+        errors.append("市场规则或教学预算已变更")
+    if sim["degraded"] != (market_id == "S09") or result["quality_flags"] != (
+            ["missing_concentration"] if market_id == "S09" else []):
+        errors.append("降级标记或缺失原因与基准不符")
+    features = result["features"]
+    if market_id in ("S02", "S03", "S08"):
+        direction = "call_wing" if market_id == "S03" else "put_wing"
+        if features["rr25_change"]["direction"] != direction:
+            errors.append("认购与认沽翼方向不符")
+    if market_id in ("S04", "S08") and features["term_spread"]["shape"] != "inverted":
+        errors.append("未识别近端倒挂")
+    if market_id == "S09" and pid == "P01" and (port["degraded"] is not True or port["gamma"] is not None):
+        errors.append("未正确识别持仓 Gamma 缺失与降级")
+    rid = list(ref["markets"]).index(key) * len(ref["portfolio_order"]) + index + 1
+    return {**{k:sim[k] for k in ("scenario", "scenario_name", "portfolio", "portfolio_name", "strength", "degraded")},
+            "suite": ref["suite"], "id": f"R{rid:02d}", "expected": expected, "actual": actual,
+            "passed": not errors, "errors": errors}
+
+
+def _signals(record):
+    return (None if record["level"] is None else record["level"] > 0,
+            None if record["status"] == "unavailable" else record["status"] in ("notice", "breach"))
+
+
+def summarize(rows):
+    """只统计实际可以判断的二元信号。缺失仍由逐项比较判定，不合并到无预警。"""
+    fp = fn = 0
+    for row in rows:
+        for want, got in zip(_signals(row["expected"]), _signals(row["actual"])):
+            if want is not None and got is not None:
+                fp += int(got and not want)
+                fn += int(want and not got)
+    passes = sum(r["passed"] for r in rows)
+    return {"source":"simulated", "suite":"SIM-REG-V1", "total":len(rows), "passed":passes,
+            "failed":len(rows)-passes, "false_positives":fp, "false_negatives":fn, "rows":rows}
+【tests/test_m08_regression.py  SHA256 61603787d8c2ab1718ac4524210860f96f51fe9cb5774bb451cb7a18667d95de】
+"""M08 标准回归反例及缺失边界，完整 88 组矩阵由 test_m08_routes 覆盖。"""
+import os
+import tempfile
+import unittest
+from copy import deepcopy
+from unittest.mock import patch
+
+from riskapp.market import load_snapshot
+from riskapp.quant import assess_batch
+from riskapp.sim_regression import compare, reference, summarize
+from riskapp.simulation import SimulationInput, make_snapshot
+
+
+class SignalTests(unittest.TestCase):
+    def test_binary_signals_and_missing_exclusions(self):
+        def row(expected, actual):
+            def pair(level, status):
+                return {"level": level, "status": status}
+            return {"expected": pair(*expected), "actual": pair(*actual), "passed": expected == actual}
+
+        for name, rows, counts in (
+            ("市场", [row((0, "normal"), (1, "normal")), row((3, "normal"), (0, "normal"))], (1, 1)),
+            ("预算", [row((0, "normal"), (0, "notice")), row((0, "breach"), (0, "normal"))], (1, 1)),
+            ("同向不同档", [row((2, "notice"), (3, "breach"))], (0, 0)),
+            ("缺失", [row((1, "breach"), (None, "unavailable")),
+                     row((None, "unavailable"), (2, "notice"))], (0, 0)),
+            ("另一信号仍有效", [row((None, "normal"), (None, "breach")),
+                              row((2, "unavailable"), (0, "unavailable"))], (1, 1)),
+        ):
+            with self.subTest(name=name):
+                report = summarize(rows)
+                self.assertEqual(report["failed"], len(rows))
+                self.assertEqual((report["false_positives"], report["false_negatives"]), counts)
+
+
+class RegressionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root = cls.enterClassContext(tempfile.TemporaryDirectory())
+        cls.enterClassContext(patch.dict(os.environ, {"RISKAPP_DATA_DIR": root}))
+        cls.ref = reference()
+        cls.docs = {s: make_snapshot(SimulationInput(scenario=s, portfolio="P01")) for s in ("S01", "S08", "S09")}
+        history = [load_snapshot(i) for i in cls.docs["S01"]["history_ids"]]
+        flagged = cls.docs["flagged"] = deepcopy(cls.docs["S01"])
+        flagged["simulation"]["degraded"] = True
+        missing = cls.docs["missing"] = deepcopy(cls.docs["S01"])
+        first = missing["positions"][0]["contract_id"]
+        next(r for r in missing["rows"] if r["contract_id"] == first).pop("multiplier")
+        cls.results = dict(zip(cls.docs, assess_batch(list(cls.docs.values()), history), strict=True))
+
+    def test_preserve_degradation_without_changing_market_grade(self):
+        self.assertFalse(self.results["S01"]["simulation"]["degraded"])
+        for key in ("flagged", "missing"):
+            report = self.results[key]
+            self.assertTrue(report["simulation"]["degraded"])
+            self.assertEqual(report["alert_level"], 0)
+            self.assertEqual(report["quality_flags"], [])
+            self.assertEqual(report["features"], self.results["S01"]["features"])
+        self.assertFalse(self.results["flagged"]["portfolio"]["degraded"])
+        self.assertFalse(self.docs["missing"]["simulation"]["degraded"])
+        self.assertEqual(self.results["missing"]["portfolio"]["status"], "unavailable")
+        self.assertIsNone(self.results["missing"]["portfolio"]["scenario_pnl"])
+
+    def test_single_field_changes_fail_reference(self):
+        for case, path, replacement in (
+            ("S08", ("features", "rr25_change", "direction"), "call_wing"),
+            ("S08", ("portfolio", "budget"), 1),
+            ("S08", ("portfolio", "scenario_pnl"), 1),
+            ("S09", ("portfolio", "degraded"), False),
+            ("S09", ("portfolio", "gamma"), 0),
+        ):
+            with self.subTest(case=case, path=path):
+                doc = self.docs[case]
+                report = deepcopy(self.results[case])
+                self.assertTrue(compare(doc, report, self.ref)["passed"])
+                node = report
+                for key in path[:-1]:
+                    node = node[key]
+                node[path[-1]] = replacement
+                self.assertFalse(compare(doc, report, self.ref)["passed"])
+        changed = deepcopy(self.docs["S08"])
+        changed["positions"][0]["quantity"] += 1
+        self.assertFalse(compare(changed, self.results["S08"], self.ref)["passed"])

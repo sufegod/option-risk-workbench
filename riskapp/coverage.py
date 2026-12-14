@@ -16,7 +16,7 @@ CALENDAR_SOURCE = "AKShare calendar_trade_date_hist_sina"
 
 
 def study_dir() -> Path:
-    return Path(os.getenv("RISKAPP_DATA_DIR", PROJECT / "var")) / "study"
+    return Path(os.getenv("RISKAPP_DATA_DIR", PROJECT / "var")) / "study_v4"
 
 
 def write_text(path: Path, content: str) -> None:
@@ -49,12 +49,19 @@ def study_days() -> list[str]:
     return days
 
 
-def selected_refs() -> dict[str, str]:
+def selected_refs(*, include_warmup=False) -> dict[str, str]:
     # 索引按保存时间排序。早期试采版本未记录 Theta/Rho 缺失计数，不能参加全期统计。
     result = {}
+    first = FIRST
+    if include_warmup:
+        from riskapp.quant import available_calendar
+        calendar = available_calendar()
+        if not calendar or [d for d in calendar if FIRST <= d <= LAST] != study_days():
+            raise ValueError("预热与研究期日历不一致，先执行 tools/warmup_m07.py")
+        first = calendar[0]
     for info in reversed(list_snapshots(source="real")):
         day = info["as_of"]
-        if FIRST <= day <= LAST and day not in result:
+        if first <= day <= LAST and day not in result:
             snapshot = load_snapshot(info["data_id"])
             if set(FIELDS) <= set(snapshot["quality"]["missing_counts"]):
                 result[day] = info["data_id"]
@@ -137,56 +144,115 @@ def audit_coverage() -> dict:
     return {k: v for k, v in summary.items() if k != "missing_days"}
 
 
+def risk_statistics(events):
+    """预警按综合等级>0计算。触发指标占比以预警日为分母，存在并列，合计可超过100%。"""
+    from riskapp.quant import FEATURES
+
+    total = len(events)
+    grade = Counter("None" if e["alert_level"] is None else str(e["alert_level"]) for e in events)
+    rated = total - grade["None"]
+    alerts = rated - grade["0"]
+    triggers, ties, runs = Counter(), Counter(), []
+    ongoing = None
+    for event in events:
+        if event["alert_level"]:
+            triggers.update(event["triggers"])
+            if len(event["triggers"]) > 1:
+                ties.update(["+".join(event["triggers"])])
+            if ongoing is None:
+                ongoing = {"start": event["as_of"], "days": 0}
+                runs.append(ongoing)
+            ongoing.update(end=event["as_of"], days=ongoing["days"] + 1)
+        else:
+            ongoing = None
+    return {
+        "expected_days": total, "rated_days": rated, "unrated_days": grade["None"],
+        "grades": {g: grade[g] for g in ("0", "1", "2", "3", "None")},
+        "share_all": {g: grade[g] / total if total else None for g in ("0", "1", "2", "3", "None")},
+        "alert_days": alerts, "alerts_per_rated": alerts / rated if rated else None,
+        "trigger_days": {name: triggers[name] for name in FEATURES},
+        "trigger_share_of_alerts": {name: triggers[name] / alerts if alerts else None for name in FEATURES},
+        "multiple_days": sum(ties.values()), "joint_triggers": dict(ties),
+        "alert_run_count": len(runs), "run_length_counts": dict(Counter(str(r["days"]) for r in runs)),
+        "longest_alert_run": max((r["days"] for r in runs), default=0),
+        "alert_runs": runs,
+    }
+
+
 def feature_coverage(days, selected):
     """逐日使用分级引擎同一评分函数，按日期顺序推进窗口，不读取未来截面。"""
-    from riskapp.quant import FEATURES, RULE_VERSION, WINDOW, _day, _score
+    from riskapp.quant import (FEATURES, HISTORY_DAYS, IV_MIN_OBS, IV_WINDOW, MIN_OBS, RULE_VERSION,
+                               WINDOW, _day, _score, available_calendar, empty_day)
     previous, events = deque(maxlen=WINDOW), deque(maxlen=WINDOW)
-    levels, flags = Counter(), Counter()
+    calendar = available_calendar()
+    if not days or days != [d for d in calendar if FIRST <= d <= LAST]:
+        raise ValueError("研究期与预热日历不一致，先执行 tools/warmup_m07.py")
+    warmup = [d for d in calendar if d < FIRST][-HISTORY_DAYS:]
+    study_events, flags = [], Counter()
     value_counts, rank_counts = Counter(), Counter()
     sample_counts = Counter()
     out = io.StringIO(newline="")
     writer = csv.writer(out)
     writer.writerow(["day", "data_id", "level", "triggers", "flags", "standard", "used", "adjusted_excluded",
-                     "expiry_day_included", *[f + "_level" for f in FEATURES]])
-    for day in days:
-        if day not in selected:
-            writer.writerow([day, "", "", "", "missing_snapshot"] + [""] * (4 + len(FEATURES)))
-            flags["missing_snapshot"] += 1
-            continue
-        snap = load_snapshot(selected[day])
-        today = _day(snap)
+                     "expiry_day_included", *[f + "_level" for f in FEATURES],
+                     "window_start", "window_end", "window_days", "iv_start", "iv_days",
+                     *[f + "_count" for f in FEATURES], *[f + "_rank" for f in FEATURES],
+                     "term_basis", "term_inversion_count", "term_change_count"])
+    for day in [*warmup, *days]:
+        if day in selected:
+            snap = load_snapshot(selected[day])
+            if snap["as_of"] != day or snap["source"] != "real" or snap["underlying"] != "510050":
+                raise ValueError("研究快照来源或日期错误")
+            today = _day(snap)
+        else:
+            today = empty_day(day)
         event = _score(today, list(previous), list(events))
         previous.append(today)
         events.append(event)
+        if day < FIRST:
+            continue
+        study_events.append({k: event[k] for k in ("as_of", "alert_level", "triggers")})
+        if day not in selected:
+            event["quality_flags"] = ["missing_snapshot"]
         feats = event["features"]
-        levels[str(event["alert_level"])] += 1
         flags.update(event["quality_flags"])
         for f in FEATURES:
             value_counts[f] += feats[f]["value"] is not None
             rank_counts[f] += feats[f]["level"] is not None
-        counts = feats["concentration"]["coverage"]
+        counts = feats["concentration"].get("coverage", {})
         sample_counts.update({k: v for k, v in counts.items() if isinstance(v, int)})
-        writer.writerow([day, selected[day], event["alert_level"], ",".join(event["triggers"]),
-                         ",".join(event["quality_flags"]), counts["standard"], counts["valid_standard"],
-                         counts["adjusted_excluded"], counts["expiry_day_included"], *[feats[f]["level"] for f in FEATURES]])
-    summary = {"rule_version": RULE_VERSION, "expected_days": len(days), "grades": dict(levels),
+        base, term = event["baseline"], feats["term_spread"]
+        writer.writerow([day, selected.get(day), event["alert_level"], ",".join(event["triggers"]),
+                         ",".join(event["quality_flags"]), counts.get("standard"), counts.get("valid_standard"),
+                         counts.get("adjusted_excluded"), counts.get("expiry_day_included"),
+                         *[feats[f]["level"] for f in FEATURES], base["start"], base["end"], base["count"],
+                         base["iv_start"], base["iv_count"], *[feats[f]["baseline_count"] for f in FEATURES],
+                         *[feats[f]["percentile"] for f in FEATURES], term.get("ranking_basis"),
+                         term.get("inversion_baseline_count"), term.get("change_baseline_count")])
+    stats = risk_statistics(study_events)
+    runs = stats.pop("alert_runs")
+    summary = {"rule_version": RULE_VERSION, **stats,
+               "warmup": {"expected": len(warmup), "covered": sum(d in selected for d in warmup)},
+               "calibration": {"iv_window": IV_WINDOW, "iv_min_obs": IV_MIN_OBS,
+                               "window": WINDOW, "min_obs": MIN_OBS},
                "quality_flag_days": dict(flags), "feature_value_days": dict(value_counts),
                "feature_graded_days": dict(rank_counts), "concentration_sample": dict(sample_counts)}
+    write_json(study_dir() / "alert_runs.json", runs)
     write_text(study_dir() / "features.csv", out.getvalue())
     write_json(study_dir() / "features.json", summary)
     return summary
 
 
 def replay_case(day: str, indicator: str, selected: dict[str, str], days: list[str]) -> dict:
-    from riskapp.quant import EVENT_DAYS, WINDOW, assess
+    from riskapp.quant import HISTORY_DAYS, assess
 
     i = days.index(day)
     # 固定原始输入，按真实交易日截断。输出携带预热历史与最终滚动基线的引用。
-    history_days = days[max(0, i - EVENT_DAYS - 2 * WINDOW - 2):i]
+    history_days = days[max(0, i - HISTORY_DAYS):i]
     absent = [d for d in history_days if d not in selected]
     snapshot = load_snapshot(selected[day])
     history = [load_snapshot(selected[d]) for d in history_days if d in selected]
-    report = assess(snapshot, history)
+    report = assess(snapshot, history, include_observations=True)
     feature = report["features"][indicator]
     location = feature["location"] or {}
     ids = sorted({cid for key in ("contracts", "call_contracts", "put_contracts")
@@ -196,12 +262,12 @@ def replay_case(day: str, indicator: str, selected: dict[str, str], days: list[s
     if len(contracts) != len(ids):
         raise ValueError(f"{day} 指标关联的合约不在分析日快照中")
     base = report["baseline"]
-    baseline = [s for s in history if base["start"] and base["start"] <= s["as_of"] <= base["end"]]
+    baseline = [d for d in history_days if base["start"] and base["start"] <= d <= base["end"]]
     if len(baseline) != base["count"] or any(s["as_of"] >= day for s in history):
         raise ValueError(f"{day} 基线与分级引擎不一致")
     observations = []
     previous = None
-    for event in report["_history_events"]:
+    for event in report["_baseline_events"]:
         if base["start"] and base["start"] <= event["as_of"] <= base["end"]:
             observed = event["features"][indicator]
             observations.append({k: event[k] for k in ("as_of", "data_id")} |
@@ -219,7 +285,7 @@ def replay_case(day: str, indicator: str, selected: dict[str, str], days: list[s
         trigger_contracts[trigger] = entries
     concentration_history = [{"as_of": e["as_of"], "data_id": e["data_id"],
                               "value": e["features"]["concentration"]["value"]}
-                             for e in report["_history_events"]
+                             for e in report["_baseline_events"]
                              if base["start"] and base["start"] <= e["as_of"] <= base["end"]]
     return {
         "as_of": day, "data_id": snapshot["data_id"], "source": snapshot["source"],

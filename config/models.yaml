@@ -1,0 +1,38 @@
+# 模型列表按界面显示顺序排列。凭证和服务地址不从本文件读取。
+deepseek:
+  name: DeepSeek
+  default: deepseek-flash
+  models:
+    - id: deepseek-flash
+      name: V4.1 Flash
+      efforts: [none, low, high, max]
+      default_effort: high
+    - id: deepseek-v4-pro
+      name: V4 Pro
+      efforts: [none, low, high, max]
+      default_effort: high
+kimi:
+  name: Kimi
+  default: kimi-k3.1-pro
+  models:
+    - id: kimi-k3.1-pro
+      name: K3.1 Pro
+      efforts: [low, high, max]
+      default_effort: max
+    - id: kimi-k3.1-pro-highspeed
+      name: K3.1 Pro Highspeed
+      efforts: [low, high, max]
+      default_effort: max
+    - id: kimi-k3
+      name: K3
+      efforts: [low, high, max]
+      default_effort: max
+# 仅当配置对应凭证时才会出现。default 表示不传推理强度参数。
+gpt:
+  name: GPT
+  default: gpt-4.1-mini
+  models:
+    - id: gpt-4.1-mini
+      name: GPT-4.1 mini
+      efforts: [default]
+      default_effort: default

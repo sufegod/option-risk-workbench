@@ -18,13 +18,15 @@ def run(base, data_id, folder):
         errors=[]
         page.on("pageerror",lambda err:errors.append(str(err)))
         page.goto(base,wait_until="domcontentloaded",timeout=40000)
-        page.wait_for_function("document.querySelector('#sample').options.length>0 && !document.querySelector('#start-task').disabled",timeout=40000)
+        page.locator("#sim-link").click()
+        page.locator("#sim-preview").wait_for(timeout=40000)
+        page.wait_for_function("!document.querySelector('#start-task').disabled", timeout=40000)
+        assert [page.input_value("#sim-"+k) for k in ("scenario","strength","portfolio")] == ["S02","strong","P02"]
         trade_date=data_id.split("-")[2]; day=f"{trade_date[:4]}-{trade_date[4:6]}-{trade_date[6:]}"
-        page.select_option("#trade-date",day)
-        page.select_option("#sample",data_id)
         page.select_option("#provider","deepseek")
-        page.select_option("#mode","comprehensive")
-        page.fill("#goal","分析所选交易日的 50ETF 期权曲面风险，说明触发因素、模拟持仓影响及历史案例，并生成中文报告。")
+        assert page.locator("#mode").count()==0 and page.input_value("#goal")==""
+        assert page.locator('input[name=reasoning_effort]:checked').input_value()=="high"
+        assert page.locator("#model").input_value()=="deepseek-flash"
         page.wait_for_function("document.querySelector('#chart-caption').textContent.includes('合约')",timeout=20000)
         page.screenshot(path=str(folder/"工作台.png"))
         with page.expect_response(lambda r:r.url.endswith('/api/tasks') and r.request.method=="POST",timeout=30000) as sent:
@@ -84,9 +86,9 @@ def inspect_real_report(base, trace, folder):
         assert page.locator("#narrative").is_visible() and page.locator("#trace-id").inner_text() == trace
         assert report["trace_id"] == trace and report["source"] == "real" and not errors
         assert displayed == report["narrative"] and displayed in markdown
-        assert all(token in displayed for token in ("真实市场", "第75百分位", "第100百分位"))
+        assert "真实市场" in displayed and report["rule_version"]=="50etf-daily-v4" and report["triggers"]
         assert "第1.0百分位" not in displayed and "第1.0百分位" not in markdown
-        page.locator("#result").screenshot(path=str(folder / "真实期限结构报告.png"))
+        page.locator("#result").screenshot(path=str(folder / "真实预警报告.png"))
         evidence = {"trace_id": trace, "data_id": report["data_id"], "source": report["source"],
                     "narrative": displayed, "page_matches_json_and_markdown": True,
                     "paths": paths, "page_errors": errors, "version": browser.version}

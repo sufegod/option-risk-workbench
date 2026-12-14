@@ -4,7 +4,7 @@ import math
 import unittest
 from datetime import date, timedelta
 
-from riskapp.quant import assess
+from riskapp.quant import assess, _iv_deviation, _rank, _score, _day, FEATURES
 
 
 def make_day(day, i):
@@ -28,12 +28,86 @@ class QuantTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         days = []
-        d = date(2026, 2, 2)
-        while len(days) < 41:
+        d = date(2024, 2, 2)
+        while len(days) < 561:
             if d.weekday() < 5:
                 days.append(make_day(d, len(days)))
             d += timedelta(days=1)
         cls.history, cls.today = days[:-1], days[-1]
+
+    def test_iv_60_days_node_specific_39_40_and_mad(self):
+        def point(v):
+            return (v, ["id"])
+        today = {"grid": {(30, "atm"): point(.2), (60, "atm"): point(.9)}}
+        # 窗口外的极值不能进入中位数；60D 节点全相等，MAD 为零。
+        hist = [{"grid": {(30, "atm"): point(3), (60, "atm"): point(2)}}]
+        hist += [{"grid": {(60, "atm"): point(.1)}} for _ in range(60)]
+        for i in range(39):
+            hist[-i-1]["grid"][(30, "atm")] = point(.1 + i * .001)
+        self.assertIsNone(_iv_deviation(today, hist)["value"])
+        hist[-40]["grid"][(30, "atm")] = point(.139)
+        feature = _iv_deviation(today, hist)
+        self.assertEqual(feature["valid_grid_nodes"], 1)
+        self.assertEqual(feature["location"]["grid_observations"], 40)
+        self.assertAlmostEqual(feature["location"]["median"], .1195)
+        self.assertAlmostEqual(feature["location"]["mad"], .01)
+        self.assertAlmostEqual(feature["value"], (.2 - .1195) / (.01 * 1.4826))
+
+    def test_499_500_slots_and_249_250_observations(self):
+        self.assertEqual(_rank(1., [0.]*499), (None, 499))
+        self.assertEqual(_rank(1., [0.]*250+[None]*251), (None, 249))
+        self.assertEqual(_rank(1., [0.]*250+[None]*250), (1., 250))
+        self.assertEqual(_rank(1., [1.]*499+[1. - 1e-13]), (.002, 500))
+        earlier = assess(self.today, self.history[-499:])
+        latest = assess(self.today, self.history[-500:])
+        self.assertIsNone(earlier["alert_level"])
+        self.assertTrue(all(v["percentile"] is None for v in earlier["features"].values()))
+        self.assertIsNotNone(latest["alert_level"])
+        self.assertEqual(latest["baseline"]["count"], 500)
+        self.assertEqual(latest["baseline"]["iv_count"], 60)
+        self.assertEqual(latest["baseline"]["start"], self.history[-500]["as_of"])
+        self.assertEqual(latest["baseline"]["iv_start"], self.history[-60]["as_of"])
+
+    def test_exact_thresholds_and_term_series_counts(self):
+        past = [_day(d) for d in self.history[-500:]]
+        today = _day(self.today)
+        today["spread"] = .01
+        today["curvature"]["value"] = .5
+        for below, expected in ((449, 0), (450, 1), (474, 1), (475, 2), (494, 2), (495, 3)):
+            events = [{"features": {f: {"value": 0 if i < below else .5, "change": None}
+                                    for f in FEATURES}} for i in range(500)]
+            for i in range(500):
+                term = events[i]["features"]["term_spread"]
+                term["value"] = 0 if i < 250 else None
+                term["change"] = 0 if i < 249 else None
+            output = _score(today, past, events)["features"]
+            self.assertEqual(output["curvature"]["level"], expected)
+            self.assertEqual(output["term_spread"]["ranking_basis"], "spread")
+            self.assertIsNone(output["term_spread"]["change_percentile"])
+            self.assertEqual(output["term_spread"]["change_baseline_count"], 249)
+            events[249]["features"]["term_spread"].update(change=0, value=None)
+            term = _score(today, past, events)["features"]["term_spread"]
+            self.assertEqual((term["ranking_basis"], term["baseline_count"]), ("change", 250))
+            self.assertIsNone(term["inversion_percentile"])
+
+    def test_missing_days_do_not_extend_slots_or_join_rr(self):
+        missing = self.history[-329]["as_of"]
+        report = assess(self.today, [d for d in self.history if d["as_of"] != missing],
+                        include_observations=True)
+        self.assertEqual(report["baseline"]["start"], self.history[-500]["as_of"])
+        self.assertEqual(report["features"]["concentration"]["baseline_count"], 499)
+        self.assertEqual(report["features"]["rr25_change"]["baseline_count"], 498)
+        self.assertIsNone(report["_baseline_events"][-329]["alert_level"])
+        self.assertIsNone(report["_baseline_events"][-328]["features"]["term_spread"]["change"])
+
+    def test_historical_values_do_not_change_with_future_inputs(self):
+        full = assess(self.today, self.history, include_observations=True)
+        for offset in (1, 99, 500):
+            old = assess(self.history[-offset], self.history[:-offset])
+            saved = full["_baseline_events"][-offset]
+            for name in FEATURES:
+                self.assertEqual(saved["features"][name]["value"], old["features"][name]["value"])
+            self.assertEqual(saved["features"]["term_spread"]["change"], old["features"]["term_spread"]["change"])
 
     def test_wing_mirrors_and_all_tied_triggers(self):
         for side, delta, direction in (("P", -.25, "put_wing"), ("C", .25, "call_wing")):

@@ -1,0 +1,563 @@
+M07 二轮补证。请独立逐项核对上次待补证 A4 的 3 个缺口，引用 F 编号判定通过/须整改/待补证，区分阻断或可选，若未通过给修复复测方法。首轮 A1–A3 计算和原始研究样本未改，沿用一轮裁决，最后明确 M07 整体结论。约600字。只审本批量化口径，不审其他界面功能、其他模型、历史验收、图片视觉或投影。
+用户确定的方案和验收口径
+A1 IV 标准节点取此前60个交易日、节点40个有效观测、MAD零排除，Z=(IV-中位数)/(1.4826*MAD)，保留绝对值最大者及其符号。
+A2 五项每个定级序列均要求此前完整500日槽、至少250有效值，缺失不补零，不从窗外递补。逐日仅用当时信息，严格小于分位，阈值90/95/99，保留倒挂上尾和利差日变化幅度分位择高、全五项均可定级才取最大且保留并列非零触发项。证据不足总级留空。
+A3 研究期维持2022年1月至2026年11月，核实 AKShare 并补同源预热。旧样本 2022-05-06、06-06 重评，具备代表性则保留，否则选后续完整窗口真实日期。全样本重算等级和不可评级占比、连续预警与触发分布。只做正确性核验，不做敏感性分析，不推断综合3级率必为1%。
+A4 实际 Risk 工具及案例，也要适配新窗，确认新旧归档隔离、Skill 指令和网页报告与规则一致。保持模拟样本功能。
+F0 首轮验收/M07_回执_v1.json 判据和裁决摘录，原件 SHA256 396c06acce15e2534cff6ba885e86612b94d489ffef655d85f6355794e067046
+{"model":"gemini-4-neon-xhigh","status":"SUCCESS","input_sha256":"4f58b6a67c44f7f44966c5b0ee9aa2be7c0b9b13191115cc46c28892ad3c481d"}
+**M07 正式验收独立审查意见**
+（仅审本次量化变更与规则一致性，不审界面联动、本地截图、T09/T10 或现场投影）
+
+**一、逐项判据审查**
+- **A1：通过**（E1、E2、E3、E5）。E2 固定 `IV_WINDOW=60`、`IV_MIN_OBS=40`，按同期限同节点取此前 60 交易日槽有效正值，不足 40 或 `MAD==0` 排除，按 `(IV-中位数)/(1.4826×MAD)` 保留绝对值最大节点及符号；E3 实证 39/40 边界、窗外极值与 MAD 零过滤；E5 核验全样本 `iv_start` 及冻结案例正负符号保留。
+- **A2：通过**（E1、E2、E3、E4、E5）。E2 以固定日历槽和 `empty_day` 确保缺失不补零、不窗外递补且不跨缺口算日变；`_rank` 强制 500 槽、≥250 有效值及严格 `<`（90/95/99%）；`_score` 仅用当时信息，期限结构分检倒挂上尾与利差日变幅度择高；五项均有级才取最大并保留并列非零触发项，否则总级留空。E3 30 项单测覆盖边界与无前视；E5 独立排序二分复算 1,188×5=5,940 项全符。
+- **A3：通过**（E1、E4、E5）。E4/E5 证实研究期维持 2022-01 至 2026-11（1,188 日、154,334 条合约），验证 AKShare 1.20.76 至 2019-05-07 并补齐 650/650 日（90+500+60）同源预热及不复权价；重评 2022-05-06 仍为 2 级（`rr25_change` 95.25%）保留，2022-06-06 降为 0 级（89.63%）并替换为完整窗真实日 2023-08-21（3 级，`term_spread` 99.15%），4 次冻结重放全符；等级分布、24.49% 不可评级、149 段连续预警（最长 11 日）与 57 日并列触发账目自洽，未做敏感性分析，且明示综合 3 级率（2.53%）不可按 1% 推算。
+- **A4：待补证**（E1、E2、E3、E4、E6、E7）。E2/E3/E6 证实 Risk 工具适配新窗（650/500/60）；E2/E3/E7 证实教学工作日历独立，7 个模拟场景（`history_count=650`）重放一致。但网页报告正文、Skill 溯源及归档隔离存在证据缺口。
+
+**二、阻断项与可选项**
+- **阻断项（均属 A4 补证，未见须整改的计算缺陷）**：
+  1. **网页报告与案例举证不足**（E1、E6）：E6 仅附 `2026-11-27` 的 `calibration`、两段 `narrative` 及布尔标志，缺完整 `report.md`/网页口径正文与匹配案例详情（仅 `case_count=1`）；E1 缺 `tools/check_t07.py` 哈希与校验断言，无法独立核验无旧 20 日/`v3` 残留。
+  2. **Skill 与关联模块溯源缺失**（E1、E6）：E6 的 Skill 摘录无文件路径与 SHA256，E1 未覆盖 Skill 及 Risk/Case/Report 模块，无法确认版本绑定及全仓无旧规则冲突。
+  3. **归档隔离缺完好与防覆写实证**（E4、E6、E7）：`var/study/`、`scenarios.json` 保留仅文字声明、缺旧档哈希；新旧报告共处 `var/reports/`，缺同日（如 `2022-06-06`）v4 重跑不覆写旧 `v3` 档案实证。
+- **可选项（非阻断）**：
+  1. 补 `tools/warmup_m07.py` 日志及旧冻结日历/价格未改写哈希比对（E1、E4）。
+  2. 明确 E1 中无运行记录的 `tools/check_t08.py` 归属，补 `_day`/`_number`/`_term_and_rr` 摘录（E1、E2）。
+  3. Skill 增补“缺失不补零、不窗外递补”和“保留并列非零触发项”明文，可补一例网页端“总级留空”报告文本（E6）。
+
+**四、M07 总结论**
+**待补证（暂不予正式通过）**。A1–A3 量化核心逻辑与全样本独立验算全部通过，无须整改缺陷；待补齐 A4 三项阻断证据并复核无旧口径残留及归档覆写后，即可正式通过。
+
+F1 版本 50etf-daily-v4。上轮待补证后，v4 的 Markdown 新增规则、分位及观测数，网页校准栏增加口径，综合 Skill 明文补缺失处理和并列触发。规则版本不变，旧报告不重生成。复现（Python 取项目 .venv/Scripts/python.exe，T07 联合实测使用独立运行环境、真实调用，回放只读）
+python tools/warmup_m07.py
+python tools/check_m07.py
+python -m unittest tests.test_quant tests.test_coverage tests.test_market tests.test_cases_report -v
+python -m tools.check_t05
+python tools/check_t07.py --output var/checks/m-web-v3
+python tools/check_m_replay.py var/checks/m-web-v3/tasks.sqlite3
+python var/checks/M07同日归档_v1.py
+以下为本次实测相对路径及 SHA256。m-web-v3 是联合测试目录第三次运行名，业务规则为 v4。首轮 E1 源码全部逐一核对无变化。旧口径检索只针对应用代码、Skill 与报告模板，不包含旧档、历史兼容性用例或采集迁移脚本。
+{"skills/comprehensive/SKILL.md":"cd23e456bc31456cbdeade3456485ecb70b6f84254df389119e25341f00fd466","skills/portfolio/references/Greeks与持仓分析说明.md":"125bd75bb081f286144cdb1567d57dc6ee27367393cb09f03f31c8636774ff17","skills/portfolio/SKILL.md":"77472550001dea6db733b8f465c89e227435ba8d981997aa5ddcb05d50b172f4","skills/report/references/风险报告模板.md":"ebb175189c2eaf26b89028250c64396359eae39fd50df0267ba69cf928f326ee","skills/report/SKILL.md":"bf513babd97d5422b043f30524bfdf36bab654f5ebd945c95a6229f0fb03bb94","skills/surface/references/曲面风险指标说明.md":"0a7ea492cba03b42cf4a97b74fd5698ed46df2b1a0a77e298e4b3e4e5527f191","skills/surface/SKILL.md":"885589b1f32706886679bc7babd4aeae624c3d18a44a23003bd48f316d422f82","riskapp/__init__.py":"a1749fa45c493ee4202f71958d4c98e6b3fa28b435b6b69b2c35ba84ea2ad6dd","riskapp/analysis_focus.py":"67c1c922096218eda0668232ab59638b4f221199e709c6262797600969824849","riskapp/app.py":"7569eeaefdbee2ba92d62ffc3ac0306360c6c4df9a36be392fa3333bb568846d","riskapp/business_tools.py":"7a9c2a869cc5034448742a8177aaba85067cc4d13c46f0a953cbd398f8b21128","riskapp/contracts.py":"ba41686801e6bf4793816dd32bac8fc07a97c4fb9f800d4a851f0ae71b7b96ec","riskapp/coverage.py":"3b8a37ffd5dc3c1b6b5ea30fdd47db8ac42a82ab87498366166f788931c9fd82","riskapp/executor.py":"b79c34dc40eaf58d9f0513b2d3223db01970ec849ccdc7eb079279d55c42e835","riskapp/gateway.py":"e76bb9c1bc17f4b42d487c70c1e2969090d49e177510cbcb3b59321544b776ae","riskapp/gateway_client.py":"bf429fa5c344187942847809be4f571449e8cd1cb7fd9bf38a047ac613d229a3","riskapp/gateway_transport.py":"53fe868b4c01cb4c449c74c61d99001a7342da1f1b5907ad2641f2c83c088eb6","riskapp/gateway_types.py":"326913c2c2d727432be8406ae2f63479df092de2abd9d242cb1c767b4250a83b","riskapp/market.py":"4205f0fc7399760b32288f8394737ab34f6083c538d059ba2a8c443f16f51a87","riskapp/models.py":"434bdf1ba8d41f70a2d45359246596e6d48ec5d684541b29dc914a3759e097b0","riskapp/quant.py":"a5686eafc97c905860f9dffb700d7f66f5e3cba818e858ddbb2a69242255bbac","riskapp/risk_archive.py":"8e10423e99fde3eabb08da31279b8026bca4f2781d5eb5a71fe5e8074e1b2f43","riskapp/scenarios.py":"5178734b557125ef994778196b4cbedb158f6a59afe08e3a4630ffee90bd29aa","riskapp/service_plugins.py":"cf1dedbaefd9aaa30a427c90c37d7e317ffa3c7533d484934e20024a51b3653c","riskapp/services.py":"603dba07c6352aeb84ec40ed222b940f764862fff974fd4a37a0c7983785e2e6","riskapp/skill_catalog.py":"9a816257f3807a7472c6a2bff50d5a04ac2c31bc3278d82cc5303515f8deef0d","riskapp/tracing.py":"3e3ee4071bbe6f81a2777c4181105be5010c14606deb4a2f7a825ed3aefba049","riskapp/underlying.py":"e870413d732ffef33b8e35379fdefdd39594c3c3dba8750065b3095c5b9a55c8","riskapp/web_tasks.py":"0d6a85df216f45f1b56b8b4359203927e9f39d415c2247180f99c2aec8f36ec6","riskapp/static/index.html":"ab3883a80a0289dab678c665e3e6619b9546453eac7432b4766f16ff83f7d6d5","riskapp/static/app.js":"1c52040cb8e5d7a8fcd8ba323184a0eb402d45b19fbd6466e617e0cb00fe54da","riskapp/static/style.css":"af599e5a266a5eede81e4eb5e27425719ae8fd2faf62c43851dc3d07787f7602","tools/warmup_m07.py":"33b9b04f0d02b4a0e455571250ff1b672539a842b08f3722c03ec10b8a9ba46b","tools/check_m07.py":"22de1c13173fdd5c0ae84acb4496113d153cdcde9aeb2ed363f56cf1832e7900","tools/check_t08.py":"3a91faa8f3a0ed00569daf59a484949ba8241b00e4a41c42a1a413a87797e1f0","tools/check_t05.py":"fa87ed1880db2d65162169bd07860d5f878d21105d68435e0053b08e538fb4fd","tests/test_quant.py":"68241debf5f952d1750542347104a8d95776b02caf5d49e1817ff0a4fd4b44fd","tests/test_coverage.py":"5d53d02430114e7f37a46c7ca8c7ce833dd0fc794aae0b76a186f7f873fb157f","tools/check_t07.py":"28f14a710ddc98c167c2acf980962ca4e441eab8737c12d9dccd7812dc8fd7e7","tools/check_t07_browser.py":"e6c1bbf51b414de7fda64df2ee8a542e42a4002ed9ffec37715bd9d38abb7f70","tools/check_m_replay.py":"c886c1f350c975931e891a184e610d4c221064605f9a75460ce71c18ba16a026","var/study_v4/核验日志_v2.txt":"7e09f66546608e4b84c1f5affde1da3737f353072c10a785f08951f164095ad7","var/study_v4/模拟日志_v2.txt":"0757bbf504cdac022f71b536220efe5d4f62e8cbe87937cbefa0b5256a98288c","var/study_v4/全样本日志_v2.txt":"8005cb12ab022b4315d4132881a259dd916e004fe7b894a71b2c115d22c8f596","var/study_v4/预热日志_v2.txt":"c9f6cfeafa777594d58be7cd103f5d950932b0e0d89c63cf0add2e3d158e4eb2","var/study_v4/旧档基线_v1.json":"676232da68b785b7f5676712718fdadde8c68597f6813fa54630d6744dc2ed6b","var/study_v4/历史隔离及匹配重放_v1.json":"f2df3621e04f465bd6a603d555e21cefb0d57cb32f4e20d946c6e299058b9028","var/checks/M07同日归档_v1.py":"3ee9c80bfd70d9796f5a6ce3d192ef2cb2203ee798978d872d201217a93bf74a","var/scenarios_v4.json":"155b8d683e61ea3ea42ced38fe059dade3a4ffe721ceba1042b077c1828d900a","var/T05_实测摘要_v4.json":"2eb2b1725a519e2a608b5ba58899f6d3fe6e5548dfe471ed0b225694c333299d","var/checks/m-ui-replay-v2/新版/实测.json":"c3acef7fbae084ab7a2e4f2a75f86b71ccf32c5450d4f78c71ba273d51420230","var/checks/m-web-v3/real_browser.json":"8fc371f4afeefebcbbb4d4353906fa97e6180862393ae42464bcc04839793435","var/checks/m-web-v3/real_task.json":"386d3c025e22634383289b6d56b2bbb9ea9ccabbe2c97fcc44d59f15b87f4d9d","var/checks/m-web-v3/missing_task.json":"f741744965aa18931fe7a00bf7c5850a28417237e1e7307045efd3ef51e27308","var/checks/m-web-v3/result.json":"efff0f128cc81428f7b1b928a513beae9d225a585d6470bd327f8de9076a1d9e"}
+Python re.I 逐行检索 (?<!\d)20\s*(?:个)?(?:交易)?日|daily-v3|\bv3\b|var/study/|["\x27]study["\x27]，范围 32 个文件，命中 []
+F2 四份 Skill、三份参考（包含报告模板）的完整原文。SHA256 如 F1。
+skills/comprehensive/SKILL.md
+---
+name: comprehensive
+title: 综合期权风险分析
+description: 对单个交易日完成五项风险评估，保留全部并列触发项，并归档中文研判。
+scenarios: [综合风险判断, 未填写目标, 跨专业问题]
+inputs: [交易日与数据来源, 行情快照引用, 可选的自然语言目标]
+tools: [market__get_iv_surface, risk__assess_market, case__search_cases, report__save_report]
+conditions:
+  case__search_cases: 仅当正式等级大于 0 时检索。服务离线时保留原等级并说明原因。
+includes: [surface, portfolio, report]
+defaults: [report]
+steps: [读取并锁定行情快照, 全量评估五项指标和模拟持仓, 结合问题及异常补充专业解读, 有预警时检索历史案例, 生成并归档报告]
+focus: [正式预警等级与并列触发项, 重点问题, 证据局限]
+outputs: [综合研判, 五项指标, 模拟组合影响, 案例状态和可追溯报告]
+examples: [今天的主要风险来自哪里？, 偏斜变化和模拟组合分别有什么异常？]
+---
+# 综合期权风险分析
+
+用户可以指定解读重点，不能更改快照、跳过全量计算或决定正式等级。综合任务使用 Market 读取当日行情，Risk 的参数为 {"mode":"comprehensive"}。其余工具的计划参数为空对象，快照、任务号与上一步证据由执行器注入。
+按需组合曲面与持仓技能，共用本次 Risk 输出。仅在目录有 Case 时列入计划并设 run_if=on_alert。Case 只查同来源、分析日之前可追溯的事件。无匹配与服务不可用分别报告。最后由 Report 一次性归档。
+必须有完整的此前 500 个交易日，每个参与评级的序列至少有 250 个有效观测。缺失不补零，不从窗外递补。分位按严格小于统计，90%、95%、99% 为分级下限。五项都有等级才取最高值，并保留并列最高的非零触发项。证据不足时保留单项并解释缺口。99% 不能推出综合三级预警的频率。
+
+skills/portfolio/references/Greeks与持仓分析说明.md
+# 集中度与模拟组合
+
+未过期标准 M 合约逐份等权。按剩余期限 ≤45 日、46–90 日、>90 日和 K/S <0.97、[0.97,1.03]、>1.03 交叉划为九区。分别以区域 |Gamma| 或 |Vega| 之和除以全截面对应绝对值之和，最大峰值参加分级。市场持仓量不能由此推算。
+
+合约贡献为敏感度乘带符号张数乘有效乘数。情景损益仅按 Vega 做一阶估算，使用局部 IV 冲击除以该 Vega 单位对应的 IV 步长。单位未知时说明缺口，不补零，不累计成实际收益。
+
+skills/portfolio/SKILL.md
+---
+name: portfolio
+title: Greeks 与模拟持仓分析
+description: 分解标准合约的 Gamma 与 Vega 区域集中度、模拟组合的带符号敞口及情景影响。
+scenarios: [敏感度集中, 组合风险, 模拟持仓情景]
+inputs: [标准合约敏感度, 模拟张数, 有效合约乘数, Vega 单位及冲击幅度]
+tools: [market__get_iv_surface, risk__assess_market]
+keywords: [组合, 持仓, 敞口, 希腊, Greeks, Gamma, Vega, 集中, 情景, 损益, 头寸, 盈亏]
+indicators: [concentration]
+steps: [按期限和行权价划分九个区域, 分别定位 Gamma 和 Vega 峰值, 分解模拟合约贡献, 核实情景单位]
+focus: [两类敏感度峰值, 模拟持仓贡献, 一阶情景损益及局限]
+outputs: [集中区域, 组合 Gamma 和 Vega, 情景影响或无法估算的原因]
+examples: [当前组合的 Vega 敞口如何？, 哪个区域的合约敏感度最集中？]
+reference: Greeks与持仓分析说明.md
+---
+# Greeks 与模拟持仓分析
+
+独立分析使用 Market 的空参数计划步骤和 Risk 的 {"mode":"portfolio"}。综合任务复用本次计算。明确区分标准合约分布和模拟头寸的风险。按合约列示带符号贡献，汇总并说明方向。无法确认单位或乘数时不估算缺失值。市场实际持仓、成交或策略意图不可从该分布推出。模拟盈亏不参与正式等级。
+
+skills/report/references/风险报告模板.md
+# 单日风险报告
+
+开头说明分析日、数据类型及正式等级。正文列出全部触发项、观测单位及依据，标明用户关注方向与量化结果的关系。区分模拟持仓、市场截面和历史案例，缺失不可推断。给出中文定性解释，不推断外部事件或未来涨跌。最后保留规则版本、快照、证据引用、模型标识、请求档位及可用调用统计。JSON 和 Markdown 必须出自同一证据。
+
+skills/report/SKILL.md
+---
+name: report
+title: 风险报告生成
+description: 汇总当日证据、专业解读、案例检索状态及质量标记，归档同源 JSON 和 Markdown。
+scenarios: [风险复核, 中文报告归档]
+inputs: [本次分析证据引用, 案例状态, 专业解读与模型调用记录]
+tools: [market__get_iv_surface, risk__assess_market, report__save_report]
+steps: [核对快照与证据引用, 整理中文研判及局限, 校验正式等级与触发项, 归档并返回报告引用]
+focus: [量化事实, 定性研判, 案例状态, 审计追溯]
+outputs: [中文研判, JSON 结构化结果, Markdown 报告]
+examples: [生成当日风险报告并列明证据来源。]
+reference: 风险报告模板.md
+---
+# 风险报告生成
+
+作为独立入口时通过 Market、Risk（{"mode":"comprehensive"}）获取当前任务证据，单独的报告任务不做案例检索。随综合任务加载时使用上游结论和实际案例状态，不重复取数。Report 在最后调用一次，计划参数为空对象。定性解读只使用本次已核验的方向摘要，不能修改数值。归档失败时明确失败状态，严禁展示无效下载。
+
+skills/surface/references/曲面风险指标说明.md
+# 曲面指标口径
+
+- IV 以同期限同节点此前 60 个交易日的中位数为中心。至少 40 个有效值且 MAD 非零时计算 (IV−中位数)/(1.4826×MAD)，选绝对值最大节点，保留符号。
+- 30 天 RR25 为 25 Delta 认购 IV 减去绝对 Delta 为 25% 的认沽 IV。日变化为正偏向认购翼，为负偏向认沽翼。IV 小数乘 100 换算为 IV 百分点。
+- 30 天与 60 天平值 IV 之差为正表示近端倒挂。水平倒挂上尾分位和利差日变化幅度分位分别检验，按较高的有效分位定级。利差上升和倒挂并不等价。
+- 局部曲率比较中间行权价与相邻两点插值得到的 IV。列明期限、行权价和凸起或下凹方向，避免跨过无效观测。所有历史比较仅使用当时可见信息。
+
+skills/surface/SKILL.md
+---
+name: surface
+title: 波动率曲面分析
+description: 识别 IV 偏离、RR25 变化、期限结构与局部曲率，定位异常期限及行权价。
+scenarios: [曲面形态变化, 两翼偏斜, 期限结构倒挂]
+inputs: [当日行情快照, 历史基线或本次任务的 Risk 结果]
+tools: [market__get_iv_surface, risk__assess_market]
+keywords: [波动率, 曲面, 偏斜, 期限, 倒挂, 利差, 曲率, IV, RR25, 行权价, 认购翼, 认沽翼, 波动率微笑]
+indicators: [iv_deviation, rr25_change, term_spread, curvature]
+steps: [核对标准化节点及有效样本, 分解四项观测与方向, 标明期限和局部位置]
+focus: [IV 稳健偏离, 30 天 RR25 变化, 期限利差水平和日变化, 局部曲率]
+outputs: [四项定级依据, 风险位置与方向, 缺失说明]
+examples: [今天的偏斜主要来自哪一翼？, 期限结构是倒挂还是利差发生了突变？]
+reference: 曲面风险指标说明.md
+---
+# 波动率曲面分析
+
+面向波动率结构和定价异常问题。独立分析只读 Market，参数为空对象，再由 Risk 使用 {"mode":"surface"}。随综合分析加载时使用已有结果和同一快照，不重复调用。先核对分析日期、真实或模拟标识和节点有效性，再定位变化方向、期限、行权价。严格区分利差水平与变化的分位。只报告可核实的定价现象，不推断交易者意图。输入不足要说明原因，保留其他可评项。
+
+F3 联合 T07 最新真实服务重跑。六进程，模型在线，任务、网关、HTTP、存档检查断言摘录 tools/check_t07.py，及 tools/check_t07_browser.py 独立 Edge 查看正文断言。
+    assert task == store.get_task(trace) and events == store.events(trace)
+    assert all(e["trace_id"] == trace for e in events)
+    assert [e["event_id"] for e in events] == sorted({e["event_id"] for e in events})
+    detail_file = name + "_task.json"
+    write_json(folder / detail_file, {"task": task, "events": events})
+    assert task["status"] == expected[0], (name, task["status"], task["result"].get("error"))
+    risk = task["result"]["risk"]
+    assert risk["rule_version"] == "50etf-daily-v4"
+    assert task["result"]["case"]["status"] == expected[2] and risk["alert_level"] == expected[1]
+    assert (task["inputs"]["data_id"], risk["data_id"]) == (ref, ref)
+    history = get(http, "/api/tasks?limit=500").json()
+    assert any(item["trace_id"] == trace and item["report_path"] == task["report_path"] for item in history)
+    snapshot = get(http, "/api/snapshots/" + ref).json()
+    assert snapshot == load_snapshot(ref)
+    report_json, markdown = [get(http, url + "/report." + kind) for kind in ("json", "md")]
+    report = report_json.json()
+    assert report == task["result"]["report"]
+    assert (report["trace_id"], report["data_id"], report["as_of"], report["source"]) == (
+        trace, ref, snapshot["as_of"], snapshot["source"])
+    for key in ("alert_level", "features", "triggers", "evidence_ref", "rule_version", "portfolio"):
+        assert report[key] == risk[key]
+    assert report["case"] == task["result"]["case"] and report["narrative"].strip()
+    concentration = risk["features"]["concentration"]
+    if name == "real":
+        assert risk["triggers"] == ["rr25_change"] and concentration["coverage"]["valid_standard"] > 0
+        assert snapshot["quality"]["missing_counts"]["open_interest"] == len(snapshot["rows"])
+        assert set(concentration["location"]["peaks"]) == {"gamma", "vega"}
+        assert risk["portfolio"]["scenario_pnl"] is None
+    json_path = data_root() / task["report_path"]
+    assert json_path.read_bytes() == report_json.content and json_path.with_suffix(".md").read_bytes() == markdown.content
+    md = markdown.content.decode("utf-8").replace("\r\n", "\n")
+    assert all(text in md for text in (trace, ref, report["evidence_ref"], report["model"]))
+    header = md.splitlines()[2]
+    assert report["narrative"] in md
+    check_source_text(report["source"], report["narrative"], header)
+    meta=report["analysis"]
+    assert meta["provider"] == task["inputs"]["provider"] and meta["requested_model"] == task["inputs"]["model"]
+    assert meta["reasoning_effort"]==task["inputs"]["reasoning_effort"] and meta["tokens"] == task["tokens"]
+    assert all(c["model"]==meta["requested_model"] and c["reasoning_effort"]==meta["reasoning_effort"]
+               for c in meta["model_calls"])
+    assert all(item["text"] in md for item in meta["highlights"])
+    assert meta["highlights"]==task["result"]["highlights"] and len(risk["features"])==5
+    if name=="browser":
+        assert not task["inputs"]["goal"] and meta["intent"]=="默认综合分析"
+    if name=="real":
+        assert "RR25" in report["narrative"] and "rr25_change" in risk["triggers"]
+    assert ("真实市场" if report["source"] == "real" else "模拟场景") in header
+    assert ("不可评估" if risk["alert_level"] is None else str(risk["alert_level"]) + " 级") in header
+        assert all(r.ok for r in responses.values())
+        report = responses["report-json"].json()
+        markdown = responses["report-md"].body().decode("utf-8").replace("\r\n", "\n")
+        displayed = page.locator("#narrative").text_content()
+        assert page.locator("#narrative").is_visible() and page.locator("#trace-id").inner_text() == trace
+        assert report["trace_id"] == trace and report["source"] == "real" and not errors
+        assert displayed == report["narrative"] and displayed in markdown
+        assert "真实市场" in displayed and report["rule_version"]=="50etf-daily-v4" and report["triggers"]
+        assert "第1.0百分位" not in displayed and "第1.0百分位" not in markdown
+{"run_status":"passed","browser_exit":0,"all_children_stopped":true,"real_browser":{"trace_id":"web-3155778bdcea4bae9f83141b837f00da","data_id":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","source":"real","narrative":"2026-11-27 真实市场截面，正式预警等级为3级。触发项为RR25 偏斜变化。RR25 偏斜变化为 +7.91979 个 IV 百分点，历史强度为第100百分位（偏向认购翼）。\n\n模型解读：RR25 偏斜变化偏向认购翼，表明认购端隐含波动率相对认沽端走强，波动率偏斜向认购侧移动。","page_matches_json_and_markdown":true,"paths":{"report-json":"/api/tasks/web-3155778bdcea4bae9f83141b837f00da/report.json","report-md":"/api/tasks/web-3155778bdcea4bae9f83141b837f00da/report.md"},"page_errors":[],"version":"159.0.4402.55"}}
+F4 该轮真实任务再次使用独立六进程回放，网页口径 DOM 全文转录，来源 var/checks/m-ui-replay-v2/新版/实测.json。网页正文、完整 Markdown 和匹配案例分别见 F4、F5、F7。
+{"说明":"页面和响应来自实际独立的六进程服务栈，使用任务库副本，只有目录刷新使用 POST。此次不发起任何分析任务或外部模型调用，不验证任何早期报告在新口径下能否复现等级。","Edge":"159.0.4402.55","前端哈希":{"index.html":"ab3883a80a0289dab678c665e3e6619b9546453eac7432b4766f16ff83f7d6d5","style.css":"af599e5a266a5eede81e4eb5e27425719ae8fd2faf62c43851dc3d07787f7602","app.js":"1c52040cb8e5d7a8fcd8ba323184a0eb402d45b19fbd6466e617e0cb00fe54da"},"任务数":5,"浏览器错误":[],"真实回放示例":{"skills":"综合预警 Skill · 默认综合评估\n报告 Skill · 默认报告归档\n波动率曲面 Skill · 用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构\n模拟持仓 Skill · 用户分析目标","result-meta":"2026-11-27 · 真实市场 · DeepSeek · deepseek-flash · High · 已完成 · 报告已归档","calibration":"50etf-daily-v4 · IV 基线 60 日，节点至少 40 个有效值 · 历史分位窗口 500 个交易日 · 至少 250 个有效值 · 单项 99% 分位阈值不代表综合 3 级预警率为 1%。","features":"IV 历史偏离\t4.7916（稳健 Z）\t94.2%\n有效 500 日\n\t1 级\t高于历史中位数 · 30D · 25Δ 认购\nRR25 偏斜变化\t7.91979 个 IV 百分点\t100%\n有效 330 日\n\t3 级\t认购翼 · 30D\n期限结构\n据利差水平定级\n\t0.03257 个 IV 百分点\t93.83%\n有效 470 日\n\t1 级\t近端倒挂 · 30D / 60D\n局部曲率\t2.45 个 IV 百分点\t52.6%\n有效 500 日\n\t0 级\t局部凸起 · 2026-12-23 · K 3.2\nGamma／Vega 截面集中度\t28.67%\t25.4%\n有效 500 日\n\t0 级\t区域集中 · Vega · >90D / K/S>1.03","triggers":"触发项 · RR25 偏斜变化","case-status":"已匹配","highlights":"波动率曲面分析\n\nIV 最大绝对偏离位于 30 天25Δ 认购，有符号稳健 Z 为 4.7916。\n30 天 RR25 日变化为 7.91979 个 IV 百分点，认购翼相对走强。\n30 天减 60 天平值利差为 0.03257 个 IV 百分点（近端倒挂），日变化为 0.41314 个 IV 百分点。按利差水平定级，历史分位 93.82979%。\n局部凸起位于 2026-12-23、行权价 3.2，偏离幅度为 2.45 个 IV 百分点。\n\nGreeks 与模拟持仓分析\n\n以下区域按标准合约绝对敏感度统计，无法据此推断市场实际持仓。\nGamma 峰值占比 18.26287%，位于 >90D / 0.97≤K/S≤1.03。\nVega 峰值占比 28.67452%，位于 >90D / K/S>1.03。\n模拟组合 Gamma 为 39930，Vega 为 3100。\n10011428 × 2 张，贡献 Gamma 66840、Vega 6220。\n10011437 × -1 张，贡献 Gamma -26910、Vega -3120。\n缺少明确的 Vega 波动率单位，无法估算情景损益","narrative":"2026-11-27 真实市场截面，正式预警等级为3级。触发项为RR25 偏斜变化。RR25 偏斜变化为 +7.91979 个 IV 百分点，历史强度为第100百分位（偏向认购翼）。\n\n模型解读：RR25 偏斜变化偏向认购翼，表明认购端隐含波动率相对认沽端走强，波动率偏斜向认购侧移动。","双格式摘要":{"json":"90f83384809e8c62e8787128f398dc46ef364d11aa100a57f50b5acf07a2d429","md":"76ca45e159e4363a3d242a7086fcea53bf353adfaba295433f1c292e237b432a"}}}
+                assert all(n in text("calibration") for n in ("60", "40", "500", "250", "99%", "1%"))
+                assert "20 个交易日" not in text("calibration")
+                assert "20 个交易日" in text("calibration") and "500 个交易日" not in text("calibration")
+最后一行仅历史旧任务分支，旧报告按自行归档规则展示。
+F5 真实市场命中案例，完整 report.md（旧口径检索 0 命中），JSON 与 MD 字节 SHA256 对齐 HTTP 归档。
+{"trace_id":"web-3155778bdcea4bae9f83141b837f00da","rule_version":"50etf-daily-v4","status":"completed","case_status":"matched","case_count":1,"level":3,"triggers":["rr25_change"],"report_path":"reports/331fb69fb1f52961040cab0a7e59dbf984137712f6b0020cdfc996554562725b/report.json","json_sha256":"90f83384809e8c62e8787128f398dc46ef364d11aa100a57f50b5acf07a2d429","md_sha256":"76ca45e159e4363a3d242a7086fcea53bf353adfaba295433f1c292e237b432a"}
+# 50ETF 期权风险分析
+
+2026-11-27 · 真实市场 · 3 级
+
+市场预警等级为 3 级。
+
+## 触发依据
+
+触发项：RR25 偏斜变化
+
+## 分级口径
+
+IV 节点取此前 60 个交易日，至少 40 个有效观测且 MAD 非零。五项分位取此前完整 500 个交易日，每条序列至少 250 个有效观测。缺失不补零，不从窗外递补。历史分位只计严格小于当日比较值的观测。
+90%、95%、99% 为单项分级下限。五项均有等级才取最高值，保留并列非零触发项。单项 99% 阈值不代表综合 3 级预警率为 1%。
+本次分位窗口 2024-11-06 至 2026-11-26，共 500 个交易日。
+
+## 指标明细
+
+- Gamma／Vega 截面集中度：0.286745，等级 0，位置 >90D / K/S>1.03。
+  指标强度分位 25.40%，历史有效观测 500 个。
+- 局部曲率：0.0245，等级 0，位置 {"contracts": ["10011439", "10011440", "10011441"], "dte": 26, "expiry": "2026-12-23", "neighbor_estimate": 0.28050000000000014, "side": "P", "signed_residual": 0.024499999999999855, "strike": 3.2, "strikes": [3.1, 3.2, 3.3]}。
+  指标强度分位 52.60%，历史有效观测 500 个。
+- IV 历史偏离：4.7916，等级 1，位置 {"contracts": ["10011429", "10011430", "10012167", "10012168"], "grid_observations": 49, "iv": 0.1750973264369491, "mad": 0.0065803960896037295, "median": 0.12835, "node": "call25", "tenor_days": 30}。
+  指标强度分位 94.20%，历史有效观测 500 个。
+- RR25 偏斜变化：0.0791979，等级 3，位置 {"call_contracts": ["10011429", "10011430", "10012167", "10012168"], "call_iv": 0.1750973264369491, "current_rr25": -0.004818247003694737, "previous_call_contracts": ["10011427", "10011428", "10012865", "10012866"], "previous_call_iv": 0.10465072040466672, "previous_day": "2026-11-26", "previous_put_contracts": ["10011434", "10011784", "10012869", "10012870"], "previous_put_iv": 0.18866691729323307, "previous_rr25": -0.08401619688856635, "put_contracts": ["10011435", "10011436", "10012871", "10012872"], "put_iv": 0.17991557344064385, "tenor_days": 30}。
+  指标强度分位 100.00%，历史有效观测 330 个。
+- 期限结构：0.000325714，等级 1，位置 {"contracts": ["10011428", "10011429", "10011437", "10011438", "10012865", "10012866", "10012874", "10012875"], "long_atm_iv": 0.16855085714285714, "long_days": 60, "short_atm_iv": 0.16887657142857143, "short_days": 30}。
+  利差倒挂水平分位 93.83%，历史有效观测 470 个。
+
+标准合约敏感度分布。每个标准 M 合约计一次，分别计算各桶绝对 Gamma、Vega 在全截面中的占比。
+当日共 92 个合约，标准合约 92 个，其中有效 92 个；已剔除调整合约 0 个。
+- Gamma 峰值占比 18.26%，区域为 >90D / 0.97≤K/S≤1.03，含 12 个合约。
+- Vega 峰值占比 28.67%，区域为 >90D / K/S>1.03，含 16 个合约。
+
+## 案例检索
+
+已匹配。已检索到相似案例。
+- 2026-11-02，RR25 偏斜变化，方向 call_wing，分位距离 0.0579268。
+
+## 模拟持仓及情景损益
+
+带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）
+组合 Gamma：39930。组合 Vega：3100。
+一阶情景损益（元）：缺失。
+缺少明确的 Vega 波动率单位，无法估算情景损益
+- 合约 10011428，模拟持仓 2 张，IV 冲击 0.01，情景损益 缺失 元。
+- 合约 10011437，模拟持仓 -1 张，IV 冲击 0.01，情景损益 缺失 元。
+
+## 分析重点
+
+波动率曲面分析、Greeks 与模拟持仓分析
+
+### 波动率曲面分析
+
+IV 最大绝对偏离位于 30 天25Δ 认购，有符号稳健 Z 为 4.7916。
+30 天 RR25 日变化为 7.91979 个 IV 百分点，认购翼相对走强。
+30 天减 60 天平值利差为 0.03257 个 IV 百分点（近端倒挂），日变化为 0.41314 个 IV 百分点。按利差水平定级，历史分位 93.82979%。
+局部凸起位于 2026-12-23、行权价 3.2，偏离幅度为 2.45 个 IV 百分点。
+
+### Greeks 与模拟持仓分析
+
+以下区域按标准合约绝对敏感度统计，无法据此推断市场实际持仓。
+Gamma 峰值占比 18.26287%，位于 >90D / 0.97≤K/S≤1.03。
+Vega 峰值占比 28.67452%，位于 >90D / K/S>1.03。
+模拟组合 Gamma 为 39930，Vega 为 3100。
+10011428 × 2 张，贡献 Gamma 66840、Vega 6220。
+10011437 × -1 张，贡献 Gamma -26910、Vega -3120。
+缺少明确的 Vega 波动率单位，无法估算情景损益
+
+## 模型与调用
+
+厂商 deepseek，请求模型 deepseek-flash，推理档位 high。
+共 3765 tokens，模型调用共 11203 ms。
+- 意图识别，接口返回模型 deepseek-flash，266 tokens，1355 ms。
+- 规划，接口返回模型 deepseek-flash，1935 tokens，1774 ms。
+- 报告解读，接口返回模型 deepseek-flash，1564 tokens，8074 ms。
+- comprehensive · 默认综合评估
+- report · 默认报告归档
+- surface · 用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构
+- portfolio · 用户分析目标
+
+## 模型解释
+
+2026-11-27 真实市场截面，正式预警等级为3级。触发项为RR25 偏斜变化。RR25 偏斜变化为 +7.91979 个 IV 百分点，历史强度为第100百分位（偏向认购翼）。
+
+模型解读：RR25 偏斜变化偏向认购翼，表明认购端隐含波动率相对认沽端走强，波动率偏斜向认购侧移动。
+
+## 数据与追溯
+
+质量标记：无
+数据来源：AKShare 1.20.76 option_risk_indicator_sse
+规则版本：50etf-daily-v4
+模型：deepseek-flash
+任务编号：web-3155778bdcea4bae9f83141b837f00da
+输入快照：mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641
+计算证据：d8e478befcae9bc884efa608ba7c3af69648661f252e6ac87023e26b27d6f8f8
+
+F6 模拟证据不足，综合为空，完整 report.md（旧口径检索 0 命中），JSON 与 MD 字节 SHA256 对齐 HTTP 归档。
+{"trace_id":"web-9399323088a8405c90e8c78efd1c97b1","rule_version":"50etf-daily-v4","status":"partial","case_status":"unevaluable","case_count":0,"level":null,"triggers":[],"report_path":"reports/0f0c4e7ec5db0769653aeea313925a24c4498cb4deb2d4f31933449896f09581/report.json","json_sha256":"bab1c0af2aa2b90ed46474caa269e9745b3dccf2be5b55f5523bbc2427d7d49b","md_sha256":"43f3ee0d7f32e4220edee72c3b881f8386034671b23f15c0be7891b7a0e54300"}
+# 50ETF 期权风险分析
+
+2026-11-13 · 模拟场景 · 不可评估
+
+关键指标或历史基线不足，正式等级留空。
+
+## 触发依据
+
+触发项：无
+
+## 分级口径
+
+IV 节点取此前 60 个交易日，至少 40 个有效观测且 MAD 非零。五项分位取此前完整 500 个交易日，每条序列至少 250 个有效观测。缺失不补零，不从窗外递补。历史分位只计严格小于当日比较值的观测。
+90%、95%、99% 为单项分级下限。五项均有等级才取最高值，保留并列非零触发项。单项 99% 阈值不代表综合 3 级预警率为 1%。
+本次分位窗口 2024-12-13 至 2026-11-12，共 500 个交易日。
+
+## 指标明细
+
+- Gamma／Vega 截面集中度：缺失，等级 缺失，位置 缺失。
+  指标强度分位 缺失，历史有效观测 500 个。
+- 局部曲率：0.0734466，等级 3，位置 {"contracts": ["SIM261213P2760", "SIM261213P2910", "SIM261213P3000"], "dte": 30, "expiry": "2026-12-13", "neighbor_estimate": 0.2425007745240183, "side": "P", "signed_residual": 0.07344657508759456, "strike": 2.91, "strikes": [2.76, 2.91, 3.0]}。
+  指标强度分位 99.80%，历史有效观测 500 个。
+- IV 历史偏离：28.4539，等级 3，位置 {"contracts": ["SIM261213P2760"], "grid_observations": 60, "iv": 0.321661137515266, "mad": 0.0027627500044112574, "median": 0.205112421126593, "node": "put25", "tenor_days": 30}。
+  指标强度分位 99.20%，历史有效观测 500 个。
+- RR25 偏斜变化：-0.118875，等级 3，位置 {"call_contracts": ["SIM261213C3210"], "call_iv": 0.20123253819497305, "current_rr25": -0.12042859932029293, "previous_call_contracts": ["SIM261212C3210"], "previous_call_iv": 0.19998694667435415, "previous_day": "2026-11-12", "previous_put_contracts": ["SIM261212P2760"], "previous_put_iv": 0.20154085885419776, "previous_rr25": -0.0015539121798436029, "put_contracts": ["SIM261213P2760"], "put_iv": 0.321661137515266, "tenor_days": 30}。
+  指标强度分位 99.20%，历史有效观测 500 个。
+- 期限结构：-0.00899667，等级 0，位置 {"contracts": ["SIM261213C3000", "SIM261213P3000", "SIM270112C3000", "SIM270112P3000"], "long_atm_iv": 0.20371074628388258, "long_days": 60, "short_atm_iv": 0.19471407445177874, "short_days": 30}。
+  利差日变化幅度分位 6.80%，历史有效观测 500 个。
+
+标准合约敏感度分布。每个标准 M 合约计一次，分别计算各桶绝对 Gamma、Vega 在全截面中的占比。
+当日共 56 个合约，标准合约 56 个，其中有效 55 个；已剔除调整合约 0 个。
+
+## 案例检索
+
+缺少正式等级。核心证据不足，无正式等级。
+
+## 模拟持仓及情景损益
+
+带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）
+组合 Gamma：19188。组合 Vega：2625.41。
+一阶情景损益（元）：26.2541。
+- 合约 SIM261213C3000，模拟持仓 2 张，IV 冲击 0.01，情景损益 47.45 元。
+- 合约 SIM261213P2760，模拟持仓 -1 张，IV 冲击 0.01，情景损益 -21.1959 元。
+
+## 分析重点
+
+Greeks 与模拟持仓分析
+
+### Greeks 与模拟持仓分析
+
+以下区域按标准合约绝对敏感度统计，无法据此推断市场实际持仓。
+缺少有效峰值，无法判断集中区域。
+模拟组合 Gamma 为 19187.9883，Vega 为 2625.41443。
+SIM261213C3000 × 2 张，贡献 Gamma 28000、Vega 4745。
+SIM261213P2760 × -1 张，贡献 Gamma -8812.0117、Vega -2119.58557。
+按设定冲击估算的一阶情景损益为 26.25414 元。
+
+### 波动率曲面分析
+
+IV 最大绝对偏离位于 30 天25Δ 认沽，有符号稳健 Z 为 28.45391。
+30 天 RR25 日变化为 -11.88747 个 IV 百分点，认沽翼相对走强。
+30 天减 60 天平值利差为 -0.89967 个 IV 百分点（远期升水），日变化为 -0.00744 个 IV 百分点。按利差日变化定级，历史分位 6.8%。
+局部凸起位于 2026-12-13、行权价 2.91，偏离幅度为 7.34466 个 IV 百分点。
+
+## 模型与调用
+
+厂商 kimi，请求模型 kimi-k3.1-pro，推理档位 max。
+共 3519 tokens，模型调用共 21993 ms。
+- 意图识别，接口返回模型 kimi-k3.1-pro，428 tokens，4194 ms。
+- 规划，接口返回模型 kimi-k3.1-pro，1613 tokens，6848 ms。
+- 报告解读，接口返回模型 kimi-k3.1-pro，1478 tokens，10951 ms。
+- comprehensive · 默认综合评估
+- report · 默认报告归档
+- portfolio · 用户分析目标
+- surface · 单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率
+
+## 模型解释
+
+2026-11-13 模拟市场截面，正式等级不可评估。质量标记为 missing_concentration。
+
+模型解读：关键证据不足且缺少已核验的触发指标与方向，当前无法可靠解释其 Greeks 或波动率结构的市场含义。
+
+## 数据与追溯
+
+质量标记：missing_concentration
+数据来源：确定性 50ETF 教学场景
+规则版本：50etf-daily-v4
+模型：kimi-k3.1-pro
+任务编号：web-9399323088a8405c90e8c78efd1c97b1
+输入快照：mkt-simulated-20261113-8bf2f34132b3989ac72059d44a4636edc91e1ea3ab63ae40f119b769e02a8a99
+计算证据：0ca86e9f518ac4d4d65783f114c209c3c0864cf4f4f1b9b09801f828fba21b72
+
+F7 归档与匹配案例独立重放。预热、重算、模拟、同日重评前，冻结旧目录 var/study/ 全部文件及旧日历、旧价格、旧清单、旧同日报告共 26 件。以下前值 SHA256 与全部实验后逐件比较，复核目录文件数；旧任务同编号冲突在隔离副本验证，独立任务号按原旧快照进行实际 v4 归档。匹配案例则取 T07 真实任务匹配结果另立其日期重算，验证当时可见数据与实际案例历史事件一致。旧档隔离的验证针对本次重跑前后，未推断更早原始采集前的文件状态。
+{"var/study/akshare_options.json":"e8c497339863c2f1662f088f492e62e95a78f0b626ee79125a77ff15459bde00","var/study/calendar.json":"43bb146ade5a8b8dbfb7588137443bc7799628637b1527547945ce997ab68c51","var/study/cases.json":"3e4ab1a532f350a11cf8d9e40438e32bb8a43ff3fc4c8009fb24d009c47f3137","var/study/cases_run.txt":"5772cb39504d539403728d52901e0205d158304d2b1a53d7cfe3bf49a1543fb3","var/study/cases_run_v3.txt":"5cd5b72bb0f22ceb983dbfb668d4e3d6da9d1e467537749b42681878020397a4","var/study/cases_v2_rules.json":"25982ef760b5abe234ddc506477f471d2bad77012f6859c8f6afd063f78cf83e","var/study/collection.log":"1d8dd3cfc3e804ad345cf7013eff368d7f84633f70e7e89590ce96ef91d2db10","var/study/collection_errors.json":"ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356","var/study/coverage.csv":"18c5726e09f68860ffa8de57cc963c7dd02aecc52fb8f3a8891fe3c17d61c826","var/study/coverage.json":"988ff5aadeb499aa814e2fefef30a0d734c7a4dc3a6a9b8a7fc5953560d1e317","var/study/coverage_run.txt":"86820d9fac72cfffc8ff7080c1ed30be5413b232233eab605f1dd1bd844bb85b","var/study/expiry_calendar.json":"d2f398839824664f2b9fe34b368f660e289aa8bb7729cccb69a94e176d5a3d62","var/study/features.csv":"0c843198a6cc88d034f4757c15fa6478f9b692f4eb7d56692a6335b32249e127","var/study/features.json":"64b5c671eed823b021c997a4f03cb980efa5bff53aa93a7b64eb160e19f60f71","var/study/multiplier_probe.json":"0def0e2cdae054d60e16d40cb11594fedb6412c100246be3161ead78be209dc5","var/study/oi_probe.json":"1252eb5b4e462719575b8413a701553edf4abdebc161be7c0e4bd714f70311d3","var/study/prepare_t08_review.py":"ed87fcf7d457573f11da1a2d70d8c36ec417932f4c8ac7c546107e721f644c15","var/study/prepare_t08_v2.py":"cbf177b4c84a0799037886d1963bac97587138b356b0d1aeb148eee1913cd719","var/study/project_tests_v3.log":"afb6255bb79b8c97d93cfe58da1f38a0ddc18d363c5e5eee136821ba69595978","var/study/retry.log":"7fee770fd9eeca6cb6ebc83ce5a6b0800fe82ece5d5893cb59f6217670e791bd","var/study/xd_strikes.json":"a199eba7b2dc03ca717e3fd54c0ee6b1d3ea00efc857b6e63f1a40ce542d05f7","var/study/真实事件复盘_v1.md":"fcbed0efd1485e2a4d761a3f0195385f457a63d91c07dcebed44d7defcc17058","var/scenarios.json":"029de38fbcd8da4966fac02714ceaa47ea4c3751af459984bc56652bfa3a7060","var/market/510050_close.csv":"893bd57770f3921d6b8e98513d9ff395322a0c237f390dc02f48f388640861d5","var/reports/c083f50e7ae3066df79023dda3be406e6a59dd3f2b24031b58278158ed997ae0/report.json":"7ecf06e71ba2a7a13d5031eb12d0af37b39eb57ec5c66bd5fe5c0ac92d8e28a9","var/reports/c083f50e7ae3066df79023dda3be406e6a59dd3f2b24031b58278158ed997ae0/report.md":"8a87e6751631925f009edc614130bd650a2af3557550e2107127d5c15a694f4c"}
+后值 26/26 逐件一致。
+{"旧目录及清单前后逐件一致":26,"同编号冲突隔离实测":"任务已归档且内容不同，请使用独立任务编号","复跑同内容幂等":true,"旧档":{"trace_id":"web-4901fdbbc07546f0921a11b6f61d8248","data_id":"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","as_of":"2022-06-06","rule_version":"50etf-daily-v3","alert_level":3,"triggers":["term_spread"],"baseline":{"count":20,"end":"2022-06-02","start":"2022-05-06"},"files":{"var/reports/c083f50e7ae3066df79023dda3be406e6a59dd3f2b24031b58278158ed997ae0/report.json":"7ecf06e71ba2a7a13d5031eb12d0af37b39eb57ec5c66bd5fe5c0ac92d8e28a9","var/reports/c083f50e7ae3066df79023dda3be406e6a59dd3f2b24031b58278158ed997ae0/report.md":"8a87e6751631925f009edc614130bd650a2af3557550e2107127d5c15a694f4c"}},"新档":{"trace_id":"m07-a4-20220606-v4","data_id":"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","as_of":"2022-06-06","rule_version":"50etf-daily-v4","alert_level":0,"triggers":[],"baseline":{"count":500,"end":"2022-06-02","iv_count":60,"iv_start":"2022-03-04","start":"2020-05-13"},"files":{"var/reports/10343a94ef27854f92020aa03d3cff08ec517bb02781b28659e6433cc55cba5f/report.json":"25ac0ca3336aa08fb583649601cdb8994bb88b36ec24ac1d1024a6235113c584","var/reports/10343a94ef27854f92020aa03d3cff08ec517bb02781b28659e6433cc55cba5f/report.md":"94737f7762a8842b9ea0a8d53fbb9e2361afc8be016bb92673655fd1481a0b36"}},"真实网页匹配":{"as_of":"2026-11-02","data_id":"mkt-real-20261102-8155ad55d07f2b4020d5279263a180024f380d557bf5f1c8c2e455dd9ecd4895","indicator":"rr25_change","direction":"call_wing","level":1,"value":0.02289973088335656,"location":{"call_contracts":["10011428","10011429","10012439","10012440"],"call_iv":0.13353841094448832,"current_rr25":-0.048884486251773385,"previous_call_contracts":["10011428","10011429","10012439","10012440"],"previous_call_iv":0.11976340191248913,"previous_day":"2026-10-30","previous_put_contracts":["10011784","10011802","10012446","10012528"],"previous_put_iv":0.19154761904761908,"previous_rr25":-0.07178421713512995,"put_contracts":["10011434","10011784","10012446","10012528"],"put_iv":0.1824228971962617,"tenor_days":30},"percentile":0.9420731707317073,"distance":0.057926829268,"start":"2026-11-02","end":"2026-11-02"},"案例独立重评":{"rule_version":"50etf-daily-v4","as_of":"2026-11-02","alert_level":1,"triggers":["rr25_change"],"baseline":{"start":"2024-10-10","end":"2026-10-30","count":500,"iv_start":"2026-07-31","iv_count":60},"data_id":"mkt-real-20261102-8155ad55d07f2b4020d5279263a180024f380d557bf5f1c8c2e455dd9ecd4895","evidence_ref":"fca93233deaa1b9997d2e8b0f1cd7004dae13b4ed83c9f0d8fd1dbbb50c7b99c"},"案例指标历史有效数":328,"案例与原任务历史事件五项明细逐字段一致":true}
+def check_old():
+    assert set(p.as_posix() for p in Path('var/study').rglob('*') if p.is_file())==set(k for k in oldfiles if k.startswith('var/study/'))
+    assert oldfiles=={path:sha(path) for path in oldfiles}
+check_old()
+oldpath=next(Path(k) for k in oldfiles if k.endswith('/report.json'))
+old=read(oldpath)
+snapshot=load_snapshot(old['data_id'])
+assert old['rule_version']=='50etf-daily-v3' and old['alert_level']==3 and old['as_of']=='2022-06-06'
+assert report_directory(old['trace_id']).resolve()==oldpath.parent.resolve()
+trace='m07-a4-20220606-v4'
+risk=assess_market(request(snapshot,trace,'risk__assess_market',{'mode':'comprehensive'})).payload
+assert risk['alert_level']==0 and risk['rule_version']=='50etf-daily-v4' and risk['data_id']==old['data_id']
+args={"risk":risk,"case":{"status":"no_alert","matches":[],"reason":"正式等级为0，跳过案例检索。"},
+      "narrative":"2022-06-06 真实市场，五项均可定级，综合等级为0。模拟持仓不参与分级。","model":"M07 本地量化验证（未调用模型）"}
+req=request(snapshot,trace,'report__save_report',args)
+archived=save_report(req).payload
+newpath=Path('var')/archived['report_path']
+new=read(newpath)
+assert oldpath!=newpath and new==archived['report'] and save_report(req).payload==archived
+with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ,{'RISKAPP_DATA_DIR':temp}):
+    original=report_directory(old['trace_id'])
+    shutil.copytree(oldpath.parent,original)
+    try: archive_report({**new,'trace_id':old['trace_id']})
+    except GatewayError as exc: conflict=str(exc)
+    else: raise AssertionError('相同编号冲突未拒绝')
+    for file in ['report.json','report.md']: assert sha(original/file)==sha(oldpath.parent/file)
+check_old()
+task=read('var/checks/m-web-v3/real_task.json')['task']
+current=task['result']['risk']
+proof=Path('var/assessments')/(current['evidence_ref']+'.json')
+assert sha(proof)==current['evidence_ref']
+event,=task['result']['case']['matches']
+prev,=[e for e in read(proof)['history_events'] if e['as_of']==event['as_of']]
+replay=assess_market(request(load_snapshot(event['data_id']),'m07-a4-20261102-v4','risk__assess_market',{'mode':'comprehensive'})).payload
+for key in ['as_of','features','baseline','alert_level','triggers','data_id','quality_flags']: assert replay[key]==prev[key]
+assert replay['baseline']['count']==500 and replay['baseline']['end']<replay['as_of']<current['as_of']
+assert replay['rule_version']==current['rule_version']=='50etf-daily-v4'
+assert replay['features'][event['indicator']]['percentile']==event['percentile']
+def report_directory(trace_id: str) -> Path:
+    return data_root() / "reports" / hashlib.sha256(trace_id.encode()).hexdigest()
+
+
+
+    destination = report_directory(report["trace_id"])
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    serialized = canonical(report)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+        staging = Path(temp) / "report"
+        staging.mkdir()
+        (staging / "report.json").write_bytes(serialized)
+        (staging / "report.md").write_text(as_markdown(report), encoding="utf-8")
+        try:
+            staging.rename(destination)
+        except OSError:
+            if not destination.is_dir():
+                raise
+            if (destination / "report.json").read_bytes() != serialized:
+                raise GatewayError("任务已归档且内容不同，请使用独立任务编号")
+    return (destination / "report.json").relative_to(data_root()).as_posix()
+
+F8 补充可选项。tools/check_t08.py 是采集底层，tools/warmup_m07.py 导入并复用 collect_days；未另起旧版研究流程。重跑使用同口径缓存；预热、全样本重算、30 单测、7 模拟日志顺序如下，剔除输出文件所在的本机用户目录。
+预热日志_v2.txt
+{"start": "2019-05-07", "end": "2021-12-31", "expected": 650, "covered": 650, "contracts": 86060, "sources": ["AKShare 1.20.76 option_risk_indicator_sse"], "spot_source": "AKShare stock_zh_a_hist_tx，sh510050 日线，不复权", "missing": []}
+全样本日志_v2.txt
+{"rule_version": "50etf-daily-v4", "expected_days": 1188, "rated_days": 897, "unrated_days": 291, "grades": {"0": 607, "1": 136, "2": 124, "3": 30, "None": 291}, "share_all": {"0": 0.5109427609427609, "1": 0.11447811447811448, "2": 0.10437710437710437, "3": 0.025252525252525252, "None": 0.24494949494949494}, "alert_days": 290, "alerts_per_rated": 0.3232998885172798, "trigger_days": {"iv_deviation": 65, "rr25_change": 79, "term_spread": 100, "curvature": 51, "concentration": 63}, "trigger_share_of_alerts": {"iv_deviation": 0.22413793103448276, "rr25_change": 0.27241379310344827, "term_spread": 0.3448275862068966, "curvature": 0.17586206896551723, "concentration": 0.21724137931034482}, "multiple_days": 57, "joint_triggers": {"rr25_change+term_spread": 14, "iv_deviation+term_spread": 13, "iv_deviation+rr25_change+term_spread+curvature": 1, "term_spread+curvature": 3, "curvature+concentration": 7, "iv_deviation+rr25_change": 7, "rr25_change+curvature+concentration": 1, "term_spread+concentration": 1, "iv_deviation+curvature": 1, "iv_deviation+rr25_change+term_spread": 3, "iv_deviation+term_spread+curvature": 2, "rr25_change+curvature": 1, "rr25_change+concentration": 1, "iv_deviation+rr25_change+concentration": 1, "iv_deviation+rr25_change+curvature+concentration": 1}, "alert_run_count": 149, "run_length_counts": {"2": 41, "1": 79, "5": 5, "4": 3, "3": 16, "7": 1, "11": 2, "6": 1, "9": 1}, "longest_alert_run": 11, "warmup": {"expected": 650, "covered": 650}, "calibration": {"iv_window": 60, "iv_min_obs": 40, "window": 500, "min_obs": 250}, "quality_flag_days": {"missing_rr25_change": 288, "missing_term_spread": 78}, "feature_value_days": {"iv_deviation": 1188, "rr25_change": 900, "term_spread": 1110, "curvature": 1188, "concentration": 1188}, "feature_graded_days": {"iv_deviation": 1188, "rr25_change": 900, "term_spread": 1110, "curvature": 1188, "concentration": 1188}, "concentration_sample": {"total": 154334, "standard": 121620, "adjusted_excluded": 32714, "expired_excluded": 0, "valid_standard": 121620, "expiry_day_included": 0}}
+original_cases.json 2022-05-06 逐字段相符，正式等级=2，触发项=['rr25_change']
+original_cases.json 2022-06-06 逐字段相符，正式等级=0，触发项=[]
+cases.json 2022-05-06 逐字段相符，正式等级=2，触发项=['rr25_change']
+cases.json 2023-08-21 逐字段相符，正式等级=3，触发项=['term_spread']
+{"rule_version": "50etf-daily-v4", "days": 1188, "contracts": 154334, "day_feature_checks": 5940, "frozen_replays": 4, "sha256": {"features.csv": "92c908fbe1ec361da7ee3fc7755d7ede0927d14ed673f3887d28bdfd54d47062", "features.json": "a1703ed33f8a246353cccad4139442df57686a80e08c06606ebec2c734804194", "warmup.json": "529163f20c59ab27f629b8a0a0b14ca56fdebfd40c171f4be06f5fcedd30b5c9", "history_calendar.json": "9ea1259da3ba050eded23c9fad04eb6a3f7c1d610c8e9dd01d00848b9487cd4a", "coverage.csv": "18c5726e09f68860ffa8de57cc963c7dd02aecc52fb8f3a8891fe3c17d61c826", "original_cases.json": "a4c7ad3cb5af96a1bcdfbf855f1c436052ef8a90adae99be082ace6596c24ffd", "cases.json": "c66346b71d69cc091f0ef0710e2e9cd921a93c6475184f163555d1a8c4b3941e", "alert_runs.json": "a5e01beeba99d14554035cf4dbfd4a2f3f4111319627cf5531ed429a4d9dfb3d"}}
+核验日志_v2.txt
+Ran 30 tests in 41.050s
+
+OK
+模拟日志_v2.txt
+normal       level=0 triggers=[] case=no_alert matched=0
+left         level=3 triggers=['iv_deviation', 'rr25_change', 'curvature'] case=matched matched=3
+term         level=3 triggers=['iv_deviation', 'term_spread'] case=matched matched=3
+right        level=3 triggers=['iv_deviation', 'rr25_change', 'curvature'] case=matched matched=3
+missing      level=None triggers=[] case=unevaluable matched=0
+kink         level=3 triggers=['iv_deviation', 'term_spread', 'curvature'] case=matched matched=3
+concentrated level=3 triggers=['concentration'] case=no_match matched=0
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _positive(value):
+    return _number(value) and value > 0
+
+
+def _day(snapshot):
+    today = date.fromisoformat(snapshot["as_of"])
+    spot = snapshot.get("spot")
+    rows = snapshot["rows"]
+    dtes = {}
+    surfaces = defaultdict(lambda: defaultdict(list))
+    for row in rows:
+        expiry = row.get("expiry")
+        if expiry and expiry not in dtes:
+            dtes[expiry] = _expiry_days(expiry, today)
+        dte = dtes.get(expiry)
+        if dte is not None and dte > 0 and row.get("side") in {"C", "P"} and _positive(row.get("strike")):
+            surfaces[dte][row["side"]].append(row)
+    observations = {d: _at_expiry(s, spot) for d, s in surfaces.items()}
+    grid = {}
+    for term in TENORS:
+        for node in ("put25", "atm", "call25"):
+            points = [(d, *values[node]) for d, values in observations.items() if values.get(node)]
+            fitted = _interpolate(points, term, 135)
+            if fitted:
+                grid[term, node] = fitted
+    def node(term, name):
+        return grid.get((term, name), (None, []))[0]
+    put, call = node(30, "put25"), node(30, "call25")
+    near, far = node(30, "atm"), node(60, "atm")
+    rr = call - put if call is not None and put is not None else None
+    spread = near - far if near is not None and far is not None else None
+    return {"as_of": snapshot["as_of"], "data_id": snapshot.get("data_id"),
+            "source": snapshot["source"], "previous_trading_day": snapshot.get("previous_trading_day"),
+            "grid": grid, "rr": rr, "spread": spread, "curvature": _curvature(surfaces),
+            "concentration": _concentration(rows, dtes, spot)}
+
+
+def _term_and_rr(day, prev):
+    grid = day["grid"]
+    rr25 = _feature()
+    spread = day["spread"]
+    term = _feature(spread, None, None)
+    if spread is not None:
+        term["direction"] = "inverted" if spread > 0 else "upward_term"
+        term["location"] = {"short_days": 30, "long_days": 60, "short_atm_iv": grid[30,"atm"][0],
+                            "long_atm_iv": grid[60,"atm"][0], "contracts":
+                            sorted(set(grid[30,"atm"][1] + grid[60,"atm"][1]))}
+    term["shape"] = ("inverted" if spread > 0 else "upward_term" if spread < 0 else "flat") if spread is not None else None
+    term["direction"] = term["shape"]
+    term["change"] = None
+    term["previous_spread"] = None
+    term["previous_day"] = None
+    if prev is None or not _consecutive(prev, day):
+        return term, rr25
+    if spread is not None and prev["spread"] is not None:
+        term["previous_spread"] = prev["spread"]
+        term["previous_day"] = prev["as_of"]
+        term["change"] = spread - prev["spread"]
+    if day["rr"] is not None and prev["rr"] is not None:
+        change = day["rr"] - prev["rr"]
+        rr25 = _feature(change, "call_wing" if change >= 0 else "put_wing", {
+            "tenor_days": 30, "current_rr25": day["rr"], "previous_rr25": prev["rr"],
+            "previous_day": prev["as_of"], "call_iv": grid[30,"call25"][0],
+            "put_iv": grid[30,"put25"][0], "call_contracts": grid[30,"call25"][1],
+            "put_contracts": grid[30,"put25"][1], "previous_call_iv": prev["grid"][30,"call25"][0],
+            "previous_put_iv": prev["grid"][30,"put25"][0], "previous_call_contracts": prev["grid"][30,"call25"][1],
+            "previous_put_contracts": prev["grid"][30,"put25"][1]})
+    return term, rr25
+
+
+
+以上为二轮补充。裁决 A4 三项及 M07 总结论即可。

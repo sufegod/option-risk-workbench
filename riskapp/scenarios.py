@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from riskapp.market import build_document, save_snapshot
+from riskapp.quant import HISTORY_DAYS
 
 
 SCENARIOS = {
@@ -73,19 +74,21 @@ def prepare_scenarios():
     # 这是测试用观测序列，使用工作日生成确定性的先后顺序。
     days = []
     cursor = as_of - timedelta(days=1)
-    while len(days) < 70:
+    while len(days) < HISTORY_DAYS:
         if cursor.weekday() < 5:
             days.append(cursor)
         cursor -= timedelta(days=1)
     history_ids = []
     for i, day in enumerate(reversed(days)):
-        event = {41: "left", 42: "left", 52: "term", 56: "left"}.get(i, "baseline")
-        history_ids.append(save_snapshot(simulated_day(day, .61*i, event)))
+        phase_index = i - HISTORY_DAYS + 70
+        event = {41: "left", 42: "left", 52: "term", 56: "left"}.get(phase_index, "baseline")
+        history_ids.append(save_snapshot(simulated_day(day, .61*phase_index, event)))
     result = {}
     for key in SCENARIOS:
         result[key] = save_snapshot(simulated_day(as_of, .61*70, key, history_ids=history_ids))
-    path = Path(os.environ.get("RISKAPP_DATA_DIR", Path(__file__).resolve().parents[1] / "var")) / "scenarios.json"
-    path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    from riskapp.coverage import write_json
+    path = Path(os.environ.get("RISKAPP_DATA_DIR", Path(__file__).resolve().parents[1] / "var")) / "scenarios_v4.json"
+    write_json(path, result)
     return result
 
 

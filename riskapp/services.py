@@ -1,33 +1,28 @@
 """四个独立 MCP 业务进程的共同入口。"""
 import argparse
 import os
-from functools import partial
 
 import anyio
 import uvicorn
 from mcp import types
 from mcp.server import Server
 from pydantic import ValidationError
+from starlette.responses import JSONResponse
+from starlette.routing import Route
 
-from riskapp.contracts import ToolRequest
 from riskapp.gateway_transport import ServiceAuth, mcp_app
 from riskapp.gateway_types import GatewayError, GatewayResult, RequestArguments
 from riskapp.service_plugins import BUSINESS_TOOLS
 
 
-def inspect_service(service: str, request: ToolRequest):
-    if request.source != "simulated" or request.arguments:
-        raise GatewayError("联调工具仅接收无业务参数的模拟请求")
-    return GatewayResult(**request.model_dump(exclude={"arguments", "data_id"}),
-                         data_id=f"t03-{service}-process-{os.getpid()}",
-                         summary=f"已到达 {service} 独立进程。模拟联调样例。",
-                         payload={"service": service, "pid": os.getpid(), "local_tool": "inspect_service"})
-
-
 def build_service(service):
-    handlers = {"inspect_service": ("进程联调样例，仅支持模拟来源。", partial(inspect_service, service)),
-                **BUSINESS_TOOLS[service]}
+    handlers = BUSINESS_TOOLS[service]
     server = Server(f"risk-{service}")
+
+    async def health(request):
+        """只用于本机联调。与 MCP 共用服务鉴权，网关不会转发此路径。"""
+        return JSONResponse({"status": "ok", "service": service, "pid": os.getpid()},
+                            headers={"Cache-Control": "no-store"})
 
     @server.list_tools()
     async def list_tools():
@@ -51,7 +46,8 @@ def build_service(service):
         except Exception as exc:
             raise GatewayError(f"业务处理失败（{type(exc).__name__}）") from None
 
-    return ServiceAuth(mcp_app(server), os.environ.get("RISK_SERVICE_KEY"))
+    routes = [Route("/internal/health", health, methods=["GET"])]
+    return ServiceAuth(mcp_app(server, routes=routes), os.environ.get("RISK_SERVICE_KEY"))
 
 
 if __name__ == "__main__":

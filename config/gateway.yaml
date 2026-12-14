@@ -8,5 +8,3 @@ allowlist:
   - risk__assess_market
   - case__search_cases
   - report__save_report
-  - market__inspect_service
-  - risk__inspect_service

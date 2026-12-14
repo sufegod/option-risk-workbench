@@ -16,11 +16,11 @@ from riskapp.scenarios import prepare_scenarios
 
 SCENARIOS = {
     "normal": (0, []),
-    "left": (3, ["curvature"]),
-    "term": (2, ["iv_deviation", "term_spread"]),
-    "right": (3, ["rr25_change"]),
+    "left": (3, ["iv_deviation", "rr25_change", "curvature"]),
+    "term": (3, ["iv_deviation", "term_spread"]),
+    "right": (3, ["iv_deviation", "rr25_change", "curvature"]),
     "missing": (None, []),
-    "kink": (3, ["curvature"]),
+    "kink": (3, ["iv_deviation", "term_spread", "curvature"]),
     "concentrated": (3, ["concentration"]),
 }
 
@@ -75,10 +75,14 @@ def check_formulas(snap, risk, record):
     assert math.isclose(term["value"], new["spread"])
     assert term["previous_day"] == old["as_of"] and math.isclose(term["previous_spread"], old["spread"])
     assert math.isclose(term["change"], new["spread"] - old["spread"])
-    old_terms = [e["features"]["term_spread"] for e in record["history_events"][-risk["calibration"]["window"]:]]
+    # 案例仅保留90日。全量500日分位独立从原截面精确节点复算，并补入前一日。
+    raw_spreads = [observed_nodes(load_snapshot(ref))["spread"]
+                   for ref in record["history_ids"][-risk["calibration"]["window"]-1:]]
+    assert len(raw_spreads) == 501
+    old_terms = [{"value": v, "change": v - u} for u, v in zip(raw_spreads, raw_spreads[1:])]
     def strict_fraction(samples, target):
         samples = [v for v in samples if v is not None]
-        return sum(v < target and not math.isclose(v, target, rel_tol=1e-9, abs_tol=1e-10) for v in samples) / len(samples)
+        return sum(v < target for v in samples) / len(samples)
     inversion = strict_fraction([t["value"] for t in old_terms], new["spread"]) if new["spread"] > 0 else 0.
     change = strict_fraction([abs(t["change"]) for t in old_terms if t["change"] is not None], abs(term["change"]))
     assert (term["inversion_percentile"], term["change_percentile"], term["percentile"]) == (inversion, change, max(inversion, change))
@@ -114,8 +118,8 @@ def check_formulas(snap, risk, record):
                                     "term_spread_change": term["change"], "inversion_rank": inversion,
                                     "change_rank": change, "shape": term["shape"], "rank_basis": term["ranking_basis"],
                                     "rank_direction": term["direction"], "term_level": term["level"],
-                                    "previous_20_term_spread": [v["value"] for v in old_terms],
-                                    "previous_20_term_change": [v["change"] for v in old_terms]}}
+                                    "previous_500_term_spread": [v["value"] for v in old_terms],
+                                    "previous_500_term_change": [v["change"] for v in old_terms]}}
 
 
 def check_case_rules():
@@ -258,7 +262,7 @@ def main():
     version = hashlib.sha256(canonical(source_digests)).hexdigest()
     evidence = {"source_sha256": source_digests, "case_rule_control": check_case_rules(),
                 "scenarios": {name: run_scenario(name, refs[name], version) for name in SCENARIOS}}
-    destination = data_root() / "T05_实测摘要.json"
+    destination = data_root() / "T05_实测摘要_v4.json"
     destination.write_text(json.dumps(evidence, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
     for name, row in evidence["scenarios"].items():
         print(f'{name:12} level={row["alert_level"]} triggers={row["triggers"]} case={row["case_status"]} matched={len(row["case_matches"])}')

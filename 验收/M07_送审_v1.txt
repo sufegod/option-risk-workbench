@@ -1,0 +1,522 @@
+M07 风险指标历史基线与预警分级机制优化正式验收，已实施。请作为独立审查员逐项引用 E 编号，按以下用户判据给通过/须整改/待补证，区分阻断与可选，给修复复测方法和 M07 总结论。请精炼，限约1100字。仅审本次量化变更，界面设计与联动另批审；不审 T09/T10 或现场投影。
+用户确认标准
+A1 IV 标准节点取此前60个交易日、节点40个有效观测、MAD零排除，Z=(IV-中位数)/(1.4826*MAD)，保留绝对值最大者及其符号。
+A2 五项每个定级序列均要求此前完整500日槽、至少250有效值，缺失不补零，不从窗外递补。逐日仅用当时信息，严格小于分位，阈值90/95/99，保留倒挂上尾和利差日变化幅度分位择高、全五项均可定级才取最大且保留并列非零触发项。证据不足总级留空。
+A3 研究期维持2022年1月至2026年11月，核实 AKShare 并补同源预热。旧样本 2022-05-06、06-06 重评，具备代表性则保留，否则选后续完整窗口真实日期。全样本重算等级和不可评级占比、连续预警与触发分布。只做正确性核验，不做敏感性分析，不推断综合3级率必为1%。
+A4 实际 Risk 工具及案例，也要适配新窗，确认新旧归档隔离、Skill 指令和网页报告与规则一致。保持模拟样本功能。
+复现命令（在项目根目录，Python 为项目 .venv/Scripts/python.exe）
+python tools/warmup_m07.py    缺日才请求 AKShare，保留曾经冻结的旧日历与价格
+python tools/check_m07.py    离线全样本重算、四次冻结重评、逐日独立历史分位校验
+python -m unittest tests.test_quant tests.test_coverage tests.test_market tests.test_cases_report -v
+python -m tools.check_t05
+网页实测由联合验收运行 tools/check_t07.py，证据见 E6。证据均为文本转录，未附本地截图，不申报现场实测。
+E1 版本 50etf-daily-v4，源文件 SHA256 {"riskapp/quant.py":"a5686eafc97c905860f9dffb700d7f66f5e3cba818e858ddbb2a69242255bbac","riskapp/coverage.py":"3b8a37ffd5dc3c1b6b5ea30fdd47db8ac42a82ab87498366166f788931c9fd82","riskapp/market.py":"4205f0fc7399760b32288f8394737ab34f6083c538d059ba2a8c443f16f51a87","riskapp/underlying.py":"e870413d732ffef33b8e35379fdefdd39594c3c3dba8750065b3095c5b9a55c8","riskapp/scenarios.py":"5178734b557125ef994778196b4cbedb158f6a59afe08e3a4630ffee90bd29aa","tools/warmup_m07.py":"33b9b04f0d02b4a0e455571250ff1b672539a842b08f3722c03ec10b8a9ba46b","tools/check_m07.py":"22de1c13173fdd5c0ae84acb4496113d153cdcde9aeb2ed363f56cf1832e7900","tools/check_t08.py":"3a91faa8f3a0ed00569daf59a484949ba8241b00e4a41c42a1a413a87797e1f0","tools/check_t05.py":"fa87ed1880db2d65162169bd07860d5f878d21105d68435e0053b08e538fb4fd","tests/test_quant.py":"68241debf5f952d1750542347104a8d95776b02caf5d49e1817ff0a4fd4b44fd","tests/test_coverage.py":"5d53d02430114e7f37a46c7ca8c7ce833dd0fc794aae0b76a186f7f873fb157f"}
+E2 真实实现关键原文
+RULE_VERSION = "50etf-daily-v4"
+TENORS = (30, 60)
+IV_WINDOW = 60
+IV_MIN_OBS = 40
+WINDOW = 500
+MIN_OBS = 250
+EVENT_DAYS = 90
+# 最早的候选案例也需要完整的历史分位及 IV 节点预热。日变化的前一日已包含在预热段内。
+HISTORY_DAYS = EVENT_DAYS + WINDOW + IV_WINDOW
+LEVEL_CUTS = (0.90, 0.95, 0.99)
+FEATURES = ("iv_deviation", "rr25_change", "term_spread", "curvature", "concentration")
+def history_slots(snapshot, by_day):
+    """按固定交易日历取槽。缺失日留空，不得删去后从窗外补一日。"""
+    day = snapshot["as_of"]
+    if not by_day:
+        return []
+    if snapshot["source"] == "real":
+        calendar = available_calendar()
+        pos = bisect_left(calendar, day)
+        # 没有日期依据时只计算当日截面，不按稀疏行情行号推测交易日。
+        if pos == len(calendar) or calendar[pos] != day:
+            return []
+        start = max(0, pos - HISTORY_DAYS, bisect_left(calendar, min(by_day)))
+        return calendar[start:pos]
+    # 教学样本的日历约定为周一至周五，与真实市场完全分离。
+    cursor = date.fromisoformat(day)
+    first = date.fromisoformat(min(by_day))
+    days = []
+    while cursor > first and len(days) < HISTORY_DAYS:
+        cursor -= timedelta(days=1)
+        if cursor.weekday() < 5:
+            days.append(cursor.isoformat())
+    return days[::-1]
+
+
+def empty_day(day, source="real"):
+    """空槽不产生 0 级或日变动，也不会跨过缺口计算相邻日变化。"""
+    return dict(as_of=day, data_id=None, source=source, previous_trading_day=None, grid={},
+                rr=None, spread=None, curvature=_feature(), concentration=_feature())
+
+
+def _iv_deviation(day, past):
+    best = _feature()
+    valid_nodes = 0
+    past = past[-IV_WINDOW:]
+    for key, (iv, contracts) in day["grid"].items():
+        observed = [d["grid"][key][0] for d in past if key in d["grid"] and _positive(d["grid"][key][0])]
+        if len(observed) < IV_MIN_OBS or not _positive(iv):
+            continue
+        center = median(observed)
+        mad = median(abs(x - center) for x in observed)
+        if mad == 0:
+            continue
+        z = (iv - center) / (1.4826 * mad)
+        valid_nodes += 1
+        if best["value"] is None or abs(z) > abs(best["value"]):
+            best = _feature(z, "above" if z >= 0 else "below", {
+                "tenor_days": key[0], "node": key[1], "iv": iv, "median": center, "mad": mad,
+                "grid_observations": len(observed), "contracts": contracts})
+    best["valid_grid_nodes"] = valid_nodes
+    return best
+
+
+def _rank(value, observations, *, magnitude=False):
+    observations = observations[-WINDOW:]
+    valid = [abs(v) if magnitude else v for v in observations if _number(v)]
+    if not _number(value) or len(observations) != WINDOW or len(valid) < MIN_OBS:
+        return None, len(valid)
+    reference = abs(value) if magnitude else value
+    # 严格低于当前强度的历史占比。并列值本身不会把平稳序列推成高等级。
+    rank = sum(v < reference for v in valid) / len(valid)
+    return rank, len(valid)
+
+
+def _score(day, past, earlier):
+    past, earlier = past[-WINDOW:], earlier[-WINDOW:]
+    if len(past) != len(earlier):
+        raise ValueError("历史截面与指标时间轴长度不一致")
+    term, rr = _term_and_rr(day, past[-1] if past else None)
+    features = {"iv_deviation": _iv_deviation(day, past), "rr25_change": rr,
+                "term_spread": term, "curvature": dict(day["curvature"]),
+                "concentration": dict(day["concentration"])}
+    flags = ["incomplete_500_day_window"] if len(earlier) < WINDOW else []
+    for name, item in features.items():
+        history_values = [e["features"][name]["value"] for e in earlier]
+        rank, count = _rank(item["value"], history_values, magnitude=name in {"iv_deviation", "rr25_change"})
+        if name == "term_spread" and item["value"] is not None:
+            # 主值为短减长；倒挂看上尾，斜率突变看同一序列单日变化的双尾。
+            rank = (rank if item["value"] > 0 else 0.0) if rank is not None else None
+            change_rank, change_count = _rank(term["change"], [e["features"][name]["change"]
+                                              for e in earlier], magnitude=True)
+            term["inversion_percentile"], term["change_percentile"] = rank, change_rank
+            term["inversion_baseline_count"] = count
+            term["change_baseline_count"] = change_count
+            term["ranking_basis"] = "spread" if rank is not None else None
+            if change_rank is not None and (rank is None or change_rank > rank):
+                rank, count = change_rank, change_count
+                term["ranking_basis"] = "change"
+                term["direction"] = "slope_rise" if term["change"] > 0 else "slope_fall"
+        item.update(unit=UNIT[name], percentile=rank, baseline_count=count)
+        item["level"] = sum(rank >= cut for cut in LEVEL_CUTS) if rank is not None else None
+        if item["value"] is None or rank is None:
+            flags.append(("missing_" if item["value"] is None else "insufficient_baseline_") + name)
+    valid = [item["level"] for item in features.values() if item["level"] is not None]
+    level = max(valid) if len(valid) == len(FEATURES) else None
+    triggers = [k for k, v in features.items() if level and v["level"] == level]
+    return {"as_of": day["as_of"], "data_id": day["data_id"], "source": day["source"],
+            "alert_level": level, "features": features, "triggers": triggers, "quality_flags": flags,
+            "baseline": {"start": past[0]["as_of"] if past else None,
+                         "end": past[-1]["as_of"] if past else None, "count": len(past),
+                         "iv_start": past[-IV_WINDOW:][0]["as_of"] if past else None,
+                         "iv_count": min(len(past), IV_WINDOW)}}
+
+
+snapshot, history, *, mode="comprehensive", include_observations=False):
+    """只使用同标的、同来源、分析日前的截面。历史事件与分析日均按各自可见数据分级。"""
+    history_by_date = {}
+    for s in history:
+        if (s["source"] == snapshot["source"] and s["underlying"] == snapshot["underlying"]
+                and s["as_of"] < snapshot["as_of"]):
+            history_by_date.setdefault(s["as_of"], s)
+    dates = history_slots(snapshot, history_by_date)
+    all_days = [_day(history_by_date[t]) if t in history_by_date else empty_day(t, snapshot["source"])
+                for t in dates] + [_day(snapshot)]
+    events = []
+    for i, current in enumerate(all_days):
+        start = max(0, i - WINDOW)
+        events.append(_score(current, all_days[start:i], events[start:i]))
+    report = events[-1]
+    if include_observations:
+        report["_baseline_events"] = events[-WINDOW-1:-1]
+    report.update(rule_version=RULE_VERSION, mode=mode, portfolio=_portfolio(snapshot),
+                  calibration={"window": WINDOW, "min_observations": MIN_OBS, "percentiles": list(LEVEL_CUTS),
+                               "iv_window": IV_WINDOW, "iv_min_observations": IV_MIN_OBS,
+                               "full_window_required": True, "rank_comparison": "<",
+                               "tenors_days": list(TENORS), "mad_scale": 1.4826,
+                               "concentration_bins": "≤45D / 46–90D / >90D，按 K/S 以 0.97、1.03 分桶",
+                               "concentration_basis": "未过期的标准 M 合约（含到期日）每份等权；分别按 |Gamma|、|Vega| 求桶占比，取两者峰值。这是合约敏感度分布，不代表市场实际持仓敞口。"},
+                  _history_events=events[-EVENT_DAYS-1:-1])
+    return report
+def history_for(snapshot: dict):
+    """优先使用模拟场景指定的基线；真实历史在本次评估时固定为输入引用。"""
+    from riskapp.quant import history_slots
+    if snapshot["source"] == "simulated":
+        refs = snapshot.get("history_ids", [])
+    else:
+        by_day = {s["as_of"]: s["data_id"] for s in list_snapshots(source="real") if s["as_of"] < snapshot["as_of"]}
+        refs = [by_day[day] for day in history_slots(snapshot, by_day) if day in by_day]
+    result = [load_snapshot(ref) for ref in refs]
+    if any(s["source"] != snapshot["source"] or s["as_of"] >= snapshot["as_of"] for s in result):
+        raise GatewayError("基线包含分析日之后、当日或来源不一致的数据")
+    if len({s["as_of"] for s in result}) != len(result):
+        raise GatewayError("单个基线含重复交易日")
+    return result
+
+
+def assess_market(request):
+    from riskapp.quant import assess, history_slots
+
+    if set(request.arguments) - {"mode"} or request.arguments.get("mode", "comprehensive") not in {
+        "comprehensive","surface","portfolio","report"}:
+        raise GatewayError("Risk 分析模式无效")
+    if not request.data_id:
+        raise GatewayError("Risk 缺少本次任务的快照引用")
+    snap = load_snapshot(request.data_id)
+    if snap["as_of"] != request.as_of.isoformat() or snap["source"] != request.source:
+        raise GatewayError("Risk 快照与请求不一致")
+    history = history_for(snap)
+    risk = assess(snap, history, mode=request.arguments.get("mode","comprehensive"))
+    events = risk.pop("_history_events", [])
+    grade = risk["alert_level"]
+    summary = f"市场预警等级为 {grade} 级。" if grade is not None else "关键指标或历史基线不足，正式等级留空。"
+    record = {**risk, "summary": summary, "trace_id": request.trace_id, "data_id": request.data_id,
+              "as_of": snap["as_of"], "source": snap["source"], "provider": snap["provider"]}
+    by_day = {s["as_of"]: s["data_id"] for s in history}
+    days = history_slots(snap, by_day)
+    ref = store_assessment({**record, "history_ids": [by_day.get(day) for day in days],
+                            "history_days": days, "history_events": events})
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary=summary, alert_level=grade,
+                         quality_flags=risk["quality_flags"], payload={**record, "evidence_ref":ref})
+
+
+    for day in [*warmup, *days]:
+        if day in selected:
+            snap = load_snapshot(selected[day])
+            if snap["as_of"] != day or snap["source"] != "real" or snap["underlying"] != "510050":
+                raise ValueError("研究快照来源或日期错误")
+            today = _day(snap)
+        else:
+            today = empty_day(day)
+        event = _score(today, list(previous), list(events))
+        previous.append(today)
+        events.append(event)
+        if day < FIRST:
+            continue
+        study_events.append({k: event[k] for k in ("as_of", "alert_level", "triggers")})
+        if day not in selected:
+            event["quality_flags"] = ["missing_snapshot"]
+        feats = event["features"]
+        flags.update(event["quality_flags"])
+        for f in FEATURES:
+            value_counts[f] += feats[f]["value"] is not None
+            rank_counts[f] += feats[f]["level"] is not None
+
+E3 tests/test_quant.py 边界实证
+    def test_iv_60_days_node_specific_39_40_and_mad(self):
+        def point(v):
+            return (v, ["id"])
+        today = {"grid": {(30, "atm"): point(.2), (60, "atm"): point(.9)}}
+        # 窗口外的极值不能进入中位数；60D 节点全相等，MAD 为零。
+        hist = [{"grid": {(30, "atm"): point(3), (60, "atm"): point(2)}}]
+        hist += [{"grid": {(60, "atm"): point(.1)}} for _ in range(60)]
+        for i in range(39):
+            hist[-i-1]["grid"][(30, "atm")] = point(.1 + i * .001)
+        self.assertIsNone(_iv_deviation(today, hist)["value"])
+        hist[-40]["grid"][(30, "atm")] = point(.139)
+        feature = _iv_deviation(today, hist)
+        self.assertEqual(feature["valid_grid_nodes"], 1)
+        self.assertEqual(feature["location"]["grid_observations"], 40)
+        self.assertAlmostEqual(feature["location"]["median"], .1195)
+        self.assertAlmostEqual(feature["location"]["mad"], .01)
+        self.assertAlmostEqual(feature["value"], (.2 - .1195) / (.01 * 1.4826))
+
+    def test_499_500_slots_and_249_250_observations(self):
+        self.assertEqual(_rank(1., [0.]*499), (None, 499))
+        self.assertEqual(_rank(1., [0.]*250+[None]*251), (None, 249))
+        self.assertEqual(_rank(1., [0.]*250+[None]*250), (1., 250))
+        self.assertEqual(_rank(1., [1.]*499+[1. - 1e-13]), (.002, 500))
+        earlier = assess(self.today, self.history[-499:])
+        latest = assess(self.today, self.history[-500:])
+        self.assertIsNone(earlier["alert_level"])
+        self.assertTrue(all(v["percentile"] is None for v in earlier["features"].values()))
+        self.assertIsNotNone(latest["alert_level"])
+        self.assertEqual(latest["baseline"]["count"], 500)
+        self.assertEqual(latest["baseline"]["iv_count"], 60)
+        self.assertEqual(latest["baseline"]["start"], self.history[-500]["as_of"])
+        self.assertEqual(latest["baseline"]["iv_start"], self.history[-60]["as_of"])
+
+    def test_exact_thresholds_and_term_series_counts(self):
+        past = [_day(d) for d in self.history[-500:]]
+        today = _day(self.today)
+        today["spread"] = .01
+        today["curvature"]["value"] = .5
+        for below, expected in ((449, 0), (450, 1), (474, 1), (475, 2), (494, 2), (495, 3)):
+            events = [{"features": {f: {"value": 0 if i < below else .5, "change": None}
+                                    for f in FEATURES}} for i in range(500)]
+            for i in range(500):
+                term = events[i]["features"]["term_spread"]
+                term["value"] = 0 if i < 250 else None
+                term["change"] = 0 if i < 249 else None
+            output = _score(today, past, events)["features"]
+            self.assertEqual(output["curvature"]["level"], expected)
+            self.assertEqual(output["term_spread"]["ranking_basis"], "spread")
+            self.assertIsNone(output["term_spread"]["change_percentile"])
+            self.assertEqual(output["term_spread"]["change_baseline_count"], 249)
+            events[249]["features"]["term_spread"].update(change=0, value=None)
+            term = _score(today, past, events)["features"]["term_spread"]
+            self.assertEqual((term["ranking_basis"], term["baseline_count"]), ("change", 250))
+            self.assertIsNone(term["inversion_percentile"])
+
+    def test_missing_days_do_not_extend_slots_or_join_rr(self):
+        missing = self.history[-329]["as_of"]
+        report = assess(self.today, [d for d in self.history if d["as_of"] != missing],
+                        include_observations=True)
+        self.assertEqual(report["baseline"]["start"], self.history[-500]["as_of"])
+        self.assertEqual(report["features"]["concentration"]["baseline_count"], 499)
+        self.assertEqual(report["features"]["rr25_change"]["baseline_count"], 498)
+        self.assertIsNone(report["_baseline_events"][-329]["alert_level"])
+        self.assertIsNone(report["_baseline_events"][-328]["features"]["term_spread"]["change"])
+
+    def test_historical_values_do_not_change_with_future_inputs(self):
+        full = assess(self.today, self.history, include_observations=True)
+        for offset in (1, 99, 500):
+            old = assess(self.history[-offset], self.history[:-offset])
+            saved = full["_baseline_events"][-offset]
+            for name in FEATURES:
+                self.assertEqual(saved["features"][name]["value"], old["features"][name]["value"])
+            self.assertEqual(saved["features"]["term_spread"]["change"], old["features"]["term_spread"]["change"])
+
+test_499_500_slots_and_249_250_observations (tests.test_quant.QuantTests.test_499_500_slots_and_249_250_observations) ... ok
+test_concentration_and_portfolio (tests.test_quant.QuantTests.test_concentration_and_portfolio) ... ok
+test_curve_residual_and_term (tests.test_quant.QuantTests.test_curve_residual_and_term) ... ok
+test_equal_contract_weight_bucket_sum_expiry_day_and_adjustment (tests.test_quant.QuantTests.test_equal_contract_weight_bucket_sum_expiry_day_and_adjustment) ... ok
+test_exact_thresholds_and_term_series_counts (tests.test_quant.QuantTests.test_exact_thresholds_and_term_series_counts) ... ok
+test_historical_values_do_not_change_with_future_inputs (tests.test_quant.QuantTests.test_historical_values_do_not_change_with_future_inputs) ... ok
+test_iv_60_days_node_specific_39_40_and_mad (tests.test_quant.QuantTests.test_iv_60_days_node_specific_39_40_and_mad) ... ok
+test_mad_zero_gap_and_sparse_grid (tests.test_quant.QuantTests.test_mad_zero_gap_and_sparse_grid) ... ok
+test_missing_core_no_fake_grade_and_no_lookahead (tests.test_quant.QuantTests.test_missing_core_no_fake_grade_and_no_lookahead) ... ok
+test_missing_days_do_not_extend_slots_or_join_rr (tests.test_quant.QuantTests.test_missing_days_do_not_extend_slots_or_join_rr) ... ok
+test_one_missing_metric_masks_three_level_wing (tests.test_quant.QuantTests.test_one_missing_metric_masks_three_level_wing) ... ok
+test_rr25_interpolates_delta_then_constant_30_day_tenor (tests.test_quant.QuantTests.test_rr25_interpolates_delta_then_constant_30_day_tenor) ... ok
+test_wing_mirrors_and_all_tied_triggers (tests.test_quant.QuantTests.test_wing_mirrors_and_all_tied_triggers) ... ok
+应有 3，已复用 1，缺日 2
+源端连续失败或恢复探测未通过，停止派发；2022-01-05 OSError
+本轮已尝试 1，已有快照 1，已记录失败 1
+test_failed_recovery_probe_stops_before_next_day_and_preserves_existing (tests.test_coverage.StudyCoverageTests.test_failed_recovery_probe_stops_before_next_day_and_preserves_existing) ... ok
+test_unrated_interrupts_runs_and_ties_do_not_duplicate_days (tests.test_coverage.StudyCoverageTests.test_unrated_interrupts_runs_and_ties_do_not_duplicate_days) ... ok
+test_version_and_source_filter_and_missing_day (tests.test_coverage.StudyCoverageTests.test_version_and_source_filter_and_missing_day) ... ok
+test_adjustment_uses_historical_name_and_preserves_missing (tests.test_market.MarketTests.test_adjustment_uses_historical_name_and_preserves_missing) ... ok
+test_expiry_beyond_calendar_uses_only_valid_provider_result (tests.test_market.MarketTests.test_expiry_beyond_calendar_uses_only_valid_provider_result) ... ok
+test_expiry_mismatched_month_and_missing_provider_value_return_null (tests.test_market.MarketTests.test_expiry_mismatched_month_and_missing_provider_value_return_null) ... ok
+test_expiry_rolls_to_first_trading_day (tests.test_market.MarketTests.test_expiry_rolls_to_first_trading_day) ... ok
+test_expiry_ssl_error_returns_null_date_and_basis (tests.test_market.MarketTests.test_expiry_ssl_error_returns_null_date_and_basis) ... ok
+test_snapshot_ids_integrity_and_filter (tests.test_market.MarketTests.test_snapshot_ids_integrity_and_filter) ... ok
+test_case_status_agrees_with_evidence_and_grade (tests.test_cases_report.CasesAndReportsTests.test_case_status_agrees_with_evidence_and_grade) ... ok
+test_case_ties_multiple_triggers_weekend_merge_and_cap (tests.test_cases_report.CasesAndReportsTests.test_case_ties_multiple_triggers_weekend_merge_and_cap) ... ok
+test_cases_filter_merge_rank_and_cap (tests.test_cases_report.CasesAndReportsTests.test_cases_filter_merge_rank_and_cap) ... ok
+test_foreign_trace_or_changed_reference_is_rejected (tests.test_cases_report.CasesAndReportsTests.test_foreign_trace_or_changed_reference_is_rejected) ... ok
+test_future_same_day_and_foreign_source_cannot_affect_grade (tests.test_cases_report.CasesAndReportsTests.test_future_same_day_and_foreign_source_cannot_affect_grade) ... ok
+test_historical_event_replays_at_its_own_date (tests.test_cases_report.CasesAndReportsTests.test_historical_event_replays_at_its_own_date) ... ok
+test_no_match_outage_and_unrequested_report (tests.test_cases_report.CasesAndReportsTests.test_no_match_outage_and_unrequested_report) ... ok
+test_scenarios_and_report_files (tests.test_cases_report.CasesAndReportsTests.test_scenarios_and_report_files) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 55.373s
+
+OK
+
+E4 真实历史，旧 var/study/ 全部保留，新 var/study_v4/。实测 AKShare 2019-05-07 的 510050 合约风险 168 条；补取同接口日截面、相同不复权价格和交易日历，按新日历向前650日=90案例期+500分位+60节点预热。
+{"start":"2019-05-07","end":"2021-12-31","expected":650,"covered":650,"contracts":86060,"sources":["AKShare 1.20.76 option_risk_indicator_sse"],"spot_source":"AKShare stock_zh_a_hist_tx，sh510050 日线，不复权","missing":[]}
+{"expected_days":1188,"covered_days":1188,"contracts":154334,"spot_available_days":1188,"missing_days":[]}
+{"rule_version":"50etf-daily-v4","expected_days":1188,"rated_days":897,"unrated_days":291,"grades":{"0":607,"1":136,"2":124,"3":30,"None":291},"share_all":{"0":0.5109427609427609,"1":0.11447811447811448,"2":0.10437710437710437,"3":0.025252525252525252,"None":0.24494949494949494},"alert_days":290,"alerts_per_rated":0.3232998885172798,"trigger_days":{"iv_deviation":65,"rr25_change":79,"term_spread":100,"curvature":51,"concentration":63},"trigger_share_of_alerts":{"iv_deviation":0.22413793103448276,"rr25_change":0.27241379310344827,"term_spread":0.3448275862068966,"curvature":0.17586206896551723,"concentration":0.21724137931034482},"multiple_days":57,"joint_triggers":{"rr25_change+term_spread":14,"iv_deviation+term_spread":13,"iv_deviation+rr25_change+term_spread+curvature":1,"term_spread+curvature":3,"curvature+concentration":7,"iv_deviation+rr25_change":7,"rr25_change+curvature+concentration":1,"term_spread+concentration":1,"iv_deviation+curvature":1,"iv_deviation+rr25_change+term_spread":3,"iv_deviation+term_spread+curvature":2,"rr25_change+curvature":1,"rr25_change+concentration":1,"iv_deviation+rr25_change+concentration":1,"iv_deviation+rr25_change+curvature+concentration":1},"alert_run_count":149,"run_length_counts":{"2":41,"1":79,"5":5,"4":3,"3":16,"7":1,"11":2,"6":1,"9":1},"longest_alert_run":11,"warmup":{"expected":650,"covered":650},"calibration":{"iv_window":60,"iv_min_obs":40,"window":500,"min_obs":250},"quality_flag_days":{"missing_rr25_change":288,"missing_term_spread":78},"feature_value_days":{"iv_deviation":1188,"rr25_change":900,"term_spread":1110,"curvature":1188,"concentration":1188},"feature_graded_days":{"iv_deviation":1188,"rr25_change":900,"term_spread":1110,"curvature":1188,"concentration":1188},"concentration_sample":{"total":154334,"standard":121620,"adjusted_excluded":32714,"expired_excluded":0,"valid_standard":121620,"expiry_day_included":0}}
+# 50ETF 期权预警全样本复核
+
+研究期为 2022 年 1 月至 2026 年 11 月，共 1,188 个交易日。其中 897 日有正式等级，291 日证据不足。可评级日中 290 日触发预警，占 32.33%。
+
+规则版本为 `50etf-daily-v4`。预热期为 2019-05-07 至 2021-12-31，使用 650/650 个交易日、86,060 条同源 50ETF 期权合约记录。预热数据仅供节点基线、历史分位和90个交易日的案例检索使用，未计入研究期统计。
+
+## 综合预警等级
+
+| 等级 | 交易日 | 占研究期比重 |
+|---|---:|---:|
+| 0 级 | 607 | 51.09% |
+| 1 级 | 136 | 11.45% |
+| 2 级 | 124 | 10.44% |
+| 3 级 | 30 | 2.53% |
+| 不可评级 | 291 | 24.49% |
+
+全期预警共 149 段，最长连续 11 个交易日，对应 2023-08-07 至 2023-08-21、 2024-10-29 至 2024-11-12。0 级及不可评级日均中断连续预警。
+
+## 预警触发项
+
+| 指标 | 参与触发天数 | 占预警日比重 |
+|---|---:|---:|
+| IV 历史偏离 | 65 | 22.41% |
+| RR25 偏斜变化 | 79 | 27.24% |
+| 期限结构 | 100 | 34.48% |
+| 局部曲率 | 51 | 17.59% |
+| Gamma／Vega 截面集中度 | 63 | 21.72% |
+
+其中 57 日存在并列触发，表中占比可合计超过 100%。
+
+## 原案例重评与展示日期
+
+| 原日期 | 原主因 | 新等级 | 新触发项 | 展示日期 | 展示日等级 |
+|---|---|---:|---|---|---:|
+| 2022-05-06 | RR25 偏斜变化 | 2 | RR25 偏斜变化 | 2022-05-06 | 2 |
+| 2022-06-06 | 期限结构 | 0 | 无 | 2023-08-21 | 3 |
+
+原主因仍参与正式触发时保留原案例。否则在两例之后选择首个同主因的 3 级交易日，两个样本不重复。
+
+### 2022-05-06　RR25 偏斜变化
+
+30 天 RR25 日变化为 -2.82528 个 IV 百分点。定级序列历史分位为 95.25%。此前 500 个交易日为 2020-04-10 至 2022-05-05，有效观测 379 个。当日触发项为RR25 偏斜变化。
+
+### 2023-08-21　期限结构
+
+30 天减 60 天平值 IV 利差为 +1.99820 个 IV 百分点。定级序列历史分位为 99.15%。此前 500 个交易日为 2021-07-29 至 2023-08-18，有效观测 471 个。当日触发项为期限结构。
+
+## 计算与证据
+
+- 各节点使用此前 60 个交易日内的有效观测计算中位数及 MAD，少于 40 个或 MAD 为零时排除该节点。保留绝对稳健 Z 值最大的节点。
+- 分位仅比较此前完整 500 个交易日，每个定级序列至少 250 个有效值，分子仅计严格小于当前强度的历史值。期限结构选倒挂与利差日变化两者中较高的有效分位。
+- 五个指标全部有等级时取最高值，90%、95%、99% 是单项分级阈值。综合 3 级的实际频率受多项指标共同影响，不能直接按 1% 推算。
+- 数据来源为 AKShare 上交所合约风险截面、腾讯未复权标的收盘价和新浪交易日历。Gamma/Vega 集中度反映标准合约敏感度分布，不代表实际市场持仓。
+- [逐日分级](features.csv) · [统计与质量标记](features.json) · [连续预警区间](alert_runs.json) · [原样本重评](original_cases.json) · [展示案例](cases.json) · [复核记录](audit.json)
+E5 单日复算对齐全样本；冻结原案例与展示日期分别重评，核对完整结果。独立校验复用 _day 当日节点、曲率和集中度，重新建立历史序列，以排序及二分法逐日核对每个指标的有效数量、分位和等级，核对全部正式等级和并列触发。
+def verify_percentiles(calendar, refs):
+    """仅共用当日截面节点。用排序后二分定位重建全部分位、等级与并列触发。"""
+    with (study_dir() / "features.csv").open(encoding="utf-8", newline="") as stream:
+        by_day = {r["day"]: r for r in csv.DictReader(stream)}
+    history, measures = [], {k: [] for k in (*FEATURES, "term_delta")}
+    checks = 0
+    histogram = Counter()
+    for i, day in enumerate(calendar):
+        current = _day(load_snapshot(refs[day])) if day in refs else empty_day(day)
+        previous = history[-1] if history else None
+        nodes = []
+        for key, (value, _) in current["grid"].items():
+            series = [s["grid"][key][0] for s in history[-60:] if key in s["grid"]]
+            if len(series) < 40:
+                continue
+            mid = median(series)
+            mad = median([abs(mid - x) for x in series])
+            if mad:
+                nodes.append(abs(value - mid) / (1.4826 * mad))
+
+        def change(name):
+            if previous and previous[name] is not None and current[name] is not None:
+                return abs(current[name] - previous[name])
+            return None
+
+        values = {"iv_deviation": max(nodes, default=None), "rr25_change": change("rr"),
+                  "term_spread": current["spread"], "term_delta": change("spread"),
+                  "curvature": current["curvature"]["value"],
+                  "concentration": current["concentration"]["value"]}
+        if day >= FIRST:
+            row = by_day[day]
+            assert row["data_id"] == refs.get(day, "")
+            assert row["window_start"] == calendar[i - 500] and row["window_end"] == calendar[i - 1]
+            assert row["window_days"] == "500" and row["iv_start"] == calendar[i - 60]
+            scores = {}
+            counts = {}
+            for k, v in values.items():
+                sorted_values = sorted(x for x in measures[k][-500:] if x is not None)
+                n = counts[k] = len(sorted_values)
+                score = None if v is None or n < 250 else bisect_left(sorted_values, v) / n
+                if k == "term_spread" and score is not None and v <= 0:
+                    score = 0.
+                scores[k] = score
+            delta = scores.pop("term_delta")
+            if delta is not None and (scores["term_spread"] is None or scores["term_spread"] < delta):
+                scores["term_spread"] = delta
+                counts["term_spread"] = counts["term_delta"]
+            levels = {}
+            for k, p in scores.items():
+                expected = None if p is None else 3 if p >= .99 else 2 if p >= .95 else 1 if p >= .90 else 0
+                levels[k] = expected
+                assert row[k+"_rank"] == ("" if p is None else str(p)), (day, k, row[k+"_rank"], p)
+                assert row[k+"_level"] == ("" if expected is None else str(expected)), (day, k)
+                assert int(row[k+"_count"]) == counts[k], (day, k, "有效数不符")
+                checks += 1
+            grade = max(levels.values()) if None not in levels.values() else None
+            histogram[str(grade)] += 1
+            expected_triggers = [k for k in FEATURES if grade and levels[k] == grade]
+            assert row["level"] == ("" if grade is None else str(grade)) and row["triggers"] == ",".join(expected_triggers)
+        for k, v in values.items():
+            measures[k].append(v)
+        history.append(current)
+    assert read("features.json")["grades"] == dict(histogram)
+    return checks
+
+
+
+    days, calendar = study_days(), available_calendar()
+    refs = selected_refs(include_warmup=True)
+    assert list(calendar[-len(days):]) == days and len(calendar) - len(days) == 650
+    assert read("warmup.json")["refs"] == {d: key for d, key in refs.items() if d < FIRST}
+    coverage(days, refs, {})
+    count = audit_coverage()
+    summary = feature_coverage(days, refs)
+    print(json.dumps(summary, ensure_ascii=False), flush=True)
+    old, new = evaluate_cases(refs)
+    verify_cases()
+    with (study_dir() / "features.csv").open(encoding="utf-8", newline="") as f:
+        by_day = {r["day"]: r for r in csv.DictReader(f)}
+    for case in [*old, *new]:
+        r = by_day[case["as_of"]]
+        assert r["level"] == ("" if case["alert_level"] is None else str(case["alert_level"]))
+        assert r["triggers"] == ",".join(case["triggers"])
+        assert len(case["baseline_observations"]) == 500
+        assert all(s["as_of"] < case["as_of"] for s in case["history_inputs"])
+    checked = verify_percentiles(calendar, refs)
+    files = ["features.csv", "features.json", "warmup.json", "history_calendar.json", "coverage.csv",
+             "original_cases.json", "cases.json", "alert_runs.json"]
+    audit = {"rule_version": RULE_VERSION, "days": len(days), "contracts": count["contracts"],
+             "day_feature_checks": checked, "frozen_replays": 4,
+             "sha256": {f: hashlib.sha256((study_dir() / f).read_bytes()).hexdigest() for f in files}}
+    write_json(study_dir() / "audit.json", audit)
+    analysis_notes(summary, old, new)
+    print(json.dumps(audit, ensure_ascii=False), flush=True)
+
+
+if __name__ == "__main__":
+    main()
+
+, "iv_min_obs": 40, "window": 500, "min_obs": 250}, "quality_flag_days": {"missing_rr25_change": 288, "missing_term_spread": 78}, "feature_value_days": {"iv_deviation": 1188, "rr25_change": 900, "term_spread": 1110, "curvature": 1188, "concentration": 1188}, "feature_graded_days": {"iv_deviation": 1188, "rr25_change": 900, "term_spread": 1110, "curvature": 1188, "concentration": 1188}, "concentration_sample": {"total": 154334, "standard": 121620, "adjusted_excluded": 32714, "expired_excluded": 0, "valid_standard": 121620, "expiry_day_included": 0}}
+original_cases.json 2022-05-06 逐字段相符，正式等级=2，触发项=['rr25_change']
+original_cases.json 2022-06-06 逐字段相符，正式等级=0，触发项=[]
+cases.json 2022-05-06 逐字段相符，正式等级=2，触发项=['rr25_change']
+cases.json 2023-08-21 逐字段相符，正式等级=3，触发项=['term_spread']
+{"rule_version": "50etf-daily-v4", "days": 1188, "contracts": 154334, "day_feature_checks": 5940, "frozen_replays": 4, "sha256": {"features.csv": "92c908fbe1ec361da7ee3fc7755d7ede0927d14ed673f3887d28bdfd54d47062", "features.json": "a1703ed33f8a246353cccad4139442df57686a80e08c06606ebec2c734804194", "warmup.json": "529163f20c59ab27f629b8a0a0b14ca56fdebfd40c171f4be06f5fcedd30b5c9", "history_calendar.json": "9ea1259da3ba050eded23c9fad04eb6a3f7c1d610c8e9dd01d00848b9487cd4a", "coverage.csv": "18c5726e09f68860ffa8de57cc963c7dd02aecc52fb8f3a8891fe3c17d61c826", "original_cases.json": "a4c7ad3cb5af96a1bcdfbf855f1c436052ef8a90adae99be082ace6596c24ffd", "cases.json": "c66346b71d69cc091f0ef0710e2e9cd921a93c6475184f163555d1a8c4b3941e", "alert_runs.json": "a5e01beeba99d14554035cf4dbfd4a2f3f4111319627cf5531ed429a4d9dfb3d"}}
+
+original_cases.json {"as_of":"2022-05-06","data_id":"mkt-real-20220506-1a580b6de52bdb83a5156bd6a924af6727f1216224be7b13ef78c5ceaf9ee2ef","baseline":{"start":"2020-04-10","end":"2022-05-05","count":500,"iv_start":"2022-01-28","iv_count":60},"triggers":["rr25_change"],"quality_flags":[],"indicator":"rr25_change","alert_level":2,"formal_event":true,"missing_history_days":[],"features":{"iv_deviation":{"value":1.0704884626962483,"baseline_count":500,"percentile":0.264,"level":0,"direction":"above"},"rr25_change":{"value":-0.028252806589832036,"baseline_count":379,"percentile":0.9525065963060686,"level":2,"direction":"put_wing"},"term_spread":{"value":0.0022131632653061284,"baseline_count":457,"percentile":0.838074398249453,"level":0,"direction":"slope_rise"},"curvature":{"value":0.027848484848484734,"baseline_count":500,"percentile":0.432,"level":0,"direction":"bump"},"concentration":{"value":0.37648848767623494,"baseline_count":500,"percentile":0.764,"level":0,"direction":"high"}},"history":650,"observations":500}
+original_cases.json {"as_of":"2022-06-06","data_id":"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","baseline":{"start":"2020-05-13","end":"2022-06-02","count":500,"iv_start":"2022-03-04","iv_count":60},"triggers":[],"quality_flags":[],"indicator":"term_spread","alert_level":0,"formal_event":false,"missing_history_days":[],"features":{"iv_deviation":{"value":-0.5928620455609642,"baseline_count":500,"percentile":0.072,"level":0,"direction":"below"},"rr25_change":{"value":0.006138183719322149,"baseline_count":385,"percentile":0.44675324675324674,"level":0,"direction":"call_wing"},"term_spread":{"value":0.0003085714285714358,"baseline_count":463,"percentile":0.896328293736501,"level":0,"direction":"slope_rise"},"curvature":{"value":0.05722000000000016,"baseline_count":500,"percentile":0.728,"level":0,"direction":"bump"},"concentration":{"value":0.287995240928019,"baseline_count":500,"percentile":0.266,"level":0,"direction":"high"}},"history":650,"observations":500}
+cases.json {"as_of":"2022-05-06","data_id":"mkt-real-20220506-1a580b6de52bdb83a5156bd6a924af6727f1216224be7b13ef78c5ceaf9ee2ef","baseline":{"start":"2020-04-10","end":"2022-05-05","count":500,"iv_start":"2022-01-28","iv_count":60},"triggers":["rr25_change"],"quality_flags":[],"indicator":"rr25_change","alert_level":2,"formal_event":true,"missing_history_days":[],"features":{"iv_deviation":{"value":1.0704884626962483,"baseline_count":500,"percentile":0.264,"level":0,"direction":"above"},"rr25_change":{"value":-0.028252806589832036,"baseline_count":379,"percentile":0.9525065963060686,"level":2,"direction":"put_wing"},"term_spread":{"value":0.0022131632653061284,"baseline_count":457,"percentile":0.838074398249453,"level":0,"direction":"slope_rise"},"curvature":{"value":0.027848484848484734,"baseline_count":500,"percentile":0.432,"level":0,"direction":"bump"},"concentration":{"value":0.37648848767623494,"baseline_count":500,"percentile":0.764,"level":0,"direction":"high"}},"history":650,"observations":500}
+cases.json {"as_of":"2023-08-21","data_id":"mkt-real-20230821-13842634af8cb8e9a0a0c9157cfce24ed641b369256e8cde5cbe60681f2e878e","baseline":{"start":"2021-07-29","end":"2023-08-18","count":500,"iv_start":"2023-05-25","iv_count":60},"triggers":["term_spread"],"quality_flags":[],"indicator":"term_spread","alert_level":3,"formal_event":true,"missing_history_days":[],"features":{"iv_deviation":{"value":5.422158217020857,"baseline_count":500,"percentile":0.974,"level":2,"direction":"above"},"rr25_change":{"value":-0.003133145412374444,"baseline_count":409,"percentile":0.3374083129584352,"level":0,"direction":"put_wing"},"term_spread":{"value":0.019982000000000055,"baseline_count":471,"percentile":0.9915074309978769,"level":3,"direction":"inverted"},"curvature":{"value":0.11550000000000005,"baseline_count":500,"percentile":0.842,"level":0,"direction":"bump"},"concentration":{"value":0.4373011164446362,"baseline_count":500,"percentile":0.978,"level":2,"direction":"high"}},"history":650,"observations":500}
+E6 真实网页 2026-11-27，var/checks/m-web-v2；仅本地网页文本记录
+{"as_of":"2026-11-27","status":"completed","source":"real","tools":[{"service":"market","tool":"market__get_iv_surface","status":"ok","event_id":21,"data_id":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","summary":"读取 50ETF 期权合约 92 条。"},{"service":"risk","tool":"risk__assess_market","status":"ok","event_id":37,"data_id":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","summary":"市场预警等级为 3 级。"},{"service":"case","tool":"case__search_cases","status":"ok","event_id":41,"data_id":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","summary":"匹配历史事件 1 个。"},{"service":"report","tool":"report__save_report","status":"ok","event_id":56,"data_id":"mkt-real-20261127-4c174b2855670718c93e8399f3984667a318754438ee86b4f8d6c5b122739641","summary":"已归档中文风险报告。"}],"triggers":["rr25_change"],"level":3,"case_count":1,"rule_version":"50etf-daily-v4","report_path":"reports/3a0b9392d88ba6d9cd9471c062357f4f98608c26b5f8b2db7067eb419d647868/report.json"}
+{"calibration":{"concentration_basis":"未过期的标准 M 合约（含到期日）每份等权；分别按 |Gamma|、|Vega| 求桶占比，取两者峰值。这是合约敏感度分布，不代表市场实际持仓敞口。","concentration_bins":"≤45D / 46–90D / >90D，按 K/S 以 0.97、1.03 分桶","full_window_required":true,"iv_min_observations":40,"iv_window":60,"mad_scale":1.4826,"min_observations":250,"percentiles":[0.9,0.95,0.99],"rank_comparison":"<","tenors_days":[30,60],"window":500},"baseline":{"count":500,"end":"2026-11-26","iv_count":60,"iv_start":"2026-08-27","start":"2024-11-06"}}
+{"narrative":"2026-11-27 真实市场截面，正式预警等级为3级。触发项为RR25 偏斜变化。RR25 偏斜变化为 +7.91979 个 IV 百分点，历史强度为第100百分位（偏向认购翼）。\n\n模型解读：RR25 偏斜变化偏向认购翼，表明认购侧隐含波动率相对认沽侧走强、波动率偏斜向认购翼倾斜，仅反映期权定价结构变化，不足以推断交易意图或后续走势。","page_matches_json_and_markdown":true,"page_errors":[]}
+保留的旧档案 var/reports/c083f50e…/report.json {"as_of":"2022-06-06","rule_version":"50etf-daily-v3","alert_level":3,"baseline":{"count":20,"end":"2022-06-02","start":"2022-05-06"}}
+# 曲面指标口径
+
+- IV 以同期限同节点此前 60 个交易日的中位数为中心。至少 40 个有效值且 MAD 非零时计算 (IV−中位数)/(1.4826×MAD)，选绝对值最大节点，保留符号。
+- 30 天 RR25 为 25 Delta 认购 IV 减去绝对 Delta 为 25% 的认沽 IV。日变化为正偏向认购翼，为负偏向认沽翼。IV 小数乘 100 换算为 IV 百分点。
+- 30 天与 60 天平值 IV 之差为正表示近端倒挂。水平倒挂上尾分位和利差日变化幅度分位分别检验，按较高的有效分位定级。利差上升和倒挂并不等价。
+- 局部曲率比较中间行权价与相邻两点插值得到的 IV。列明期限、行权价和凸起或下凹方向，避免跨过无效观测。所有历史比较仅使用当时可见信息。
+必须有完整的此前 500 个交易日，每个参与评级的序列至少有 250 个有效观测。分位按严格小于统计，90%、95%、99% 为分级下限。五项都有等级才取最高值。证据不足时保留单项并解释缺口。99% 不能推出综合三级预警的频率。
+E7 模拟场景独立教学工作日历，未与真实样本混用。清单新增 var/scenarios_v4.json，旧 scenarios.json 保留。var/T05_实测摘要_v4.json 的各场景重放结果
+normal {"rule_version":"50etf-daily-v4","history_count":650,"alert_level":0,"case_status":"no_alert","triggers":[],"identical_replay":true,"report_replay_equal":true}
+left {"rule_version":"50etf-daily-v4","history_count":650,"alert_level":3,"case_status":"matched","triggers":["iv_deviation","rr25_change","curvature"],"identical_replay":true,"report_replay_equal":true}
+term {"rule_version":"50etf-daily-v4","history_count":650,"alert_level":3,"case_status":"matched","triggers":["iv_deviation","term_spread"],"identical_replay":true,"report_replay_equal":true}
+right {"rule_version":"50etf-daily-v4","history_count":650,"alert_level":3,"case_status":"matched","triggers":["iv_deviation","rr25_change","curvature"],"identical_replay":true,"report_replay_equal":true}
+missing {"rule_version":"50etf-daily-v4","history_count":650,"alert_level":null,"case_status":"unevaluable","triggers":[],"identical_replay":true,"report_replay_equal":true}
+kink {"rule_version":"50etf-daily-v4","history_count":650,"alert_level":3,"case_status":"matched","triggers":["iv_deviation","term_spread","curvature"],"identical_replay":true,"report_replay_equal":true}
+concentrated {"rule_version":"50etf-daily-v4","history_count":650,"alert_level":3,"case_status":"no_match","triggers":["concentration"],"identical_replay":true,"report_replay_equal":true}

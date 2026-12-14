@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "e60d0c03-aae4-46c4-9649-49a944508ad0",
+  "status": "SUCCESS",
+  "response": "**M08 实施联调第 1 轮独立验收裁决**\n\n**总体裁决：待补证**\n本批已核实六进程真实联调、入口隔离、同源归档、缺失留空与防误用，未见阻断性功能缺陷（I2、I4 通过）；但因未附截图二进制且前端摘录与页面转录遗漏关键 DOM，**I1、I3 存在阻断性证据缺口**，补齐本地 UI/回放转录后即可复审。\n\n**I1 独立入口及隔离：待补证**\n- **依据**：`simulation.js`[102-128]、`app.js`[58-65] 与 `test_m08_routes.py` 证入口隔离且 `/api/samples` 不含模拟快照；E1 `实测.json` 证教学预算（10 万元、80% 提示/100% 超限）、第 5 腿改 1500 张转正常（+16,033.53 元）及恢复预设（-285,583.5 元）；预览与 88 条标准回归均无 `/api/tasks` 请求、不写快照、不调模型（88/88 通过、0 误报/漏报，预期扰动检出 9 失败）；E1 `check_m_ui.py`（17 项）、`check_m_replay.py`（5+20 条）、7 宽度无溢出及旧服务 404 提示证真实页与旧任务可用。\n- **阻断缺口**：缺模拟预览页**正常与场景曲线、冲击区域、逐腿风险**实证——`simulation.js` 漏摘[129-285]，E1 `实测.json` 仅录 `#sim-preview` 摘要且缺 `check_m08_ui.py` 源码，未见 `compareChart`、`#sim-surface`、`#sim-holdings` 的 DOM/数据转录。\n- **可选**：E1 `切换强度仍保留临时组合` 数值与改腿后一致（+16,033.53），缺中间强度 PnL 变化记录。\n- **修复与复测**：在 `check_m08_ui.py` 增采双曲线图例/点位、`#sim-surface`、`#sim-holdings` 及中间强度 PnL 断言，附脚本与 `simulation.js` 渲染段重跑（免调模型）。\n\n**I2 单次运行：通过**\n- **依据**：`simulation.js`[398-404]、`web_tasks.py`[117-122] 与 `test_m08_routes.py` 证冻结输入幂等且绑定 650 基线（E2 `strong`/`hedge` 同 `feature_hash`）；`submit.json` 证 `strong` 经 Edge 点击走 `preview→snapshot→tasks`（202），5 笔经 6 独立进程（`market/risk/case/report/gateway/web`）与真实 DeepSeek `deepseek-flash` 完成规划/解读（`hedge` 含意图识别）及 Skill 组合；`strong`/`hedge`/`real`（3 级）调四服务，`normal`（0 级）与 `missing`（留空）跳过 Case；`strong` 时间线、`missing` 落库 `partial`/`missing_concentration` 与 E3 `trace_id`/`data_id`/`evidence_ref` 追溯完整；`business_tools.py`[29-42]、`check_m08.py`[107-108] 与 E3 证模拟仅匹配 `<2026-11-13` 的 `mkt-simulated-*` 案例。\n- **阻断**：无。\n- **可选与复测**：E2 未对模拟 3 级任务做运行态故障注入（如 Case 离线，目前由 `executor.py`[340-358] 与 81 项单测间接覆盖），另 4 笔由 API 提交；可增测 1 笔 Case 离线异常时间线及 1 笔临时试算页内点击提交并核查 `/timeline`。\n\n**I3 标识、展示与口径：待补证**\n- **依据**：`risk_archive.py`[237-254]、`executor.py`[186-200] 与 `check_m08.py`[100-126] 证 JSON/MD/量化同源一致；JSON、MD、页面基础标识与下载头（`web_tasks.py`[184-187]、`test_m08_routes.py`[152-155] 验 `S09/P01` 双标）完备；E3 `strong` Markdown 完整呈现原因、位置、分区域与逐腿影响及预算；`missing` 等级与 Gamma 留空，保留可算 Vega（4,499.93）、损益（-5,087.01）与曲面单项异常（`R81` 通过）；`hedge` 标 `custom=true/check=null` 不计入标准回归。\n- **阻断缺口**：E2 `replay.json`（`check_m08.py`[52-53]）仅录 `triggers` 与折叠态 `#sim-impact`，**未转录结果页异常位置、指标/解释正文及展开后的逐腿明细与分区域归因表**（`legs`/`buckets` 代码亦缺）。\n- **可选**：① `check_m08.py`[124] 未对 `missing` 实测下载头断言 `【降级数据】`（真实降级下载名亦未带降级标）；② E3 `strong` Markdown `指标明细` 的 `位置` 直接输出英文 JSON 字典、Gamma/Vega 用科学计数法（`-1.58713e+07`）；③ 页面 `临时副本` 与报告 `临时试算` 措辞略异。\n- **修复与复测**：扩展 `check_m08.py` 展开 `#sim-impact` 两处 `<details>`、抓取结果页位置/解释 DOM 并断言 `missing` 下载头含 `【降级数据】`，去 `--live` 对原库复跑；可选优化 Markdown 格式与措辞后复测。\n\n**I4 防误用与兼容：通过**\n- **依据**：`web_tasks.py`[38-43,104]、`simulation.py` 与 `test_m08_routes.py` 证跨源 403、13 类非法输入 422、任务伪造 `simulation` 422、并发回归 409 及跨来源/跨快照 `GatewayError`；E1 `check_m_replay.py`（5+20 条 0 提交、源库 SHA256 不变）与 E2 `replay.json`（0 次 `/api/tasks`）证历史只回放；E2/E3 `real` 按 `50etf-daily-v4` 得 3 级结果（无模拟字段、隐藏 `#sim-impact`）；E1 `check_t08 --verify-cases` 4 笔旧真实案例逐字段相符。\n- **阻断**：无。\n- **可选与复测**：`test_m08_routes.py` 可补 1 条 `/api/tasks` 跨源 403 用例并用 `unittest` 复测。\n",
+  "usage": {
+    "input_tokens": 52789,
+    "output_tokens": 48205,
+    "thinking_tokens": 46444,
+    "cache_read_tokens": 0,
+    "total_tokens": 100994
+  },
+  "duration_seconds": 337.2611671,
+  "num_turns": 1,
+  "input_sha256": "9d3cdcd8611e5cc95f6b3e7e58134c43e128e7d509ee955516d6e8948f84c0c6",
+  "received_at": "2026-12-14T06:47:20.993981+00:00"
+}

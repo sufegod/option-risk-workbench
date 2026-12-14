@@ -27,11 +27,12 @@ def get_iv_surface(request: ToolRequest) -> GatewayResult:
 
 def history_for(snapshot: dict):
     """优先使用模拟场景指定的基线；真实历史在本次评估时固定为输入引用。"""
+    from riskapp.quant import history_slots
     if snapshot["source"] == "simulated":
         refs = snapshot.get("history_ids", [])
     else:
         by_day = {s["as_of"]: s["data_id"] for s in list_snapshots(source="real") if s["as_of"] < snapshot["as_of"]}
-        refs = [by_day[day] for day in sorted(by_day)[-140:]]
+        refs = [by_day[day] for day in history_slots(snapshot, by_day) if day in by_day]
     result = [load_snapshot(ref) for ref in refs]
     if any(s["source"] != snapshot["source"] or s["as_of"] >= snapshot["as_of"] for s in result):
         raise GatewayError("基线包含分析日之后、当日或来源不一致的数据")
@@ -41,7 +42,7 @@ def history_for(snapshot: dict):
 
 
 def assess_market(request):
-    from riskapp.quant import assess
+    from riskapp.quant import assess, history_slots
 
     if set(request.arguments) - {"mode"} or request.arguments.get("mode", "comprehensive") not in {
         "comprehensive","surface","portfolio","report"}:
@@ -54,12 +55,21 @@ def assess_market(request):
     history = history_for(snap)
     risk = assess(snap, history, mode=request.arguments.get("mode","comprehensive"))
     events = risk.pop("_history_events", [])
+    if "simulation" in risk:
+        from riskapp.sim_regression import compare, reference
+        sim = risk["simulation"]
+        sim["degraded"] = sim["degraded"] or risk["portfolio"]["degraded"]
+        sim["check"] = None if sim["custom"] else compare(snap, risk, reference())
     grade = risk["alert_level"]
     summary = f"市场预警等级为 {grade} 级。" if grade is not None else "关键指标或历史基线不足，正式等级留空。"
+    if "simulation" in risk:
+        summary = risk["simulation"]["label"] + " · " + summary
     record = {**risk, "summary": summary, "trace_id": request.trace_id, "data_id": request.data_id,
               "as_of": snap["as_of"], "source": snap["source"], "provider": snap["provider"]}
-    ref = store_assessment({**record, "history_ids": [s["data_id"] for s in history],
-                            "history_days": [s["as_of"] for s in history], "history_events": events})
+    by_day = {s["as_of"]: s["data_id"] for s in history}
+    days = history_slots(snap, by_day)
+    ref = store_assessment({**record, "history_ids": [by_day.get(day) for day in days],
+                            "history_days": days, "history_events": events})
     return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
                          source=request.source, data_id=request.data_id, summary=summary, alert_level=grade,
                          quality_flags=risk["quality_flags"], payload={**record, "evidence_ref":ref})
@@ -94,6 +104,8 @@ def save_report(request):
     result = {k:v for k,v in record.items() if k not in {"history_days","history_events","history_ids"}}
     result.update(case=case, narrative=supplied["narrative"], model=supplied["model"],
                   evidence_ref=supplied["risk"]["evidence_ref"])
+    if "analysis" in supplied:
+        result["analysis"] = supplied["analysis"]
     path = archive_report(result)
     return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
                          source=request.source, data_id=request.data_id, summary="已归档中文风险报告。",

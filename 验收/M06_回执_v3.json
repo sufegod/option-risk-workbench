@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "01d8b15f-e8ec-476f-9ce2-120e76c996ea",
+  "status": "SUCCESS",
+  "response": "审查范围：仅据 V2 原裁决与 C1–C3 补证独立复核，不声称审看过图片或现场；M04 及 M06 其余部分沿用原裁决，本轮仅裁定历史库 2 处网页勘误归因。\n\n总体裁决：M06 —— 通过（M04 沿用通过）。\n\n证据与归因：2 处勘误均属既有兼容机制对早期错误归档的预期提示，非本轮兼容回归：\n1. 源码未改（C1）：原版 a4937e5e（e7e2df03…）与终版 riskapp/static/app.js（1c52040c…）抽取的 fmt、percent 及勘误代码段统一 LF 后逐字一致，SHA256 均为 b5518782…；且终版 app.js 哈希与新旧实测一致，排除本轮改动引入缺陷。\n2. 口径明晰（C2）：tools/check_m_replay.py（c886c1f3…）以页面 #narrative 异于归档原文计为勘误，并断言文本以“归档勘误”开头、旧任务无 reasoning_effort，且双格式归档逐字节及快照一致。只读副本六进程 Edge 回放显示新版 5/5 零勘误、历史库 19/19 仅 2 条触发，均无脚本错误且源库前后哈希不变。\n3. 明细闭环（C3）：历史/实测.json（3d5b88ef…，Edge 159）中 19 条仅 web-e2eade9e 与 web-888aa326 触发勘误，且同段 JS 经 Node 执行原档输出与 DOM 逐字一致：前者为 real 快照，期限利差水平分位 75%、日变化 100%（ranking_basis=change），原档误写“第1.0百分位”命中分位混淆勘误；后者为 real 快照，原档误写“模拟证据”命中来源误标勘误。两案双格式原档哈希一致且保留原文，旧版“档位未记录”渲染正常。\n\n阻断：无。\n\n可选项：沿用 V2 建议（非零预警跨模型一致性、终版页直连真后端 Edge 表单提交与 actual_model 异名分列样例、report.md 技能名中文化）；另建议回放汇总区分“预期旧档勘误”与异常偏差，防后续巡检误判。\n\n复测方法：后续若改 app.js 或回放脚本，锁定新哈希并在只读副本重跑 tools/check_m_replay.py 覆盖新旧双库，验证新版零勘误、零脚本错、旧库仅命中预期勘误且双格式归档逐字节一致。\n",
+  "usage": {
+    "input_tokens": 23659,
+    "output_tokens": 8150,
+    "thinking_tokens": 7486,
+    "cache_read_tokens": 0,
+    "total_tokens": 31809
+  },
+  "duration_seconds": 62.5183405,
+  "num_turns": 1,
+  "input_sha256": "452529d4e6dcbca482a381c842524626bc56603d3d69d0fcf3c501cf29003283",
+  "received_at": "2026-12-14T06:00:27.113645+00:00"
+}

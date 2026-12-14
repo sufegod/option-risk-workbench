@@ -115,7 +115,10 @@ class TraceStore:
     def recent(self, limit=50):
         with self.connect() as db:
             rows = db.execute(
-                """SELECT trace_id,status,model,created_at,updated_at,report_path,inputs,elapsed_ms,tokens
+                """SELECT trace_id,status,model,created_at,updated_at,report_path,inputs,elapsed_ms,tokens,
+                          json_extract(result,'$.model') AS result_model,
+                          json_extract(result,'$.risk.simulation.degraded') AS degraded
                    FROM tasks WHERE inputs!='{}' ORDER BY created_at DESC, trace_id LIMIT ?""",
                 (max(1, min(500, limit)),))
-            return [{**dict(row), "inputs": json.loads(row["inputs"])} for row in rows]
+            return [{**dict(row), "inputs": json.loads(row["inputs"]), "degraded": bool(row["degraded"])}
+                    for row in rows]

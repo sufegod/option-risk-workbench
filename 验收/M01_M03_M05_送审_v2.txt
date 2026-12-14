@@ -1,0 +1,773 @@
+0.2.0 版二轮补证，M01_M03_M05。请 Gemini 4 Neon XHigh 独立复核各待补证项，按 M 编号分别裁决通过／须整改／待补证，列明证据、阻断、可选建议和复测方法。请精简到 1200 字以内。首轮已经核实的结论见下文，本次重点为首轮缺口与修订部分。独立自测限于行为、接口、Edge DOM 转录及程序断言，不主张独立目视审过图片、演示投影或现场验收。所有用户输入实证为本次开发构造，历史库仅摘取必要非敏感字段，模型凭证未提供。其他 T 任务和金融方法不在本批。
+首轮 M01_M03_M05_回执_v1.json SHA256 8f570dbc096e6b11f87fac86cb11b3444e75d75109b2282f080aa0d814876f54，model=gemini-4-neon-xhigh status=SUCCESS。首轮原裁决
+**审查边界说明**  
+本审查仅依据随附文本与代码证据。网页证据为 Edge 自动化日志与 DOM 文字转录，不能据此断言图像/曲线渲染效果、投影或现场表现；送审材料自 `executor.py` 的 `_validate_report` 处截断 46062 字节，截断后及未附文件均按证据不足处理。M02、M07、T09、T10 不在本轮范围；`partial` 对证据不足及 Case 离线符合预期；不要求 51 次付费请求，不主张厂商内部推理强度可测。
+
+---
+
+### A. M01 交易日联动与研究区间：**待补证**
+
+- **已证依据**：E3 `日期联动` 实测 1188 个交易日（2022-01-04 至 2026-11-30）与年月下拉完整匹配，验证有效日保留（`06-13 → 05-13`）、休市就近匹配与提示（`05-31 → 06-30`）、快照 404 禁用运行及重试恢复、延迟 404 防竞态污染；E3 `目录` 及 `受控提交` 印证切换日期与快照不触发分析 POST；`app.js` 与 `web_tasks.py` 已实现三选联动及 `FIRST <= day <= LAST` 代码校验。
+- **阻断项（缺口）**：
+  1. **预热期不混入缺实证**：`web_tasks.py` 依赖 `riskapp.coverage` 的 `FIRST/LAST` 过滤 `/api/samples` 并在 `POST /api/tasks` 返回 422，但未附 `coverage.py`，且 E1–E4 无“数据含早于 2022-01-04 预热快照时接口已剔除，且直传预热 `data_id` 提交返回 422”的实测记录。
+  2. **曲线联动 DOM 证据不全**：E3 仅校验 `#chart-caption` 与 `#source-badge`，未断言切换后 `#expiry` 更新、`#iv-chart` 的 `aria-label` 刷新及 `#chart-message` 清空。
+- **可选改进**：`web_tasks.py` `samples()` 对模拟场景分支补充同口径区间校验；`app.js` `selectDate` 跨月缺月计算避免对无效日调用 `Date.parse` 导致日期回卷；补测跨年缺月（如 2025-12-31 切 2026 年）。
+- **复验方法**：提供 `coverage.py` 哈希与内容，新增接口单测/集成测试验证预热期快照不出现在 `/api/samples` 且 `POST /api/tasks` 返回 422；在 `check_m_ui.py` 补录切日后 `#expiry` 选项、`#iv-chart` `aria-label` 及 `#chart-message` 断言。
+
+---
+
+### B. M03 历史通栏、双目录与新旧兼容：**待补证**
+
+- **已证依据**：E3 `布局`/`结果布局` 实测 1366–320 宽下 `#archive` 通栏、`#skill-directory` 与 `#gateway` 宽屏并排（≥768）/窄屏单列（≤390）且横向溢出为 0；E3 `目录`、`双目录内容`、`刷新保留` 实测 4+4 默认收起、4 项同时展开、中文说明与 500/250 及 IV 60/40 字段、双向跳转聚焦、刷新正反向同步、缺 Case 降 3 项并禁用关联按钮、网关离线清空旧目录，全程无分析 POST；`skill_catalog.py` `Skill.public()` 白名单排除正文与附件（E2 `skills` 印证）；E1 `browser.json` 与 E3 `详情`/`旧版任务`/`旧版口径` 印证新 500/250 与 IV 60/40 口径、旧任务显示“档位未记录”及 v3 20/10 兼容。
+- **阻断项（缺口）**：
+  1. **MCP 目录防泄密与真实发现缺实证**：未附 `gateway_client.py`，E3 为隔离拦截，E1 `online` 仅含工具名列表，缺真实网关下 `GET /api/gateway/tools` 与 `POST /api/gateway/refresh` 的完整 HTTP 响应体；且 `skill_catalog.py` `tool_directory()` 用 `dict(item, ...)` 透传网关项全部键、`app.py` `refresh_gateway()` 原样返回底层字典，缺公开字段白名单。
+  2. **新旧兼容缺真实后端回放**：E3 `test-legacy`/`test-v3` 为前端内存构造，未附 `tracing.py`，缺真实 SQLite 旧库记录经 `GET /api/tasks` 反序列化及页面打开回放的证据。
+- **可选改进**：将 `tool_directory()` 与 `refresh_gateway()` 收敛为显式公开字段白名单；补测 `/api/skills` 503 失效清空态、顶部 `#gateway` 快捷链接及旧报告归档勘误分支。
+- **复验方法**：整改两网关接口为字段白名单后，在真实网关运行态抓录 `/api/gateway/tools` 与 `/api/gateway/refresh` 完整脱敏响应以核证无密钥或内部字段；使用含 v3/无档位旧记录的真实 SQLite 测试库跑通 `GET /api/tasks` 与前端回放。
+
+---
+
+### C. M05 模型与原生档位适配（含 M06 分段）：**待补证**
+
+- **已证依据**：E4 `configured`、`models.yaml`、`models.py` 及单测 6/6 印证 5 模型 17 选项、原生档位校验、空配置返回空与动态隐藏/恢复 GPT；E4 `fixture` 覆盖 17 组 × 3 阶段共 51 次受控出站，逐一核验 URL、`model`、顶层 `reasoning_effort`、不传 `thinking` 及响应解析；E4 `live` 完成五款模型默认档各一次真实调用（全 `ok: true`、`actual_model == model`）；E1（5 笔全链路，含 `missing`/`case_down` 预期 `partial`）与 E2（4 笔覆盖 `none`/`low`/`high`，`none` 档 `reasoning_tokens: null`）印证各实际调用环节贯穿；E3 `设置项`、`默认`、`Kimi切换`、`同厂商切换`、`无厂商`、`GPT已配置`、`受控提交` 印证无模式选择、横向 36px 单选分段、厂商切换重置默认、同厂商保留档位及 17 组前端载荷一致。
+- **阻断项（缺口）**：
+  1. **贯穿报告缺直接实证**：`executor.py` 在 `_validate_report` 处截断，未附报告服务代码；E1/E2 仅输出报告路径、哈希与摘要，未摘录归档 `report.json` 与 `report.md` 中的 `provider`、`requested_model`/`model`、`reasoning_effort` 及 `model_calls` 字段实值，无法确认落盘报告完整承载模型与档位。
+  2. **贯穿真实任务历史与 `actual_model` 展示缺实证**：E1 `browser.json` `history_lookup` 未转录模型与档位，也未录 `#task-details`；E3 历史为受控 mock 且未断言列表行显示档位，mock 缺 `model_calls` 导致 `#task-details` 中“接口返回模型”未被实测覆盖。
+- **可选改进**：补充 GPT 预留路径受控出站测试（核验 `default` 不发送 `reasoning_effort` 且无 `thinking`）及前端选中 GPT 验证；补充 FastAPI 路由层 `POST /api/tasks` 对未配置厂商（503）及非法模型档位（422）的测试。
+- **复验方法**：提供完整 `executor.py` 与报告生成逻辑，附 E1/E2 真实归档 `report.json`/`report.md` 脱敏字段摘录（含模型、档位与 `model_calls`）；补录最终静态资源对真实后端 `/api/tasks` 历史列表及 `#task-details`（含 `actual_model`）的 DOM 转录。
+
+---
+
+### 总体裁决（按 M 编号）
+
+- **M01：待补证** — 联动与防竞态核心行为已证，缺 `coverage.py` 与预热期过滤/422 拦截实测及曲线 DOM 状态断言。
+- **M03：待补证** — 布局、双目录交互与前端新旧口径展示已证，缺真实网关工具/刷新响应载荷与白名单核验，及真实 SQLite 旧记录回放证据。
+- **M05：待补证** — 5 模型 17 选项受控出站、五款真实可接入、完整真实运行及 M06 横向分段均已证，缺归档报告落盘的模型/档位实录及真实历史与 `actual_model` 的 DOM 实证。
+
+B1. 本次终版脚本实测。项目根 .venv/Scripts/python.exe -X utf8 -m tools.check_t07 --output var/checks/m-web-v3，另 -m tools.check_m_focus 独立任务库。实际模型和独立六进程，公开测试提问，隔离于历史库。复验使用新目录。Edge 用 tools/check_m_replay.py 启动独立六进程，复制原始 SQLite 回放，不写回原库。var/checks/m-ui-replay-v2/回放汇总.json 及 新版/实测.json、历史/实测.json。# 表示 DOM 实际文本或转录。Edge 的回放锁定最终版静态资源，普通 T07 测试观测 API 及生成归档，以回放核实最终 DOM。浏览器回放不打外部模型，不进行新任务。另 tools/check_m_ui.py 为拦截受控场景，与真实后端回放区分。新旧档均核对双格式下载字节。
+{"新版":{"源库":"var/checks/m-web-v3/tasks.sqlite3","前后源库SHA256":"de7a19a34f19f26b9afbe18b484646bd906332b9a401906a70397e10765663a6","服务":["case","market","report","risk","gateway","web"],"回放数":5,"网页勘误数":0,"任务提交数":0,"回放后副本行数":{"tasks":5,"trace_events":96},"浏览器脚本错误":[]},"历史":{"源库":"var/tasks.sqlite3","前后源库SHA256":"4d1ba8407d9f2cf04bbf32c19b17848963b4a88eeefb4e5c3cb31824b146edbf","服务":["case","market","report","risk","gateway","web"],"回放数":19,"网页勘误数":2,"任务提交数":0,"回放后副本行数":{"tasks":19,"trace_events":343},"浏览器脚本错误":[]}}
+{"前端哈希":{"index.html":"ab3883a80a0289dab678c665e3e6619b9546453eac7432b4766f16ff83f7d6d5","style.css":"af599e5a266a5eede81e4eb5e27425719ae8fd2faf62c43851dc3d07787f7602","app.js":"1c52040cb8e5d7a8fcd8ba323184a0eb402d45b19fbd6466e617e0cb00fe54da"},"Edge":"159.0.4402.55","任务":[{"编号":"web-a4a3ced8","日期":"2026-11-13","版本":"50etf-daily-v4","状态":"部分完成","等级":"3 级","来源":"simulated","案例":"服务不可用","专项数":1,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":3},{"编号":"web-415b9551","日期":"2026-11-13","版本":"50etf-daily-v4","状态":"已完成","等级":"3 级","来源":"simulated","案例":"已匹配","专项数":1,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":3},{"编号":"web-3155778b","日期":"2026-11-27","版本":"50etf-daily-v4","状态":"已完成","等级":"3 级","来源":"real","案例":"已匹配","专项数":2,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-93993230","日期":"2026-11-13","版本":"50etf-daily-v4","状态":"部分完成","等级":"不可评估","来源":"simulated","案例":"无正式等级","专项数":2,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":0},{"编号":"web-a74d75bc","日期":"2026-11-13","版本":"50etf-daily-v4","状态":"已完成","等级":"3 级","来源":"simulated","案例":"无匹配","专项数":1,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1}],"浏览器错误":[],"合并触发":{"GET /api/tasks":{"trace_id":"web-3155778b…","inputs":{"as_of":"2026-11-27","source":"real","provider":"deepseek","model":"deepseek-flash","mode":"comprehensive","reasoning_effort":"high"},"model":"deepseek","result_model":"deepseek-flash","status":"completed"},"#history button":"2026-11-27 · 真实市场\nDeepSeek · deepseek-flash · High\n2026/12/14 13:49:28\nweb-3155778b…\n已完成","#task-details":"行情快照\n2026-11-27 · 真实市场\n模型配置\nDeepSeek · deepseek-flash · High\n接口返回模型\ndeepseek-flash\n分析目标\n请分析波动率曲面及模拟持仓的风险。\n意图识别\n波动率曲面分析、Greeks 与模拟持仓分析\n分析重点\n波动率曲面分析、Greeks 与模拟持仓分析","#calibration":"50etf-daily-v4 · IV 基线 60 日，节点至少 40 个有效值 · 历史分位窗口 500 个交易日 · 至少 250 个有效值 · 单项 99% 分位阈值不代表综合 3 级预警率为 1%。","#result-meta":"2026-11-27 · 真实市场 · DeepSeek · deepseek-flash · High · 已完成 · 报告已归档","model_calls":[["意图识别","deepseek-flash","high","deepseek-flash"],["规划","deepseek-flash","high","deepseek-flash"],["报告解读","deepseek-flash","high","deepseek-flash"]],"focus":[{"接口":["focus","accepted","波动率曲面分析 · 单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"],"网页":"13:49:34\n重点分析\n已校验\n波动率曲面分析 · 单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"}],"事件数":21,"goal":"请分析波动率曲面及模拟持仓的风险。","intent":"波动率曲面分析、Greeks 与模拟持仓分析","skill_reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构","portfolio":"用户分析目标"},"triggers":["rr25_change"],"skills":"综合预警 Skill · 默认综合评估\n报告 Skill · 默认报告归档\n波动率曲面 Skill · 用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构\n模拟持仓 Skill · 用户分析目标","events":"13:49:28\n加载技能\n已加载\n综合预警\n13:49:28\n加载技能\n已加载\n报告\n13:49:30\n加载技能\n已加载\n波动率曲面\n13:49:30\n加载技能\n已加载\n模拟持仓\n13:49:30\n意图识别\n已校验\n波动率曲面分析、Greeks 与模拟持仓分析\n13:49:32\n规划\n已校验\ndeepseek-flash，共 4 步\n13:49:32\n执行步骤 · 获取波动率曲面\n运行中\nmarket__get_iv_surface\n13:49:32\n网关调用 · 获取波动率曲面\n成功\nmarket 服务 · market__get_iv_surface · 读取 50ETF 期权合约 92 条。 · 32 ms\n13:49:32\n执行步骤 · 获取波动率曲面\n成功\nmarket__get_iv_surface · 读取 50ETF 期权合约 92 条。\n13:49:32\n执行步骤 · 执行市场风险评估\n运行中\nrisk__assess_market\n13:49:34\n网关调用 · 执行市场风险评估\n成功\nrisk 服务 · risk__assess_market · 市场预警等级为 3 级。 · 2328 ms\n13:49:34\n重点分析\n已校验\n波动率曲面分析 · 单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构\n13:49:34\n执行步骤 · 执行市场风险评估\n成功\nrisk__assess_market · 市场预警等级为 3 级。\n13:49:34\n执行步骤 · 检索历史风险案例\n运行中\ncase__search_cases\n13:49:34\n网关调用 · 检索历史风险案例\n成功\ncase 服务 · case__search_cases · 匹配历史事件 1 个。 · 31 ms\n13:49:34\n执行步骤 · 检索历史风险案例\n成功\ncase__search_cases · 匹配历史事件 1 个。\n13:49:42\n报告解读\n成功\n已附一句模型定性解读。 · 8113 ms\n13:49:42\n执行步骤 · 生成并归档风险报告\n运行中\nreport__save_report\n13:49:43\n网关调用 · 生成并归档风险报告\n成功\nreport 服务 · report__save_report · 已归档中文风险报告。 · 47 ms\n13:49:43\n执行步骤 · 生成并归档风险报告\n成功\nreport__save_report · 已归档中文风险报告。\n13:49:43\n任务\n已完成\n任务已完成。","highlights":"波动率曲面分析\n\nIV 最大绝对偏离位于 30 天25Δ 认购，有符号稳健 Z 为 4.7916。\n30 天 RR25 日变化为 7.91979 个 IV 百分点，认购翼相对走强。\n30 天减 60 天平值利差为 0.03257 个 IV 百分点（近端倒挂），日变化为 0.41314 个 IV 百分点。按利差水平定级，历史分位 93.82979%。\n局部凸起位于 2026-12-23、行权价 3.2，偏离幅度为 2.45 个 IV 百分点。\n\nGreeks 与模拟持仓分析\n\n以下区域按标准合约绝对敏感度统计，无法据此推断市场实际持仓。\nGamma 峰值占比 18.26287%，位于 >90D / 0.97≤K/S≤1.03。\nVega 峰值占比 28.67452%，位于 >90D / K/S>1.03。\n模拟组合 Gamma 为 39930，Vega 为 3100。\n10011428 × 2 张，贡献 Gamma 66840、Vega 6220。\n10011437 × -1 张，贡献 Gamma -26910、Vega -3120。\n缺少明确的 Vega 波动率单位，无法估算情景损益","features":"IV 历史偏离\t4.7916（稳健 Z）\t94.2%\n有效 500 日\n\t1 级\t高于历史中位数 · 30D · 25Δ 认购\nRR25 偏斜变化\t7.91979 个 IV 百分点\t100%\n有效 330 日\n\t3 级\t认购翼 · 30D\n期限结构\n据利差水平定级\n\t0.03257 个 IV 百分点\t93.83%\n有效 470 日\n\t1 级\t近端倒挂 · 30D / 60D\n局部曲率\t2.45 个 IV 百分点\t52.6%\n有效 500 日\n\t0 级\t局部凸起 · 2026-12-23 · K 3.2\nGamma／Vega 截面集中度\t28.67%\t25.4%\n有效 500 日\n\t0 级\t区域集中 · Vega · >90D / K/S>1.03","risk-level":"3 级","portfolio":"模拟持仓\n10011428 × 2 张；10011437 × -1 张\n组合 Gamma\n39,930\n组合 Vega\n3,100\n情景损益\n缺失\n限制\n缺少明确的 Vega 波动率单位，无法估算情景损益"}}
+T07 m-web-v3/result.json 关键字段 {"no_match":{"trace_id":"web-a74d75bc8c454aa891fc184b6c28feb2","level":3,"status":"completed","effort":"high","case_status":"no_match","skills":["comprehensive","report","portfolio"],"reasons":{"comprehensive":"默认综合评估","portfolio":"单项异常 · Gamma／Vega 截面集中度","report":"默认报告归档"},"events_count":19,"rule_version":"50etf-daily-v4"},"missing":{"trace_id":"web-9399323088a8405c90e8c78efd1c97b1","level":null,"status":"partial","effort":"max","case_status":"unevaluable","skills":["comprehensive","report","portfolio","surface"],"reasons":{"comprehensive":"默认综合评估","portfolio":"用户分析目标","report":"默认报告归档","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},"events_count":18,"rule_version":"50etf-daily-v4"},"real":{"trace_id":"web-3155778bdcea4bae9f83141b837f00da","level":3,"status":"completed","effort":"high","case_status":"matched","skills":["comprehensive","report","surface","portfolio"],"reasons":{"comprehensive":"默认综合评估","portfolio":"用户分析目标","report":"默认报告归档","surface":"用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"},"events_count":21,"rule_version":"50etf-daily-v4"},"browser":{"trace_id":"web-415b955156c549c9b19e45f544320943","level":3,"status":"completed","effort":"high","case_status":"matched","skills":["comprehensive","report","surface"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},"events_count":19,"rule_version":"50etf-daily-v4"},"case_down":{"trace_id":"web-a4a3ced8456749bea07c9644a88129b2","level":3,"status":"partial","effort":"high","case_status":"unavailable","skills":["comprehensive","report","surface"],"reasons":{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},"events_count":19,"rule_version":"50etf-daily-v4"}}
+B2. 最新全套自动回归 .venv/Scripts/python.exe -X utf8 -m unittest discover -s tests -v。var/checks/新版回归_v2.txt 摘录
+test_history_no_invented_effort_and_no_warmup_in_dates (test_adjustments.ApiBoundaries.test_history_no_invented_effort_and_no_warmup_in_dates)
+test_public_catalog_and_cross_links (test_adjustments.ApiBoundaries.test_public_catalog_and_cross_links)
+test_optional_case_timeout_keeps_market_assessment (test_adjustments.SkillBehavior.test_optional_case_timeout_keeps_market_assessment)
+test_skill_metadata_and_reference_boundaries (test_adjustments.SkillBehavior.test_skill_metadata_and_reference_boundaries)
+test_all_17_combinations_through_agents_sdk (test_model_plan.RequestTests.test_all_17_combinations_through_agents_sdk)
+test_reserved_gpt_default_sends_no_effort (test_model_plan.RequestTests.test_reserved_gpt_default_sends_no_effort)
+-------------------------------------------------------------------
+Ran 64 tests in 48.169s
+
+OK
+
+B3. M01/M03 及 M05 接口层重新执行，公开字段白名单收紧，模拟样本同时过滤，均已落地。
+M01/M03/M05 真实 HTTP 补证。项目根 .venv/Scripts/python.exe -X utf8 tools/check_m_public.py var/checks/M01_M03_接口_v1.txt，复跑请用新版本名。独立随机端口的 LocalStack 六进程、临时空 SQLite，沿用真实行情。网关和 Web 走真实 HTTP；以下两条网关响应为完整正文；日期用 GET /api/snapshots 中 source=real 且 as_of<FIRST 的全部 ID 与 /api/samples 取交集，另按 ID 读取最晚一条预热快照，直传任务入口。三个负向请求均未创建任务。只读厂商配置状态，未请求云模型。
+独立受控附测通过：向 GatewayClient 返回值注入未授权名称、说明、schema、error、额外服务，Web 两接口均不含哨兵字符串；模拟刷新失败 503 不泄露异常；在模拟清单注入 2021-12-31 记录也被过滤。
+SHA256 {"coverage.py":"3b8a37ffd5dc3c1b6b5ea30fdd47db8ac42a82ab87498366166f788931c9fd82","gateway_client.py":"bf429fa5c344187942847809be4f571449e8cd1cb7fd9bf38a047ac613d229a3","skill_catalog.py":"9a816257f3807a7472c6a2bff50d5a04ac2c31bc3278d82cc5303515f8deef0d","app.py":"7569eeaefdbee2ba92d62ffc3ac0306360c6c4df9a36be392fa3333bb568846d","web_tasks.py":"0d6a85df216f45f1b56b8b4359203927e9f39d415c2247180f99c2aec8f36ec6","check_m_public.py":"8641a376bdf252ee50cb7edf5347bb01cb9076276b082ac5e5a1428452ea1b3e"}
+processes {"case":37328,"market":13096,"report":31752,"risk":11900,"gateway":38452,"web":2292}
+GET /api/gateway/tools 200 [{"name":"market__get_iv_surface","title":"获取波动率曲面","service":"market","description":"按日期及来源读取一份本地 50ETF 期权快照，返回数据引用与质量摘要。","inputs":["任务编号（trace_id）","交易日、数据来源和快照编号"],"outputs":["行情引用、标的价格、合约数及质量摘要"],"features":["校验日期和数据来源","固定本次任务的快照引用"],"skills":["comprehensive","surface","portfolio","report"]},{"name":"risk__assess_market","title":"执行市场风险评估","service":"risk","description":"按本次快照和历史基线计算风险特征、模拟持仓与正式等级。","inputs":["任务编号（trace_id）","行情引用","分析范围（mode）"],"outputs":["五项指标及分级","模拟组合影响","计算证据引用"],"features":["IV 节点使用此前 60 日，至少 40 个有效观测","完整 500 日分位，每个序列至少 250 个有效值","五项均可评级才取最高等级并列出并列触发项","标准合约敏感度与模拟敞口分开计算"],"skills":["comprehensive","surface","portfolio","report"]},{"name":"case__search_cases","title":"检索历史风险案例","service":"case","description":"按触发指标和方向查询该交易日以前的相似事件。","inputs":["任务编号（trace_id）","同一任务、同一快照的量化证据"],"outputs":["相似案例日期、方向和分位距离"],"features":["只在正式等级大于 0 时检索","按触发指标和方向匹配更早事件，合并连续异常并选取至多三个案例"],"skills":["comprehensive"]},{"name":"report__save_report","title":"生成并归档风险报告","service":"report","description":"校验量化依据，归档同源 JSON 和中文 Markdown。","inputs":["任务编号（trace_id）","量化证据与案例状态","解读及模型记录"],"outputs":["同源 JSON 和 Markdown","归档引用"],"features":["核对快照和正式分级","保留质量标记与追溯依据"],"skills":["comprehensive","report"]}]
+POST /api/gateway/refresh 200 {"services":{"case":{"status":"online","tool_count":1},"market":{"status":"online","tool_count":1},"report":{"status":"online","tool_count":1},"risk":{"status":"online","tool_count":1}},"tools":["case__search_cases","market__get_iv_surface","report__save_report","risk__assess_market"]}
+GET /api/samples 200 {"候选":1195,"日期":[1188,"2022-01-04","2026-11-30"],"真实预热ID数":650,"预热与候选交集":0,"回读原预热快照":["real","2021-12-31",148,"mkt-real-20211231-db2b5d095994311484a231effedf76254077837e367f7fcb1eafc6f8800d8340"]}
+POST /api/tasks [[{"provider":"deepseek","data_id":"mkt-real-20211231-db2b5d095994311484a231effedf76254077837e367f7fcb1eafc6f8800d8340"},422,{"detail":"预热数据不能用作网页研究日期"}],[{"provider":"deepseek","data_id":"mkt-real-20261130-eba35abb53a21b72bcf0743d97b58e838523c053835d28b951449d10aa98ad0d","reasoning_effort":"xhigh"},422,{"detail":"模型不支持所选推理档位，请重选。"}],[{"provider":"gpt","data_id":"mkt-real-20261130-eba35abb53a21b72bcf0743d97b58e838523c053835d28b951449d10aa98ad0d"},503,{"detail":"gpt 尚未配置 API Key，请选择已配置的模型。"}]]
+GET /api/tasks []
+coverage.py 边界
+FIRST, LAST = "2022-01-01", "2026-11-30"
+def study_days() -> list[str]:
+    path = study_dir() / "calendar.json"
+    if not path.exists():
+        days = [d.isoformat() for d in trading_calendar() if FIRST <= d.isoformat() <= LAST]
+        if not days:
+            raise ValueError("交易日历未返回研究期间的数据")
+        write_json(path, {"source": CALENDAR_SOURCE, "start": FIRST, "end": LAST, "days": days})
+
+关键源码原文
+@router.get("/samples")
+def samples():
+    selected = []
+    manifest = data_root() / "scenarios_v4.json"
+    if not manifest.is_file():
+        manifest = data_root() / "scenarios.json"
+    if manifest.is_file():
+        refs = json.loads(manifest.read_bytes())
+        for scenario, label in SCENARIOS.items():
+            if scenario in refs:
+                doc = load_snapshot(refs[scenario])
+                if not FIRST <= doc["as_of"] <= LAST:
+                    continue
+                selected.append({"data_id": doc["data_id"], "as_of": doc["as_of"], "source": doc["source"],
+                                 "label": label, "scenario": scenario})
+    # 索引已按日期和保存时间升序排列。同日选最新版本，界面按日期倒序展示。
+    by_date = {row["as_of"]: row for row in list_snapshots(source="real")}
+    for day, info in reversed(by_date.items()):
+        if not FIRST <= day <= LAST:
+            continue
+        selected.append({"data_id": info["data_id"], "as_of": day, "source": "real", "label": f"{day} 真实市场"})
+    return selected
+
+@router.post("/tasks", status_code=202)
+async def create_task(body: TaskInput, request: Request):
+    require_local_action(request)
+    if not provider_status(body.provider)["configured"]:
+        raise HTTPException(503, f"{body.provider} 尚未配置 API Key，请选择已配置的模型。")
+    try:
+        snap = await asyncio.to_thread(load_snapshot, body.data_id)
+    except (FileNotFoundError, ValueError):
+        raise HTTPException(404, "找不到对应的数据快照") from None
+    if not FIRST <= snap["as_of"] <= LAST:
+        raise HTTPException(422, "预热数据不能用作网页研究日期")
+    try:
+        choice = resolve_selection(body.provider, body.model, body.reasoning_effort)
+    except ModelAccessError as exc:
+        raise HTTPException(422, str(exc)) from None
+    trace_id = "web-" + uuid4().hex
+    inputs = {"as_of": snap["as_of"], "source": snap["source"], "data_id": body.data_id,
+              "mode": body.mode, "goal": body.goal, "model": choice["model"],
+              "reasoning_effort": choice["reasoning_effort"]}
+    store = request.app.state.traces
+    store.queue_task(trace_id, dict(inputs, provider=body.provider), body.provider)
+    worker = asyncio.create_task(run_submitted(store, trace_id, inputs, body.provider))
+    workers = request.app.state.workers
+    workers.add(worker)
+    worker.add_done_callback(workers.discard)
+    return {"trace_id": trace_id}
+
+    async def list_tools(self):
+        try:
+            tools = await discover(self.url, headers=self.headers(), timeout=self.timeout)
+        except GatewayError:
+            raise
+        except Exception as exc:
+            raise GatewayError(f"网关目录读取失败（{transport_error(exc)}）") from None
+        return [tool.model_dump(mode="json", exclude_none=True) for tool in tools]
+
+    async def refresh(self):
+        async with httpx.AsyncClient(trust_env=False, timeout=self.timeout) as http:
+            reply = await http.post(self.url.rsplit("/", 1)[0] + "/admin/refresh", headers=self.headers())
+            reply.raise_for_status()
+            return reply.json()
+
+def tool_directory(discovered):
+    from riskapp.service_plugins import BUSINESS_TOOLS
+
+    # 网关仅提供可用名称。说明从本地业务注册表取，不透传任意描述、原始 schema 或元数据。
+    available = {item["name"] for item in discovered if isinstance(item.get("name"), str)}
+    skills = load_catalog()
+    rows = []
+    for tool, (title, inputs, outputs, features) in TOOL_DETAILS.items():
+        if tool not in available:
+            continue
+        service, name = tool.split("__")
+        rows.append(dict(name=tool, title=title, service=service, description=BUSINESS_TOOLS[service][name][0],
+                         inputs=["任务编号（trace_id）"] + inputs, outputs=outputs, features=features,
+                         skills=[s.name for s in skills.values() if tool in s.tools]))
+    return rows
+
+@app.get("/api/gateway/tools")
+async def gateway_tools():
+    try:
+        return tool_directory(await GatewayClient().list_tools())
+    except (GatewayError, ValueError, KeyError, TypeError, AttributeError):
+        raise HTTPException(503, "网关目录暂时不可用，请检查网关或目录配置。") from None
+
+@app.post("/api/gateway/refresh")
+async def refresh_gateway(request: Request):
+    import httpx
+    from riskapp.skill_catalog import TOOL_DETAILS
+
+    require_local_action(request)
+    try:
+        result = await GatewayClient().refresh()
+        names = sorted(set(result["tools"]) & TOOL_DETAILS.keys())
+        services = {}
+        for service in sorted({name.split("__")[0] for name in TOOL_DETAILS}):
+            status = result["services"].get(service, {}).get("status")
+            if status not in ("online", "disabled", "unavailable"):
+                status = "unavailable"
+            services[service] = {"status": status,
+                                 "tool_count": sum(n.startswith(service + "__") for n in names)}
+        return {"services": services, "tools": names}
+    except (GatewayError, httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+        raise HTTPException(503, "网关目录刷新失败，请检查服务状态及配置。") from None
+
+B4. 终版 Edge 自动化 var/checks/m-ui-v3/浏览器回归.json，受控 UI 与真实回放分别取证。
+{"SHA256":{"index.html":"ab3883a80a0289dab678c665e3e6619b9546453eac7432b4766f16ff83f7d6d5","app.js":"1c52040cb8e5d7a8fcd8ba323184a0eb402d45b19fbd6466e617e0cb00fe54da","style.css":"af599e5a266a5eede81e4eb5e27425719ae8fd2faf62c43851dc3d07787f7602"},"Edge":"159.0.4402.55","浏览器错误":[],"曲线":[{"标题":"2026-11-13 · 左翼抬升 · 全快照 56 条合约","来源":"模拟样本","到期选项":["2026-11-27","2026-12-13","2027-01-12","2027-02-11"],"到期选中":"2026-12-13","最近30天默认":true,"aria":"2026-11-13，到期日 2026-12-13；横轴行权价（元），纵轴隐含波动率，19.44% 至 33.49%","消息":"","已隐藏":true,"两色实心像素":{"C":549,"P":1342}},{"标题":"2022-06-06 · 全快照 136 条合约","来源":"真实市场","到期选项":["2022-06-22","2022-07-27","2022-09-28","2022-12-28"],"到期选中":"2022-06-22","最近30天默认":true,"aria":"2022-06-06，到期日 2022-06-22；横轴行权价（元），纵轴隐含波动率，18.4% 至 78.3%","消息":"","已隐藏":true,"两色实心像素":{"C":1264,"P":1355}},{"标题":"2022-06-06 · 全快照 136 条合约","来源":"真实市场","到期选项":["2022-06-22","2022-07-27","2022-09-28","2022-12-28"],"到期选中":"2022-07-27","最近30天默认":false,"aria":"2022-06-06，到期日 2022-07-27；横轴行权价（元），纵轴隐含波动率，17% 至 23.1%","消息":"","已隐藏":true,"两色实心像素":{"C":1147,"P":1178}}],"日期联动":{"日期共":1188,"月份与日完整匹配":true,"首日":"2022-01-04","末日":"2026-11-30","选中":"2022-06-06 · 全快照 136 条合约","有效保留":"06-13 → 05-13","就近匹配":"05-31 → 06-30","快照404":"禁用运行，重试成功","过期请求":"切至 6/7 后 6/6 的迟到 404 没有污染当前快照","年末缺月":["2025-12-31","2026","已选最近可用交易日 2026-11-30"],"闰日":["2024-02-29","2025","已选最近可用交易日 2025-02-28"],"模拟缺2月":["2024-02-29","2025","已选最近可用交易日 2025-03-03"]},"目录失效":{"顶部锚点":"#gateway 可见","提示":"目录暂不可用 · 技能目录离线（受控）","剩余技能":0,"已禁用反向关联":11,"分析提交":0},"目录":["4 项专业技能","4 项可用工具","默认全部收起，4项同时展开，焦点双向到达","刷新后正反向名称同步。缺 Case 显示 3 项，离线时清空旧目录。全程无分析 POST。"],"刷新保留":["test-17","请重点分析模拟持仓","3 级","已完成",17],"组合总数":17,"GPT已配置":[["deepseek","kimi","gpt"],"gpt","gpt-4.1-mini","默认","可提交，未提交"],"默认":["deepseek","deepseek-flash","Off\nLow\nHigh\nMax","","2026-11-13 · 左翼抬升 · 全快照 56 条合约"],"无厂商":"尚未配置可用模型。请先配置模型厂商，再刷新页面。"}
+旧库真实回放转录抽样和勘误数量，旧任务不补造推理档位。
+{"历史":[{"GET /api/tasks":{"trace_id":"web-ddbe747f…","inputs":{"as_of":"2022-06-06","source":"real","mode":"comprehensive"},"model":"deepseek","result_model":"deepseek-flash","status":"completed"},"#history button":"2022-06-06 · 真实市场 · 综合预警\nDeepSeek · deepseek-flash · 档位未记录\n2026/12/14 09:35:25\nweb-ddbe747f…\n已完成","#task-details":"行情快照\n2022-06-06 · 真实市场 · 综合预警\n模型配置\nDeepSeek · deepseek-flash · 档位未记录","#calibration":"50etf-daily-v3 · 历史分位窗口 20 个交易日 · 至少 10 个有效值 · 分位反映历史相对强度，不等同于事件概率。","#result-meta":"2022-06-06 · 真实市场 · 综合预警 · DeepSeek · deepseek-flash · 档位未记录 · 已完成 · 报告已归档"},{"GET /api/tasks":{"trace_id":"web-15df3206…","inputs":{"as_of":"2022-06-06","source":"real","mode":"comprehensive"},"model":"deepseek","result_model":"deepseek-flash","status":"completed"},"#history button":"2022-06-06 · 真实市场 · 综合预警\nDeepSeek · deepseek-flash · 档位未记录\n2026/12/14 09:26:38\nweb-15df3206…\n已完成","#task-details":"行情快照\n2022-06-06 · 真实市场 · 综合预警\n模型配置\nDeepSeek · deepseek-flash · 档位未记录","#calibration":"50etf-daily-v3 · 历史分位窗口 20 个交易日 · 至少 10 个有效值 · 分位反映历史相对强度，不等同于事件概率。","#result-meta":"2022-06-06 · 真实市场 · 综合预警 · DeepSeek · deepseek-flash · 档位未记录 · 已完成 · 报告已归档"}],"勘误数":2,"旧任务摘要":[{"编号":"web-ddbe747f","日期":"2022-06-06","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"real","案例":"已匹配","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1},{"编号":"web-15df3206","日期":"2022-06-06","版本":"50etf-daily-v3","状态":"已完成","等级":"3 级","来源":"real","案例":"已匹配","专项数":0,"网页展示勘误":false,"网页与原文一致":true,"归档双格式逐字节一致":true,"快照一致":true,"实际分级行":1}],"旧库页面":{"skills":"综合预警 Skill\n波动率曲面 Skill\n模拟持仓 Skill\n报告 Skill","result-meta":"2022-06-06 · 真实市场 · 综合预警 · DeepSeek · deepseek-flash · 档位未记录 · 已完成 · 报告已归档","calibration":"50etf-daily-v3 · 历史分位窗口 20 个交易日 · 至少 10 个有效值 · 分位反映历史相对强度，不等同于事件概率。","features":"IV 历史偏离\t-0.63941（稳健 Z）\t15%\n有效 20 日\n\t0 级\t低于历史中位数 · 60D · 平值\nRR25 偏斜变化\t0.61382 个 IV 百分点\t50%\n有效 20 日\n\t0 级\t认购翼 · 30D\n期限结构\n据利差日变化定级\n\t0.72332 个 IV 百分点\t100%\n有效 20 日\n\t3 级\t利差上升 · 近端倒挂 · 30D / 60D\n局部曲率\t5.722 个 IV 百分点\t75%\n有效 20 日\n\t0 级\t局部凸起 · 2022-06-22 · K 3.357\nGamma／Vega 截面集中度\t28.8%\t15%\n有效 20 日\n\t0 级\t区域集中 · Vega · >90D / K/S>1.03","triggers":"触发项 · 期限结构","case-status":"已匹配","highlights":"","narrative":"2022-06-06 真实市场截面，正式预警等级为3级。触发项为期限结构。30D 减 60D 的 ATM 隐含波动率水平差为 +0.03086 个 IV 百分点（倒挂水平定级分位：第75百分位），相邻交易日利差变化为 +0.72332 个 IV 百分点（变化幅度：第100百分位）。本次期限结构按利差日变化定级。\n\n模型解读：期限结构近端倒挂且利差上升，反映短端相对长端的压力有所加大，但该信号对方向含义的解释有限。","双格式摘要":{"json":"48f680d183c6917abb8c2a1f2071adebc3c346a67151ac8387de28cf97a396b7","md":"5d5c61c57dc7dc8c28a95e5f0fff39ed59523bf1d1f1895b6f208eb53096f90a"}},"目录":{"Skill":["comprehensive","surface","portfolio","report"],"MCP":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"初始":{"skill-message":"4 项专业技能","gateway-message":"4 项可用工具"},"跳转":"综合→曲面→Risk→持仓，自动展开且焦点匹配，4 项可同时展开。","刷新后":{"skill-message":"4 项专业技能","gateway-message":"4 项可用工具"},"对应详情":{"skills-surface":"波动率曲面分析\nsurface\n识别 IV 偏离、RR25 变化、期限结构与局部曲率，定位异常期限及行权价。\n适用场景\n曲面形态变化\n两翼偏斜\n期限结构倒挂\n关联 MCP 工具\n获取波动率曲面\n执行市场风险评估\n输入信息\n当日行情快照\n历史基线或本次任务的 Risk 结果\n专业分析内容\nIV 稳健偏离\n30 天 RR25 变化\n期限利差水平和日变化\n局部曲率\n执行流程\n核对标准化节点及有效样本\n分解四项观测与方向\n标明期限和局部位置\n输出内容\n四项定级依据\n风险位置与方向\n缺失说明\n典型提问\n今天的偏斜主要来自哪一翼？\n期限结构是倒挂还是利差发生了突变？","tools-risk__assess_market":"执行市场风险评估\nrisk__assess_market\n按本次快照和历史基线计算风险特征、模拟持仓与正式等级。\n所属服务\n\nrisk\n\n关联 Skill\n综合期权风险分析\n波动率曲面分析\nGreeks 与模拟持仓分析\n风险报告生成\n输入信息\n任务编号（trace_id）\n行情引用\n分析范围（mode）\n业务功能\nIV 节点使用此前 60 日，至少 40 个有效观测\n完整 500 日分位，每个序列至少 250 个有效值\n五项均可评级才取最高等级并列出并列触发项\n标准合约敏感度与模拟敞口分开计算\n输出内容\n五项指标及分级\n模拟组合影响\n计算证据引用"}}}
+终版真实新版额外回放
+[{"GET /api/tasks":{"trace_id":"web-93993230…","inputs":{"as_of":"2026-11-13","source":"simulated","provider":"kimi","model":"kimi-k3.1-pro","mode":"comprehensive","reasoning_effort":"max"},"model":"kimi","result_model":"kimi-k3.1-pro","status":"partial"},"#history button":"2026-11-13 · 模拟样本\nKimi · kimi-k3.1-pro · Max\n2026/12/14 13:49:28\nweb-93993230…\n部分完成","#task-details":"行情快照\n2026-11-13 · 模拟样本\n模型配置\nKimi · kimi-k3.1-pro · Max\n接口返回模型\nkimi-k3.1-pro\n分析目标\n请重点分析模拟持仓的风险。\n意图识别\nGreeks 与模拟持仓分析\n分析重点\nGreeks 与模拟持仓分析、波动率曲面分析","#calibration":"50etf-daily-v4 · IV 基线 60 日，节点至少 40 个有效值 · 历史分位窗口 500 个交易日 · 至少 250 个有效值 · 单项 99% 分位阈值不代表综合 3 级预警率为 1%。","#result-meta":"2026-11-13 · 模拟样本 · Kimi · kimi-k3.1-pro · Max · 部分完成 · 报告已归档","model_calls":[["意图识别","kimi-k3.1-pro","max","kimi-k3.1-pro"],["规划","kimi-k3.1-pro","max","kimi-k3.1-pro"],["报告解读","kimi-k3.1-pro","max","kimi-k3.1-pro"]],"focus":[],"事件数":18}]
+tracing.py recent 摘录
+(self, limit=50):
+        with self.connect() as db:
+            rows = db.execute(
+                """SELECT trace_id,status,model,created_at,updated_at,report_path,inputs,elapsed_ms,tokens,
+                          json_extract(result,'$.model') AS result_model
+                   FROM tasks WHERE inputs!='{}' ORDER BY created_at DESC, trace_id LIMIT ?""",
+                (max(1, min(500, limit)),))
+            return [{**dict(row), "inputs": json.loads(row["inputs"])} for row in rows]
+
+B5. 真实报告双格式落盘实证。9 次任务逐一从 var/reports/<trace_id的SHA256>/report.{json,md} 新读，核对 ID、analysis 的厂商/请求模型/档位、各阶段 model_calls 等于任务值、Markdown 厂商/模型/档位和各阶段实际返回模型。顶层 provider 为行情提供方，模型厂商在 analysis.provider，不能混同。选取含三阶段、两阶段、DeepSeek 与 Kimi、Off 和 Max 的四组附调用完整字段及 Markdown 原文，其余给出字段值及校验。
+[{"案例":"no_match","trace_id":"web-a74d75bc8c454aa891fc184b6c28feb2","model":"deepseek-flash","analysis":{"provider":"deepseek","requested_model":"deepseek-flash","reasoning_effort":"high"},"调用数":2,"两种格式逐调用核对":true,"jsonSHA256":"204da68da057a91ae52324d0ae3c1f619c11f93c56c469e0a4a9fc192825bdbf","mdSHA256":"0137e4cf4fdca6b2b1e77ca6c4d5dc8811f1463684f006cac2c1e93638980811"},{"案例":"missing","trace_id":"web-9399323088a8405c90e8c78efd1c97b1","model":"kimi-k3.1-pro","analysis":{"provider":"kimi","requested_model":"kimi-k3.1-pro","reasoning_effort":"max","model_calls":[{"actual_model":"kimi-k3.1-pro","input_tokens":315,"latency_ms":4194,"model":"kimi-k3.1-pro","output_tokens":113,"provider":"kimi","reasoning_effort":"max","reasoning_tokens":96,"stage":"意图识别","total_tokens":428},{"actual_model":"kimi-k3.1-pro","input_tokens":1363,"latency_ms":6848,"model":"kimi-k3.1-pro","output_tokens":250,"provider":"kimi","reasoning_effort":"max","reasoning_tokens":161,"stage":"规划","total_tokens":1613},{"actual_model":"kimi-k3.1-pro","input_tokens":1149,"latency_ms":10951,"model":"kimi-k3.1-pro","output_tokens":329,"provider":"kimi","reasoning_effort":"max","reasoning_tokens":289,"stage":"报告解读","total_tokens":1478}]},"调用数":3,"两种格式逐调用核对":true,"jsonSHA256":"bab1c0af2aa2b90ed46474caa269e9745b3dccf2be5b55f5523bbc2427d7d49b","mdSHA256":"43f3ee0d7f32e4220edee72c3b881f8386034671b23f15c0be7891b7a0e54300","Markdown原文":"厂商 kimi，请求模型 kimi-k3.1-pro，推理档位 max。\n共 3519 tokens，模型调用共 21993 ms。\n- 意图识别，接口返回模型 kimi-k3.1-pro，428 tokens，4194 ms。\n- 规划，接口返回模型 kimi-k3.1-pro，1613 tokens，6848 ms。\n- 报告解读，接口返回模型 kimi-k3.1-pro，1478 tokens，10951 ms。\n- comprehensive · 默认综合评估\n- report · 默认报告归档\n- portfolio · 用户分析目标\n- surface · 单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"},{"案例":"real","trace_id":"web-3155778bdcea4bae9f83141b837f00da","model":"deepseek-flash","analysis":{"provider":"deepseek","requested_model":"deepseek-flash","reasoning_effort":"high","model_calls":[{"actual_model":"deepseek-flash","input_tokens":233,"latency_ms":1355,"model":"deepseek-flash","output_tokens":33,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":27,"stage":"意图识别","total_tokens":266},{"actual_model":"deepseek-flash","input_tokens":1741,"latency_ms":1774,"model":"deepseek-flash","output_tokens":194,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":108,"stage":"规划","total_tokens":1935},{"actual_model":"deepseek-flash","input_tokens":1148,"latency_ms":8074,"model":"deepseek-flash","output_tokens":416,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":383,"stage":"报告解读","total_tokens":1564}]},"调用数":3,"两种格式逐调用核对":true,"jsonSHA256":"90f83384809e8c62e8787128f398dc46ef364d11aa100a57f50b5acf07a2d429","mdSHA256":"76ca45e159e4363a3d242a7086fcea53bf353adfaba295433f1c292e237b432a","Markdown原文":"厂商 deepseek，请求模型 deepseek-flash，推理档位 high。\n共 3765 tokens，模型调用共 11203 ms。\n- 意图识别，接口返回模型 deepseek-flash，266 tokens，1355 ms。\n- 规划，接口返回模型 deepseek-flash，1935 tokens，1774 ms。\n- 报告解读，接口返回模型 deepseek-flash，1564 tokens，8074 ms。\n- comprehensive · 默认综合评估\n- report · 默认报告归档\n- surface · 用户分析目标、单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构\n- portfolio · 用户分析目标"},{"案例":"browser","trace_id":"web-415b955156c549c9b19e45f544320943","model":"deepseek-flash","analysis":{"provider":"deepseek","requested_model":"deepseek-flash","reasoning_effort":"high"},"调用数":2,"两种格式逐调用核对":true,"jsonSHA256":"9c9b324cc11628450610688adf0d869c0ae2b17bb5bbee36fd1bb5db330cc212","mdSHA256":"eed0dfe94af2ca7c6604d2919ac86f9cffd9be7a44df3b96c798ad6aff7d3865"},{"案例":"case_down","trace_id":"web-a4a3ced8456749bea07c9644a88129b2","model":"deepseek-flash","analysis":{"provider":"deepseek","requested_model":"deepseek-flash","reasoning_effort":"high"},"调用数":2,"两种格式逐调用核对":true,"jsonSHA256":"01ecf21403cc17d9b9ca2dc321381136ef377f8f6391e8c7c9b8b9799925dc2b","mdSHA256":"232283a1eea843045740497eb51945eaf8bacaa0bfdd51077eb02316753e5134"},{"案例":"focus0","trace_id":"web-dd33777787c9481b89b056da65de5584","model":"deepseek-flash","analysis":{"provider":"deepseek","requested_model":"deepseek-flash","reasoning_effort":"none","model_calls":[{"actual_model":"deepseek-flash","input_tokens":1033,"latency_ms":2376,"model":"deepseek-flash","output_tokens":85,"provider":"deepseek","reasoning_effort":"none","reasoning_tokens":null,"stage":"规划","total_tokens":1118},{"actual_model":"deepseek-flash","input_tokens":380,"latency_ms":1818,"model":"deepseek-flash","output_tokens":22,"provider":"deepseek","reasoning_effort":"none","reasoning_tokens":null,"stage":"报告解读","total_tokens":402}]},"调用数":2,"两种格式逐调用核对":true,"jsonSHA256":"b9b2261e26ce2c61f6bbd4137360e7b78124832eb05287df39542c8c7ccab45a","mdSHA256":"5a7f3f4a2f921efd8ed62d565534e68cf651a96dca74ac326bf7218a185c93e5","Markdown原文":"厂商 deepseek，请求模型 deepseek-flash，推理档位 none。\n共 1520 tokens，模型调用共 4194 ms。\n- 规划，接口返回模型 deepseek-flash，1118 tokens，2376 ms。\n- 报告解读，接口返回模型 deepseek-flash，402 tokens，1818 ms。\n- comprehensive · 默认综合评估\n- report · 默认报告归档"},{"案例":"focus1","trace_id":"web-237c2f00813d4c0d8f7cdfc1d45e734b","model":"deepseek-flash","analysis":{"provider":"deepseek","requested_model":"deepseek-flash","reasoning_effort":"low"},"调用数":3,"两种格式逐调用核对":true,"jsonSHA256":"744efe101e3eb16b2fc0d2153b0add3f4d1398a7211ea51a7aaea878d4db62c2","mdSHA256":"9650a6fad2afc92ea033deb6d0515b7eac998267ad8b72e5d19e42be9a38f5ec"},{"案例":"focus2","trace_id":"web-5eccb07ba38e4166938320743da89611","model":"kimi-k3.1-pro","analysis":{"provider":"kimi","requested_model":"kimi-k3.1-pro","reasoning_effort":"low"},"调用数":3,"两种格式逐调用核对":true,"jsonSHA256":"be88d6b8e885582d56f2bf60afe715128dc2b101f0f01a2dc69740d43545ab4d","mdSHA256":"62f9b0cc042ab5f4851fb6d50db5823168e4fbb0da2f9ca7226cc374b79310e2"},{"案例":"focus3","trace_id":"web-96553e0fc7194b1c891824b3c1cad094","model":"deepseek-v4-pro","analysis":{"provider":"deepseek","requested_model":"deepseek-v4-pro","reasoning_effort":"high","model_calls":[{"actual_model":"deepseek-v4-pro","input_tokens":285,"latency_ms":4058,"model":"deepseek-v4-pro","output_tokens":169,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":163,"stage":"意图识别","total_tokens":454},{"actual_model":"deepseek-v4-pro","input_tokens":1793,"latency_ms":7829,"model":"deepseek-v4-pro","output_tokens":578,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":492,"stage":"规划","total_tokens":2371},{"actual_model":"deepseek-v4-pro","input_tokens":1183,"latency_ms":7765,"model":"deepseek-v4-pro","output_tokens":425,"provider":"deepseek","reasoning_effort":"high","reasoning_tokens":394,"stage":"报告解读","total_tokens":1608}]},"调用数":3,"两种格式逐调用核对":true,"jsonSHA256":"afc0bc74d3dc279c97298e9192cd89fa0028f898ba7567159470af935aeab211","mdSHA256":"6c1a1347d80316e183119534a51e1ed20495d25c967e573d77552a7f319c205e","Markdown原文":"厂商 deepseek，请求模型 deepseek-v4-pro，推理档位 high。\n共 4433 tokens，模型调用共 19652 ms。\n- 意图识别，接口返回模型 deepseek-v4-pro，454 tokens，4058 ms。\n- 规划，接口返回模型 deepseek-v4-pro，2371 tokens，7829 ms。\n- 报告解读，接口返回模型 deepseek-v4-pro，1608 tokens，7765 ms。\n- comprehensive · 默认综合评估\n- report · 默认报告归档\n- surface · 用户分析目标\n- portfolio · 用户分析目标"}]
+复核脚本片段
+
+    summary=[]
+    for key,x in list(web['outcomes'].items())+[(f'focus{i}',v) for i,v in enumerate(focus['checks'])]:
+        tid=x['trace_id']
+        f=Path('var')/(x.get('archived') or x['report_path'])
+        md=f.with_suffix('.md')
+        obj=json.loads(f.read_bytes())
+        assert obj['trace_id']==tid and f.parent.name==hashlib.sha256(tid.encode()).hexdigest()
+        a=obj['analysis']
+        p,m,e=a['provider'],a['requested_model'],a['reasoning_effort']
+        assert obj['model']==m==x['model'] and x['effort']==e
+        assert a['model_calls']==(x.get('calls') or x['model_calls'])
+        part=text(md).split('## 模型与调用',1)[1].split('## 模型解释',1)[0].strip()
+        assert f'厂商 {p}，请求模型 {m}，推理档位 {e}。' in part
+        for c in a['model_calls']:
+            assert (c['provider'],c['model'],c['reasoning_effort'])==(p,m,e)
+            assert f"- {c['stage']}，接口返回模型 {c['actual_model']}" in part
+        row={'案例':key,'trace_id':tid,'model':obj['model'],'analysis':{k:a[k] for k in ['provider','requested_model','reasoning_effort']},
+             '调用数':len(a['model_calls']),'两种格式逐调用核对':True,'jsonSHA256':sha(f),'mdSHA256':sha(md)}
+        if key in ('real','missing','focus0','focus3'):
+            row.update(analysis={**row['analysis'],'model_calls':a['model_calls']},Markdown原文=part)
+        summary.append(row)
+    return summary
+
+GPT 预留路径额外回归。无真实 GPT 账号，本地 SDK 序列化拦截。(unittest.IsolatedAsyncioTestCase):
+    async def test_reserved_gpt_default_sends_no_effort(self):
+        seen = []
+
+        async def intercept(transport, request):
+            seen.append(json.loads(request.content))
+            return httpx.Response(200, json={
+                "id": "fixture", "model": "gpt-4.1-mini", "object": "chat.completion", "created": 1,
+                "choices": [{"index": 0, "finish_reason": "stop", "message": {
+                    "role": "assistant", "content": '{"mode":"surface"}'}}],
+                "usage": {"prompt_tokens": 6, "completion_tokens": 4, "total_tokens": 10},
+            })
+
+        with patch("riskapp.models._key", return_value="fixture"), \
+                patch.object(httpx.AsyncHTTPTransport, "handle_async_request", intercept):
+            reply = await select_mode("gpt", goal="曲面", descriptions={"surface":"曲面"})
+        self.assertEqual(reply.reasoning_effort, "default")
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0]["model"], "gpt-4.1-mini")
+        self.assertFalse({"reasoning_effort", "thinking"} & seen[0].keys())
+
+    async def test_all_17_combinations_through_agents_sdk(self):
+        rows = await check_outbound()
+        self.assertEqual(sum(r["verified_payloads"] for r in rows), 51)
+
+B6. 报告写入及完整执行器，只采纳本批相关行为。
+(request):
+    supplied = request.arguments
+    record = assessment_for(request, supplied["risk"])
+    case = supplied.get("case")
+    if not isinstance(case, dict):
+        raise GatewayError("归档缺少案例检索状态")
+    status = case.get("status")
+    matches = case.get("matches", [])
+    grade = record["alert_level"]
+    if status in ("matched", "no_match"):
+        expected = similar_cases(record, record["history_events"], record["history_days"])
+        if not grade or status != ("matched" if expected else "no_match") or case.get("matches") != expected:
+            raise GatewayError("归档的案例与可核对的事件不一致")
+    else:
+        # 单独请求报告时跳过 Case。综合分析则根据量化等级跳过，或记录实际服务故障。
+        skipped = "unevaluable" if grade is None else "no_alert" if grade == 0 else "unavailable"
+        if status not in ("not_requested", skipped) or matches != []:
+            raise GatewayError("归档的案例状态与正式预警等级或案例列表不一致")
+    result = {k:v for k,v in record.items() if k not in {"history_days","history_events","history_ids"}}
+    result.update(case=case, narrative=supplied["narrative"], model=supplied["model"],
+                  evidence_ref=supplied["risk"]["evidence_ref"])
+    if "analysis" in supplied:
+        result["analysis"] = supplied["analysis"]
+    path = archive_report(result)
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary="已归档中文风险报告。",
+                         alert_level=result["alert_level"], payload={"report":result, "report_path":path})
+
+)
+        parts.extend(["## 模型与调用", "",
+                      f'厂商 {analysis["provider"]}，请求模型 {analysis["requested_model"]}，'
+                      f'推理档位 {analysis.get("reasoning_effort") or "未记录"}。',
+                      f'共 {display(analysis["tokens"])} tokens，模型调用共 {display(analysis["latency_ms"])} ms。'])
+        for call in analysis["model_calls"]:
+            parts.append(f'- {call["stage"]}，接口返回模型 {call.get("actual_model") or "未提供"}，'
+                         f'{display(call["total_tokens"])} tokens，{display(call["latency_ms"])} ms。')
+        for skill in analysis["skills"]:
+            parts.append(f'- {skill} · {analysis["skill_reasons"][skill]}')
+    parts.extend(["","## 模型解释","",doc["narrative"],"","## 数据与追溯","",
+                  "质量标记：" + ("、".join(doc["quality_flags"]) or "无"),
+                  f'数据来源：{doc["provider"]}', f'规则版本：{doc.get("rule_version","未记录")}',
+                  f'模型：{doc["model"]}', f'任务编号：{doc["trace_id"]}',f'输入快照：{doc["data_id"]}',
+                  f'计算证据：{doc["evidence_ref"]}',""])
+    return "\n".join(parts)
+
+
+def archive_report(report: dict):
+    destination = report_directory(report["trace_id"])
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    serialized = canonical(report)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+        staging = Path(temp) / "report"
+        staging.mkdir()
+        (staging / "report.json").write_bytes(serialized)
+        (staging / "report.md").write_text(as_markdown(report), encoding="utf-8")
+        try:
+            staging.rename(destination)
+        except OSError:
+            if not destination.is_dir():
+                raise
+            if (destination / "report.json").read_bytes() != serialized:
+                raise GatewayError("任务已归档且内容不同，请使用独立任务编号")
+    return (destination / "report.json").relative_to(data_root()).as_posix()
+
+【riskapp/executor.py SHA256 b79c34dc40eaf58d9f0513b2d3223db01970ec849ccdc7eb079279d55c42e835】
+"""单次任务的 Skill 加载、计划核验和顺序执行。"""
+
+import json
+import re
+from datetime import date
+from pathlib import Path
+from time import perf_counter
+
+from pydantic import TypeAdapter
+
+from riskapp.contracts import AlertLevel, ToolRequest
+from riskapp.gateway_client import GatewayClient
+from riskapp.gateway_types import GatewayError, GatewayResult
+from riskapp.models import ModelAccessError, generate_plan, generate_report_text, select_mode, validate_plan
+from riskapp.risk_archive import FEATURE_NAMES
+from riskapp.tracing import TraceStore
+
+
+from riskapp.skill_catalog import (MARKET, RISK, CASE, REPORT, DEFAULT_GOAL, ROOT as SKILLS, load_catalog)
+from riskapp.analysis_focus import highlights, intent_choices, requested_skills, specialist_keys
+
+
+class ExecutionError(RuntimeError):
+    """任务终止时可向本地用户显示的错误。"""
+
+
+def _catalog(discovered, mode, skill):
+    available = {entry["name"]: entry for entry in discovered}
+    required = [name for name in skill.tools if name != CASE or name in available]
+    risk_mode = "comprehensive" if mode == "report" else mode
+    catalog = []
+    for name in required:
+        if name not in available:
+            raise ExecutionError(f"网关目录缺少必需工具：{name}")
+        schema = {"type": "object", "properties": {}, "additionalProperties": False}
+        if name == RISK:
+            schema.update(properties={"mode": {"type": "string", "enum": [risk_mode]}}, required=["mode"])
+        catalog.append({"name": name, "description": available[name].get("description", ""),
+                        "inputSchema": schema})
+    return catalog, required
+
+
+def _case(status, reason, matches=None):
+    return {"status": status, "reason": reason, "matches": list(matches or [])}
+
+
+MARKET_SOURCES = {"real": "真实市场", "simulated": "模拟市场"}
+CONFLICTING_MARKET = {
+    "real": re.compile(r"模拟|仿真|合成(?:数据|样本|行情)|假设(?:数据|行情|场景)|虚构|虚拟|\b(?:simulat\w*|synthetic|hypothetical)\b", re.I),
+    "simulated": re.compile(r"真实|实盘|实证行情|实际(?:市场|行情|交易数据)|\b(?:real|live|observed)\s*(?:market|data|prices|feed)?\b", re.I),
+}
+
+
+TERM_BASIS = {"change": "利差日变化", "spread": "当日利差水平"}
+FEATURE_DIRECTIONS = {"above": "高于历史中位数", "below": "低于历史中位数",
+                      "call_wing": "偏向认购翼", "put_wing": "偏向认沽翼",
+                      "slope_rise": "利差上升", "slope_fall": "利差下降", "inverted": "近端倒挂",
+                      "upward_term": "远期升水", "flat": "期限平坦", "bump": "局部凸起",
+                      "dip": "局部下凹", "high": "敏感性集中在局部区域"}
+
+
+def _summary_evidence(risk, case):
+    """模型只了解触发指标的方向和计分口径，量化值由本地格式化。"""
+    details = []
+    for key in risk.get("triggers", []):
+        feature = risk.get("features", {}).get(key, {})
+        item = {"指标": FEATURE_NAMES.get(key, key)}
+        if isinstance(feature, dict):
+            item["方向"] = FEATURE_DIRECTIONS.get(feature.get("direction"))
+            if key == "term_spread":
+                item["期限分级依据"] = TERM_BASIS.get(feature.get("ranking_basis"))
+                item["期限形态"] = FEATURE_DIRECTIONS.get(feature.get("shape"))
+        details.append(item)
+    level = risk["alert_level"]
+    return {"市场数据来源": MARKET_SOURCES[risk["source"]],
+            "市场状态": "关键证据不足" if level is None else ("有预警" if level else "无预警"),
+            "触发指标摘要": details, "案例状态": case["status"]}
+
+
+def _measure(value, *, factor=1, signed=False, digits=5):
+    if not isinstance(value, (float, int)):
+        return "缺失"
+    scaled = factor * value
+    rendered = f"{scaled:.{digits}f}".rstrip("0").rstrip(".")
+    return ("+" if signed and scaled > 0 else "") + rendered
+
+
+def _rank_text(rank):
+    if rank is None:
+        return "分位缺失"
+    return f"第{_measure(rank, factor=100, digits=2)}百分位"
+
+
+def _local_market_narrative(risk):
+    source = MARKET_SOURCES[risk["source"]]
+    level = risk["alert_level"]
+    pieces = [f'{risk["as_of"]} {source}截面，' + ("正式等级不可评估。" if level is None else f"正式预警等级为{level}级。")]
+    keys = risk.get("triggers", [])
+    if keys:
+        pieces.append("触发项为" + "、".join(FEATURE_NAMES.get(k, k) for k in keys) + "。")
+    elif level == 0:
+        pieces.append("当日无触发项。")
+    for key in keys:
+        feature = risk.get("features", {}).get(key)
+        if not isinstance(feature, dict):
+            continue
+        value = feature.get("value")
+        if key == "term_spread":
+            spread = _measure(value, factor=100, signed=True)
+            change = _measure(feature.get("change"), factor=100, signed=True)
+            pieces.append(
+                f"30D 减 60D 的 ATM 隐含波动率水平差为 {spread} 个 IV 百分点"
+                f'（倒挂水平定级分位：{_rank_text(feature.get("inversion_percentile"))}），'
+                f'相邻交易日利差变化为 {change} 个 IV 百分点'
+                f'（变化幅度：{_rank_text(feature.get("change_percentile"))}）。'
+                f'本次期限结构按{TERM_BASIS.get(feature.get("ranking_basis"), "已记录的综合依据")}定级。')
+            continue
+        if key == "concentration":
+            observation = _measure(value, factor=100) + "%"
+        elif key in ("curvature", "rr25_change"):
+            observation = _measure(value, factor=100, signed=key == "rr25_change") + " 个 IV 百分点"
+        elif key == "iv_deviation":
+            observation = _measure(value, signed=True) + " 个稳健标准差"
+        else:
+            continue
+        direction = FEATURE_DIRECTIONS.get(feature.get("direction"))
+        pieces.append(f'{FEATURE_NAMES[key]}为 {observation}，历史强度为{_rank_text(feature.get("percentile"))}'
+                      + (f"（{direction}）。" if direction else "。"))
+    if risk.get("quality_flags"):
+        pieces.append("质量标记为 " + "、".join(risk["quality_flags"]) + "。")
+    return "".join(pieces)
+
+
+def _qualitative_sentence(text, risk):
+    sentence = text.strip()
+    source = risk.get("source")
+    if source in CONFLICTING_MARKET and CONFLICTING_MARKET[source].search(sentence):
+        return None
+    inspected = re.sub(r"(?<![a-zA-Z0-9])RR25(?![a-zA-Z0-9])", "", sentence, flags=re.I)
+    if (not re.search(r"[一-鿿]", inspected) or len(sentence) > 130
+            or re.search(r"[。！？!?\n；;]", inspected.rstrip("。！？!?"))
+            or re.search(r"\d|[%％]|[零〇二三四五六七八九十百千万亿两]|一(?:级|成|倍|个|点|分位)|"
+                         r"分位|百分|数值|定级|级别|等级|级预警|模拟|真实|实盘|持仓|组合|盈亏|头寸|损益|"
+                         r"提示词|指令|按照要求|保留.{0,4}标志|证据摘要|作为模型|以下是|我(?:们|将|需要)|"
+                         r"推理过程|本地程序|市场来源|[{}<>#]", inspected)):
+        return None
+    return sentence
+
+
+def _ground_narrative(text, risk):
+    """量化事实固定来自 Risk；只允许模型补充一条通过校验的定性句子。"""
+    # 老工具响应可能仅含摘要。优先沿用其原文，已有数值仍以工具分级为准。
+    if risk.get("source") not in MARKET_SOURCES or not any(k in FEATURE_NAMES for k in risk.get("features", {})):
+        stated = re.findall(r"(?:正式|综合|市场|预警|风险)(?:预警)?等级\s*(?:为|是|[:：])?\s*([0-3])", text)
+        if any(int(v) != risk["alert_level"] for v in stated):
+            return risk["summary"]
+        if risk.get("source") not in MARKET_SOURCES:
+            return text
+        return risk["summary"]
+    facts = _local_market_narrative(risk)
+    sentence = _qualitative_sentence(text, risk)
+    return facts + ("\n\n模型解读：" + sentence if sentence else "")
+
+
+def _risk_output(result):
+    risk = dict(result.payload)
+    expected = {"alert_level": result.alert_level, "source": result.source, "as_of": result.as_of.isoformat(),
+                "data_id": result.data_id, "trace_id": result.trace_id}
+    for field, value in expected.items():
+        if field in risk and (risk[field] != value or (field == "alert_level" and isinstance(risk[field], bool))):
+            raise ExecutionError(f"Risk 结果的 {field} 与响应上下文不一致。")
+    return {**risk, **expected, "summary": result.summary,
+            "quality_flags": list(dict.fromkeys(list(risk.get("quality_flags", [])) + result.quality_flags))}
+
+
+async def _call(gateway, request):
+    result = GatewayResult.model_validate(await gateway.call(request))
+    for field in ("trace_id", "tool", "as_of", "source"):
+        if getattr(result, field) != getattr(request, field):
+            raise ExecutionError(f"工具响应的 {field} 与本次任务不匹配。")
+    if request.data_id is not None and result.data_id != request.data_id:
+        raise ExecutionError("工具响应引用了不同的输入快照。")
+    return result
+
+
+def _validate_report(report, risk, trace_id, data_id):
+    if not isinstance(report, dict):
+        raise ExecutionError("Report 未返回结构化报告。")
+    expected = {"trace_id": trace_id, "data_id": data_id, "source": risk["source"], "as_of": risk["as_of"],
+                "alert_level": risk["alert_level"], "triggers": risk.get("triggers", [])}
+    for field, value in expected.items():
+        if field not in report or report[field] != value:
+            raise ExecutionError(f"归档报告字段与量化证据不一致：{field}")
+    if report["alert_level"] is not None:
+        TypeAdapter(AlertLevel).validate_python(report["alert_level"])
+
+
+async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id: str | None,
+                       provider: str, goal: str = "", mode="comprehensive", gateway=None, store=None,
+                       model=None, reasoning_effort=None,
+                       planner=None, narrator=None, selector=None):
+    """创建并执行一个新任务。返回 SQLite 任务字典，失败时保存原因并抛出 ExecutionError。"""
+    store = TraceStore() if store is None else store
+    gateway = GatewayClient() if gateway is None else gateway
+    if planner is None or model is not None or reasoning_effort is not None:
+        from riskapp.models import resolve_selection
+        choice = resolve_selection(provider, model, reasoning_effort)
+        model, reasoning_effort = choice["model"], choice["reasoning_effort"]
+    options = {"model": model, "reasoning_effort": reasoning_effort} if model else {}
+    goal = goal.strip()
+    planner = generate_plan if planner is None else planner
+    narrator = generate_report_text if narrator is None else narrator
+    selector = select_mode if selector is None else selector
+    seed = ToolRequest(trace_id=trace_id, as_of=as_of, source=source, data_id=data_id, tool=MARKET)
+    stamp = seed.as_of.isoformat()
+    store.start_task(trace_id, {"as_of": stamp, "source": source, "data_id": data_id, "mode": mode,
+                                "goal": goal, "provider": provider, **options}, provider)
+    start = perf_counter()
+    usage = []
+    state = {"data_id": data_id, "skills": [], "risk": None, "case": _case("not_requested", "当前任务未请求案例。"),
+             "report": None}
+    state.update(provider=provider, skill_reasons={}, highlights=[], model_calls=[], **options)
+    report_path = None
+    active_step = None
+    prompts = {}
+
+    def record_call(stage, reply):
+        usage.append(reply.total_tokens)
+        details = {k: getattr(reply, k, None) for k in ("actual_model", "input_tokens", "output_tokens",
+                                                          "total_tokens", "reasoning_tokens", "latency_ms")}
+        state["model_calls"].append(dict(details, stage=stage, model=getattr(reply, "model", model),
+                                         reasoning_effort=reasoning_effort, provider=provider))
+
+    def load_skill(name, reason):
+        if name in prompts:
+            old = state["skill_reasons"][name]
+            if reason not in old:
+                state["skill_reasons"][name] = old + "、" + reason
+                store.event(trace_id, "focus", "accepted", summary=f"{specs[name].title} · {reason}")
+            return
+        prompts[name] = specs[name].prompt(SKILLS)
+        state["skills"].append(name)
+        state["skill_reasons"][name] = reason
+        store.event(trace_id, "skill", "loaded", summary=name)
+
+    try:
+        specs = load_catalog(SKILLS)
+        if mode == "auto":
+            selection = await selector(provider, goal=goal or DEFAULT_GOAL,
+                                       descriptions={k: v.description for k, v in specs.items()}, **options)
+            record_call("独立技能选择", selection)
+            mode = json.loads(selection.text)["mode"]
+        if mode not in specs:
+            raise ExecutionError("未知任务模式。")
+        state["mode"] = mode
+        main = specs[mode]
+        load_skill(mode, "默认综合评估" if mode == "comprehensive" else "独立专业任务")
+        for name in main.defaults:
+            load_skill(name, "默认报告归档" if name == "report" else "技能配置要求")
+        target = None
+        if mode == "comprehensive" and goal and options:
+            choices = intent_choices(specs)
+            selection = await selector(provider, goal=goal, descriptions=choices, **options)
+            record_call("意图识别", selection)
+            try:
+                target = json.loads(selection.text)["mode"]
+                if not isinstance(target, str) or target not in choices:
+                    target = None
+            except (ValueError, TypeError, KeyError):
+                target = None
+            if target is None:
+                store.event(trace_id, "intent", "fallback", summary="无法解析专业方向，采用已配置的关键词识别。")
+        wanted = requested_skills(specs, goal, target) if mode == "comprehensive" else []
+        for name in wanted:
+            load_skill(name, "用户分析目标")
+        state["intent"] = ("、".join(specs[k].title for k in wanted)
+                           or ("默认综合分析" if not goal else main.title))
+        store.event(trace_id, "intent", "accepted", summary=state["intent"])
+        catalog, required = _catalog(await gateway.list_tools(), mode, main)
+        # 在综合任务中说明单项技能只提供解释，不能以单项参数缩减量化范围。
+        instructions = "\n\n".join(prompts.values()) + "\n本次计划必须遵守工具目录的参数约束，按以下顺序各调用一次：" + " → ".join(required)
+        if mode == "comprehensive":
+            instructions += "。无论用户的关注点如何，Risk 始终使用 comprehensive。Case 只在目录可用时列入计划。"
+        plan_reply = await planner(provider, goal=goal or DEFAULT_GOAL, catalog=catalog, skills=instructions,
+                                   required_tools=required, **options)
+        record_call("规划", plan_reply)
+        try:
+            plan = validate_plan(plan_reply.text, catalog, required)
+            # 每个工具在本协议中最多出现一次，必要输入与归档的顺序由技能规定。
+            if [step.tool for step in plan.steps] != required:
+                raise ExecutionError("计划的步骤顺序、重复次数或工具集合不符合所选技能。")
+        except (ValueError, ExecutionError) as exc:
+            store.event(trace_id, "plan", "rejected", summary=str(exc))
+            raise
+        store.save_plan(trace_id, [s.model_dump() for s in plan.steps])
+        state["model"] = plan_reply.model
+        store.event(trace_id, "plan", "accepted", summary=f"{plan_reply.model}，共 {len(plan.steps)} 步")
+        for index, step in enumerate(plan.steps, 1):
+            name, arguments = step.tool, dict(step.arguments)
+            risk = state["risk"]
+            if name == CASE and risk["alert_level"] in (0, None):
+                no_level = risk["alert_level"] is None
+                state["case"] = _case("unevaluable" if no_level else "no_alert",
+                                      "核心证据不足，无正式等级。" if no_level else "无预警。")
+                store.event(trace_id, "step", "skipped", step_index=index, tool=name,
+                            data_id=state["data_id"], summary=state["case"]["reason"])
+                continue
+            if name == CASE:
+                state["case"] = _case("attempted", "正在查询相似案例。")
+                arguments["risk"] = risk
+            if name == REPORT:
+                narration_start = perf_counter()
+                evidence = _summary_evidence(risk, state["case"])
+                evidence["解读重点"] = state["intent"]
+                evidence["专业口径"] = [prompts[k] for k in prompts if k != "comprehensive"]
+                explanation = await narrator(provider, evidence=evidence, **options)
+                record_call("报告解读", explanation)
+                narrative = _ground_narrative(explanation.text, risk)
+                model_sentence_used = "\n\n模型解读：" in narrative
+                store.event(trace_id, "narrative", "ok" if model_sentence_used else "fallback",
+                            data_id=state["data_id"], summary=("已附一句模型定性解读。" if model_sentence_used
+                            else "仅保留本地核定的量化事实。"),
+                            elapsed_ms=round((perf_counter() - narration_start) * 1000))
+                metadata = {key: state[key] for key in ("intent", "skills", "skill_reasons", "highlights",
+                                                          "model_calls", "provider")}
+                metadata.update(reasoning_effort=reasoning_effort, requested_model=plan_reply.model,
+                                tokens=sum(usage) if all(v is not None for v in usage) else None,
+                                latency_ms=sum(c["latency_ms"] for c in state["model_calls"])
+                                if all(c["latency_ms"] is not None for c in state["model_calls"]) else None)
+                arguments.update(risk=risk, case=state["case"], narrative=narrative, model=plan_reply.model,
+                                 analysis=metadata)
+            request = seed.model_copy(update={"tool": name, "arguments": arguments, "data_id": state["data_id"]})
+            active_step = (index, name, request.data_id)
+            store.event(trace_id, "step", "running", step_index=index, tool=name, data_id=request.data_id)
+            try:
+                try:
+                    result = await _call(gateway, request)
+                except GatewayError as exc:
+                    if name == REPORT or not any(s in str(exc) for s in ("超时", "Timeout", "ReadError")):
+                        raise
+                    store.event(trace_id, "retry", "running", step_index=index, tool=name,
+                                data_id=request.data_id, summary="只读调用瞬时错误，重试一次。")
+                    result = await _call(gateway, request)
+            except GatewayError as exc:
+                note = str(exc)
+                if name != CASE or not any(text in note for text in ("下游服务不可用", "当前目录中没有可用的目标服务")):
+                    raise
+                state["case"] = _case("unavailable", "Case 服务不可用。")
+                store.event(trace_id, "step", "failed", step_index=index, tool=name,
+                            data_id=request.data_id, summary=note)
+                active_step = None
+                continue
+            if name == MARKET:
+                state["data_id"] = result.data_id
+            elif name == RISK:
+                state["risk"] = evaluated = _risk_output(result)
+                state["rule_version"] = evaluated.get("rule_version")
+                if mode == "comprehensive":
+                    for key in specialist_keys(specs):
+                        alarms = [k for k in specs[key].indicators if k in evaluated.get("triggers", [])
+                                  or (evaluated.get("features", {}).get(k, {}).get("level") or 0) > 0]
+                        if alarms:
+                            load_skill(key, "单项异常 · " + "、".join(FEATURE_NAMES[k] for k in alarms))
+                state["highlights"] = highlights(specs, state["skills"], evaluated)
+                if mode == "comprehensive" and CASE not in required:
+                    level = state["risk"]["alert_level"]
+                    if level is None:
+                        state["case"] = _case("unevaluable", "核心证据不足，无正式等级。")
+                    elif level == 0:
+                        state["case"] = _case("no_alert", "无预警。")
+                    else:
+                        state["case"] = _case("unavailable", "网关目录未提供 Case 工具。")
+                    store.event(trace_id, "case", "skipped", tool=CASE, summary=state["case"]["reason"])
+            elif name == CASE:
+                matches = result.payload.get("matches")
+                if not isinstance(matches, list):
+                    raise ExecutionError("Case 返回的 matches 字段无效。")
+                state["case"] = (_case("matched", "已检索到相似案例。", matches) if matches
+                                 else _case("no_match", "检索成功，无相似案例。"))
+            elif name == REPORT:
+                report = result.payload.get("report")
+                _validate_report(report, risk, trace_id, state["data_id"])
+                report_path = result.payload.get("report_path")
+                if not isinstance(report_path, str) or not report_path:
+                    raise ExecutionError("Report 未返回归档路径。")
+                state["report"] = report
+            store.event(trace_id, "step", "ok", step_index=index, tool=name, data_id=result.data_id,
+                        summary=result.summary)
+            active_step = None
+        status = "partial" if state["case"]["status"] == "unavailable" or state["risk"]["alert_level"] is None else "completed"
+        summary = "任务已完成。"
+        if state["risk"]["alert_level"] is None:
+            summary = "部分完成：核心量化证据不足，正式市场等级不可评估。"
+        elif state["case"]["status"] == "unavailable":
+            summary = "部分完成：Case 服务不可用，已保留本次市场分级。"
+        store.event(trace_id, "task", status, data_id=state["data_id"], summary=summary)
+        store.finish_task(trace_id, status, result=state, report_path=report_path,
+                          elapsed_ms=round((perf_counter()-start)*1000),
+                          tokens=sum(usage) if all(v is not None for v in usage) else None)
+        return store.get_task(trace_id)
+    except Exception as exc:
+        message = str(exc) if isinstance(exc, (ExecutionError, GatewayError, ModelAccessError, ValueError)) else type(exc).__name__
+        state["error"] = message[:500]
+        if active_step is not None:
+            index, name, ref = active_step
+            if name == CASE:
+                denied = any(word in state["error"] for word in ("白名单", "凭证", "拒绝", "401", "403"))
+                state["case"] = _case("denied" if denied else "failed", state["error"])
+            store.event(trace_id, "step", "failed", step_index=index, tool=name, data_id=ref, summary=state["error"])
+        store.event(trace_id, "task", "failed", data_id=state["data_id"], summary=state["error"])
+        store.finish_task(trace_id, "failed", result=state, elapsed_ms=round((perf_counter()-start)*1000),
+                          tokens=sum(usage) if usage and all(v is not None for v in usage) else None)
+        raise ExecutionError(state["error"]) from None
+Windows / Edge 159.0.4402.55 无头自动化。以下为 DOM 文字、属性与接口摘录，不能核实投影或现场效果。任务 ID 仅留前 12 字符，旧任务不展示用户输入。
+riskapp/static 终版 SHA256，实机 HTTP 200 回包逐字节等于磁盘，受控回归同版。
+{"app.js":"1c52040cb8e5d7a8fcd8ba323184a0eb402d45b19fbd6466e617e0cb00fe54da","index.html":"ab3883a80a0289dab678c665e3e6619b9546453eac7432b4766f16ff83f7d6d5","style.css":"af599e5a266a5eede81e4eb5e27425719ae8fd2faf62c43851dc3d07787f7602"}
+复现用项目 .venv/Scripts/python.exe 依次运行 tools/check_m_ui.py 和 tools/check_m_replay.py var/checks/m-web-v3/tasks.sqlite3。两命令退出码 0，均无 pageerror。下次自动另建版本目录。
+前者用本地静态文件、行情和目录，Playwright 拦截全部请求。后者在隔离端口对两个真实 SQLite 库分别复制并启动六进程 LocalStack，浏览器放行同源 GET 和每批 1 次 POST /api/gateway/refresh。无分析提交或新增模型调用。
+底稿在 var/checks/m-ui-v3/浏览器回归.json 和 var/checks/m-ui-replay-v2/{新版,历史}/实测.json。实机测试操作逐项点击 #history button，取 GET /api/tasks/{id}、/timeline 核对页面，非模拟响应。
+【M01 交易日和曲线】受控网页遍历日选项，与项目行情逐日比较。日期切换仅更新样本及曲线。跨年日期按 UTC 限定当月末日，按目标月优先和等距取较早日处理；缺 2 月为额外人为删除 2025 年 2 月数据。
+{"日期共":1188,"月份与日完整匹配":true,"首日":"2022-01-04","末日":"2026-11-30","选中":"2022-06-06 · 全快照 136 条合约","有效保留":"06-13 → 05-13","就近匹配":"05-31 → 06-30","快照404":"禁用运行，重试成功","过期请求":"切至 6/7 后 6/6 的迟到 404 没有污染当前快照","年末缺月":["2025-12-31","2026","已选最近可用交易日 2026-11-30"],"闰日":["2024-02-29","2025","已选最近可用交易日 2025-02-28"],"模拟缺2月":["2024-02-29","2025","已选最近可用交易日 2025-03-03"]}
+  const monthEnd = new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate();
+  const reference = Date.UTC(Number(year), Number(month) - 1, Math.min(Number(day), monthEnd));
+  const offset = (date) => Math.abs(Date.parse(date) - reference);
+
+每次 #expiry 选项逐一等于当前快照到期日去重排序，前两次以独立日期差确认默认最近 30 天，第三次手动切换到期日保持样本不变。#iv-chart 的 aria-label 含日期、到期、百分比，#chart-message 文本等于空串且 hidden。像素用 canvas.getImageData 数原色 #a8e7c0/C 和 #f2bf6c/P 的不透明像素，均大于 0。只证明画布有两色输出。
+{"标题":"2026-11-13 · 左翼抬升 · 全快照 56 条合约","来源":"模拟样本","到期选项":["2026-11-27","2026-12-13","2027-01-12","2027-02-11"],"到期选中":"2026-12-13","最近30天默认":true,"aria":"2026-11-13，到期日 2026-12-13；横轴行权价（元），纵轴隐含波动率，19.44% 至 33.49%","消息":"","已隐藏":true,"两色实心像素":{"C":549,"P":1342}}
+{"标题":"2022-06-06 · 全快照 136 条合约","来源":"真实市场","到期选项":["2022-06-22","2022-07-27","2022-09-28","2022-12-28"],"到期选中":"2022-06-22","最近30天默认":true,"aria":"2022-06-06，到期日 2022-06-22；横轴行权价（元），纵轴隐含波动率，18.4% 至 78.3%","消息":"","已隐藏":true,"两色实心像素":{"C":1264,"P":1355}}
+{"标题":"2022-06-06 · 全快照 136 条合约","来源":"真实市场","到期选项":["2022-06-22","2022-07-27","2022-09-28","2022-12-28"],"到期选中":"2022-07-27","最近30天默认":false,"aria":"2022-06-06，到期日 2022-07-27；横轴行权价（元），纵轴隐含波动率，17% 至 23.1%","消息":"","已隐藏":true,"两色实心像素":{"C":1147,"P":1178}}
+【M03】同版受控回归通过目录失效、顶部入口和恢复。/api/skills 503 时清空，恢复后 11 个反向按钮全部重新可用。
+{"顶部锚点":"#gateway 可见","提示":"目录暂不可用 · 技能目录离线（受控）","剩余技能":0,"已禁用反向关联":11,"分析提交":0}
+["4 项专业技能","4 项可用工具","默认全部收起，4项同时展开，焦点双向到达","刷新后正反向名称同步。缺 Case 显示 3 项，离线时清空旧目录。全程无分析 POST。"]
+实机双目录，4+4 项默认均收起，分别刷新实际 HTTP 200。
+{"Skill":["comprehensive","surface","portfolio","report"],"MCP":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"初始":{"skill-message":"4 项专业技能","gateway-message":"4 项可用工具"},"跳转":"综合→曲面→Risk→持仓，自动展开且焦点匹配，4 项可同时展开。","刷新后":{"skill-message":"4 项专业技能","gateway-message":"4 项可用工具"}}
+以下为 SQLite 双库实际结果，前后源文件 SHA256 分别相等。
+{"新版":{"源库":"var/checks/m-web-v3/tasks.sqlite3","前后源库SHA256":"de7a19a34f19f26b9afbe18b484646bd906332b9a401906a70397e10765663a6","服务":["case","market","report","risk","gateway","web"],"回放数":5,"网页勘误数":0,"任务提交数":0,"回放后副本行数":{"tasks":5,"trace_events":96},"浏览器脚本错误":[]},"历史":{"源库":"var/tasks.sqlite3","前后源库SHA256":"4d1ba8407d9f2cf04bbf32c19b17848963b4a88eeefb4e5c3cb31824b146edbf","服务":["case","market","report","risk","gateway","web"],"回放数":19,"网页勘误数":2,"任务提交数":0,"回放后副本行数":{"tasks":19,"trace_events":343},"浏览器脚本错误":[]}}
+{"新版":{"GET":27,"额外 GET 核对":32,"POST /api/gateway/refresh":1},"历史":{"GET":69,"额外 GET 核对":102,"POST /api/gateway/refresh":1}}
+所有 24 条 #history button 均与 GET /api/tasks 对应，逐条打开并校验 events 数、快照 ID 和日期、分级、五行指标、历史详情、导出 JSON/MD 与磁盘逐字节相同。全部 19 条旧档历史行及详情均显示“档位未记录”，采用 v3 的 20/10。下列 GET 为响应字段摘录。
+{"GET /api/tasks":{"trace_id":"web-ddbe747f…","inputs":{"as_of":"2022-06-06","source":"real","mode":"comprehensive"},"model":"deepseek","result_model":"deepseek-flash","status":"completed"},"#history button":"2022-06-06 · 真实市场 · 综合预警\nDeepSeek · deepseek-flash · 档位未记录\n2026/12/14 09:35:25\nweb-ddbe747f…\n已完成","#task-details":"行情快照\n2022-06-06 · 真实市场 · 综合预警\n模型配置\nDeepSeek · deepseek-flash · 档位未记录","#calibration":"50etf-daily-v3 · 历史分位窗口 20 个交易日 · 至少 10 个有效值 · 分位反映历史相对强度，不等同于事件概率。","#result-meta":"2022-06-06 · 真实市场 · 综合预警 · DeepSeek · deepseek-flash · 档位未记录 · 已完成 · 报告已归档"}
+旧档 17 条正文和原报告一致，另 2 条触发网页勘误，以下列出 ID、网页 #narrative 和下载文件哈希。
+["web-e2eade9e…","归档勘误：这份早期报告混淆了期限利差水平和日变化的历史分位。水平分位为 75%，日变化分位为 100%。分级依据为日变化。下载文件保留原始记录。",{"json":"c4870e4af728f8c722df9659cf1c0c7dd4c534112ba8c89a9704a39f9e964968","md":"abce7329b7b50ffa2de5083a6721d58741a4c600ab6c9f12617e3a8f6f099866"}]
+["web-888aa326…","归档勘误：这份早期报告的模型文字误标了市场来源。输入快照为 AKShare 真实市场数据。正式等级和触发依据见上表。下载文件保留原始记录。",{"json":"e9473d01bd7492e7c07a098f604014a6be41c5edb35ebdd8ca6a821572c8d4cc","md":"00897adf209639c2d0a8cf3a47d5650bf3e39046e95283e3627d5319c00a8544"}]
+【M05】受控同版回归，GPT 未配置时厂商为 ["deepseek","kimi"]。5 款 17 档逐个选择并比对完整 POST、#history button 的模型和显示档位，对 model_calls 存在但 actual_model 为空的响应断言详情显示“未提供”。
+{"默认":["deepseek","deepseek-flash","Off\nLow\nHigh\nMax","","2026-11-13 · 左翼抬升 · 全快照 56 条合约"],"Kimi切换":["kimi-k3.1-pro","Low\nHigh\nMax","max"],"同厂商切换":"默认 High 键盘左移至 Low，切换至 V4 Pro 后仍为 Low","组合总数":17,"GPT已配置":[["deepseek","kimi","gpt"],"gpt","gpt-4.1-mini","默认","可提交，未提交"],"无厂商":"尚未配置可用模型。请先配置模型厂商，再刷新页面。"}
+实机回放 v4 五条全部比对 inputs 和 result.model 与列表同值，逐条 #history button、#task-details 和 #result-meta 一致显示厂商、请求模型、请求档位。详情另起“接口返回模型”，与实际各阶段 actual_model 去重拼接比对。下摘 DeepSeek、Kimi 各一案，model_calls 每项依次取 stage、model、reasoning_effort、actual_model。
+{"GET /api/tasks":{"trace_id":"web-3155778b…","inputs":{"as_of":"2026-11-27","source":"real","provider":"deepseek","model":"deepseek-flash","mode":"comprehensive","reasoning_effort":"high"},"model":"deepseek","result_model":"deepseek-flash","status":"completed"},"#history button":"2026-11-27 · 真实市场\nDeepSeek · deepseek-flash · High\n2026/12/14 13:49:28\nweb-3155778b…\n已完成","#task-details":"行情快照\n2026-11-27 · 真实市场\n模型配置\nDeepSeek · deepseek-flash · High\n接口返回模型\ndeepseek-flash\n分析目标\n请分析波动率曲面及模拟持仓的风险。\n意图识别\n波动率曲面分析、Greeks 与模拟持仓分析\n分析重点\n波动率曲面分析、Greeks 与模拟持仓分析","#calibration":"50etf-daily-v4 · IV 基线 60 日，节点至少 40 个有效值 · 历史分位窗口 500 个交易日 · 至少 250 个有效值 · 单项 99% 分位阈值不代表综合 3 级预警率为 1%。","#result-meta":"2026-11-27 · 真实市场 · DeepSeek · deepseek-flash · High · 已完成 · 报告已归档","model_calls":[["意图识别","deepseek-flash","high","deepseek-flash"],["规划","deepseek-flash","high","deepseek-flash"],["报告解读","deepseek-flash","high","deepseek-flash"]],"focus":[{"接口":["focus","accepted","波动率曲面分析 · 单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"],"网页":"13:49:34\n重点分析\n已校验\n波动率曲面分析 · 单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"}],"事件数":21}
+{"GET /api/tasks":{"trace_id":"web-93993230…","inputs":{"as_of":"2026-11-13","source":"simulated","provider":"kimi","model":"kimi-k3.1-pro","mode":"comprehensive","reasoning_effort":"max"},"model":"kimi","result_model":"kimi-k3.1-pro","status":"partial"},"#history button":"2026-11-13 · 模拟样本\nKimi · kimi-k3.1-pro · Max\n2026/12/14 13:49:28\nweb-93993230…\n部分完成","#task-details":"行情快照\n2026-11-13 · 模拟样本\n模型配置\nKimi · kimi-k3.1-pro · Max\n接口返回模型\nkimi-k3.1-pro\n分析目标\n请重点分析模拟持仓的风险。\n意图识别\nGreeks 与模拟持仓分析\n分析重点\nGreeks 与模拟持仓分析、波动率曲面分析","#calibration":"50etf-daily-v4 · IV 基线 60 日，节点至少 40 个有效值 · 历史分位窗口 500 个交易日 · 至少 250 个有效值 · 单项 99% 分位阈值不代表综合 3 级预警率为 1%。","#result-meta":"2026-11-13 · 模拟样本 · Kimi · kimi-k3.1-pro · Max · 部分完成 · 报告已归档","model_calls":[["意图识别","kimi-k3.1-pro","max","kimi-k3.1-pro"],["规划","kimi-k3.1-pro","max","kimi-k3.1-pro"],["报告解读","kimi-k3.1-pro","max","kimi-k3.1-pro"]],"focus":[],"事件数":18}
+
