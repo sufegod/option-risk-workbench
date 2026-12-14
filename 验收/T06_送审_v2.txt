@@ -1,0 +1,381 @@
+T06 Agent Loop 与四项 Skill v2 复审，仅依据以下脱敏实际材料逐项给出“通过／须整改／待补证”，区分阻断项和可选建议。请按已约定的 T06 范围验收；T07 另以真实网页、网关工具、文件进行端到端验收。
+
+v1 的 6 个阻断项已分别处理。1 四份 Skill 原文（见下节）；2 单项 portfolio/report 以及综合/曲面固定轨迹；3 每条请求的时间、来源、引用有留证，跨 trace/as_of/source/tool/data_id 均实际拦截，另有首步未传 data_id 情形；4 捕获原始非法 Planner 提案；5 提交真实测试 stdout、输入隔离、归档六字段防串改、重试等实际测试；6 在发起 Case 时先记 attempted，权限拒绝后变更为 denied 并终止；其他无法降级的 Case 失败记 failed。新增 plan rejected 事件和 1 级边界。
+
+复现：uv run --frozen python tools/check_t06.py；uv run --frozen python -m unittest discover -s tests -p test_executor.py -v。日志中模拟任务统一 as_of=2026-11-13、source=simulated；下文从实际输出提取。35 个固定测试经独立 SQLite 文件写入并读回 tasks 与 trace_events。接口签名 (*, trace_id: str, as_of: datetime.date | str, source: str, data_id: str | None, provider: str, goal: str, mode='comprehensive', gateway=None, store=None, planner=None, narrator=None, selector=None)
+
+四份在运行期实际读取的 Skill 全文
+
+skills/comprehensive/SKILL.md
+
+---
+name: comprehensive
+description: 综合分析指定交易日的 50ETF 期权风险，组织曲面、持仓、案例和中文报告。
+---
+
+# 综合期权风险分析
+
+输入为分析日、数据来源以及可选的本地快照引用。加载曲面分析、Greeks 与模拟持仓分析及风险报告生成三个技能。
+
+先从 Market 取得当前交易日的快照。再让 Risk 使用综合模式核对数据质量、五类指标、触发项和正式市场等级。正式等级来自 Risk，空等级表示证据不足。
+
+当正式等级大于零时，执行 Case 查询。案例匹配为空与服务不可用应在报告中分别说明。以本次执行产生的证据调用 Report 归档。模拟来源和缺失项要出现在最终结果中。
+
+
+skills/portfolio/SKILL.md
+
+---
+name: portfolio
+description: 解释 Gamma、Vega 的市场集中度，分析明确标为模拟的持仓敞口与情景影响。
+---
+
+# Greeks 与模拟持仓分析
+
+从 Market 取得当日 50ETF 期权截面。单项任务以 portfolio 模式调用 Risk，综合任务沿用综合模式。检查持仓量、当日有效乘数和 Greeks 的可用范围。
+
+交付集中区域和模拟持仓贡献。市场数据和模拟持仓分别标明来源。缺乏证据时保留原因，模拟敞口不得改变正式市场等级。
+
+
+skills/report/SKILL.md
+
+---
+name: report
+description: 根据当前任务的量化输出、案例状态和质量标记，生成可追溯的中文报告。
+---
+
+# 风险报告生成
+
+独立请求报告时，经 Market 和 Risk 为当前任务取证。综合任务使用本次任务已完成的步骤。保留 Risk 给出的正式等级、触发因素和质量说明。
+
+向模型提供证据摘要，请其整理中文解释。将量化证据、案例状态和说明交给 Report，生成同源 JSON 与 Markdown。报告包含当前任务编号和输入快照引用，模拟数据和证据不足的项目须明确标记。
+
+
+skills/surface/SKILL.md
+
+---
+name: surface
+description: 解释指定日期的 IV 偏离、RR25、期限结构与局部曲率，并定位到触发区域。
+---
+
+# 波动率曲面分析
+
+读取指定日期的 Market 快照。以 surface 模式调用 Risk 时，业务参数由已选择的任务类型确定。综合任务由综合技能传入 comprehensive 模式。
+
+核对 IV 的历史偏离、两翼变化、短长端平值差和相邻行权价的局部偏差。使用同一输入快照及此前可见的基线，交付触发方向、期限、区域与缺失说明。单项分析在得到量化结果后结束。
+
+
+实现关键原文（其余调度见实测与测试源码片段）：
+
+def _catalog(discovered, mode):
+    available = {entry["name"]: entry for entry in discovered}
+    required = [MARKET, RISK]
+    if mode == "comprehensive" and CASE in available:
+        required.append(CASE)
+    if mode in ("comprehensive", "report"):
+        required.append(REPORT)
+    risk_mode = "comprehensive" if mode == "report" else mode
+    catalog = []
+    for name in required:
+        if name not in available:
+            raise ExecutionError(f"网关目录缺少必需工具：{name}")
+        schema = {"type": "object", "properties": {}, "additionalProperties": False}
+        if name == RISK:
+            schema.update(properties={"mode": {"type": "string", "enum": [risk_mode]}}, required=["mode"])
+        catalog.append({"name": name, "description": available[name].get("description", ""),
+                        "inputSchema": schema})
+    return catalog, required
+
+
+async def _call(gateway, request):
+    result = GatewayResult.model_validate(await gateway.call(request))
+    for field in ("trace_id", "tool", "as_of", "source"):
+        if getattr(result, field) != getattr(request, field):
+            raise ExecutionError(f"工具响应的 {field} 与本次任务不匹配。")
+    if request.data_id is not None and result.data_id != request.data_id:
+        raise ExecutionError("工具响应引用了不同的输入快照。")
+    return result
+
+
+def _risk_output(result):
+    risk = dict(result.payload)
+    expected = {"alert_level": result.alert_level, "source": result.source, "as_of": result.as_of.isoformat(),
+                "data_id": result.data_id, "trace_id": result.trace_id}
+    for field, value in expected.items():
+        if field in risk and (risk[field] != value or (field == "alert_level" and isinstance(risk[field], bool))):
+            raise ExecutionError(f"Risk 结果的 {field} 与响应上下文不一致。")
+    return {**risk, **expected, "summary": result.summary,
+            "quality_flags": list(dict.fromkeys(list(risk.get("quality_flags", [])) + result.quality_flags))}
+
+
+def _validate_report(report, risk, trace_id, data_id):
+    if not isinstance(report, dict):
+        raise ExecutionError("Report 未返回结构化报告。")
+    expected = {"trace_id": trace_id, "data_id": data_id, "source": risk["source"], "as_of": risk["as_of"],
+                "alert_level": risk["alert_level"], "triggers": risk.get("triggers", [])}
+    for field, value in expected.items():
+        if field not in report or report[field] != value:
+            raise ExecutionError(f"归档报告字段与量化证据不一致：{field}")
+    if report["alert_level"] is not None:
+        TypeAdapter(AlertLevel).validate_python(report["alert_level"])
+
+
+def _summary_evidence(risk, case):
+    """云端仅接收公开量化摘要；完整业务载荷继续留在本机。"""
+    return {**{k: risk.get(k) for k in ("as_of", "source", "alert_level", "triggers", "quality_flags")},
+            "风险摘要": risk.get("summary"), "案例状态": case["status"], "案例数": len(case["matches"])}
+
+
+def _ground_narrative(text, risk):
+    """显式分级陈述若与量化值相冲突，退回本次 Risk 的摘要。"""
+    stated = re.findall(r"(?:正式|综合|市场|预警|风险)(?:预警)?等级\s*(?:为|是|[:：])?\s*([0-3])(?:\s*级)?", text)
+    if any(int(value) != risk["alert_level"] for value in stated):
+        return risk["summary"]
+    return text
+
+
+        try:
+            plan = validate_plan(plan_reply.text, catalog, required)
+            # 每个工具在本协议中最多出现一次，必要输入与归档的顺序由技能规定。
+            if [step.tool for step in plan.steps] != required:
+                raise ExecutionError("计划的步骤顺序、重复次数或工具集合不符合所选技能。")
+        except (ValueError, ExecutionError) as exc:
+            store.event(trace_id, "plan", "rejected", summary=str(exc))
+            raise
+        store.save_plan(trace_id, [s.model_dump() for s in plan.steps])
+        state["model"] = plan_reply.model
+        store.event(trace_id, "plan", "accepted", summary=f"{plan_reply.model}，共 {len(plan.steps)} 步")
+
+
+            if name == CASE and risk["alert_level"] in (0, None):
+                no_level = risk["alert_level"] is None
+                state["case"] = _case("unevaluable" if no_level else "no_alert",
+                                      "核心证据不足，无正式等级。" if no_level else "无预警。")
+                store.event(trace_id, "step", "skipped", step_index=index, tool=name,
+                            data_id=state["data_id"], summary=state["case"]["reason"])
+                continue
+            if name == CASE:
+                state["case"] = _case("attempted", "正在查询相似案例。")
+                arguments["risk"] = risk
+            if name == REPORT:
+                explanation = await narrator(provider, evidence=_summary_evidence(risk, state["case"]))
+                usage.append(explanation.total_tokens)
+                arguments.update(risk=risk, case=state["case"], narrative=_ground_narrative(explanation.text, risk),
+                                 model=plan_reply.model)
+            request = seed.model_copy(update={"tool": name, "arguments": arguments, "data_id": state["data_id"]})
+            active_step = (index, name, request.data_id)
+            store.event(trace_id, "step", "running", step_index=index, tool=name, data_id=request.data_id)
+            try:
+                try:
+                    result = await _call(gateway, request)
+                except GatewayError as exc:
+                    if name == REPORT or not any(s in str(exc) for s in ("超时", "Timeout", "ReadError")):
+                        raise
+                    store.event(trace_id, "retry", "running", step_index=index, tool=name,
+                                data_id=request.data_id, summary="只读调用瞬时错误，重试一次。")
+                    result = await _call(gateway, request)
+            except GatewayError as exc:
+                note = str(exc)
+                if name != CASE or not any(text in note for text in ("下游服务不可用", "当前目录中没有可用的目标服务")):
+                    raise
+                state["case"] = _case("unavailable", "Case 服务不可用。")
+                store.event(trace_id, "step", "failed", step_index=index, tool=name,
+                            data_id=request.data_id, summary=note)
+                active_step = None
+                continue
+
+
+        if active_step is not None:
+            index, name, ref = active_step
+            if name == CASE:
+                denied = any(word in state["error"] for word in ("白名单", "凭证", "拒绝", "401", "403"))
+                state["case"] = _case("denied" if denied else "failed", state["error"])
+            store.event(trace_id, "step", "failed", step_index=index, tool=name, data_id=ref, summary=state["error"])
+        store.event(trace_id, "task", "failed", data_id=state["data_id"], summary=state["error"])
+        store.finish_task(trace_id, "failed", result=state, elapsed_ms=round((perf_counter()-start)*1000),
+                          tokens=sum(usage) if usage and all(v is not None for v in usage) else None)
+        raise ExecutionError(state["error"]) from None
+
+
+完整逐项单测输出（本机路径已脱敏）
+
+test_authorization_denial_is_terminal (test_executor.ExecutorTests.test_authorization_denial_is_terminal) ... Executing <Task finished name='Task-2' coro=<ExecutorTests.test_authorization_denial_is_terminal() done, defined at <项目根目录>\tests\test_executor.py:60> result=None created at <用户目录>\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.360 seconds
+ok
+test_case_missing_catalog_offline_no_match (test_executor.ExecutorTests.test_case_missing_catalog_offline_no_match) ... Executing <Task finished name='Task-7' coro=<ExecutorTests.test_case_missing_catalog_offline_no_match() done, defined at <项目根目录>\tests\test_executor.py:25> result=None created at <用户目录>\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 1.203 seconds
+ok
+test_cross_task_and_snapshot_rejected (test_executor.ExecutorTests.test_cross_task_and_snapshot_rejected) ... Executing <Task finished name='Task-12' coro=<ExecutorTests.test_cross_task_and_snapshot_rejected() done, defined at <项目根目录>\tests\test_executor.py:35> result=None created at <用户目录>\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.953 seconds
+ok
+test_invalid_plan_stops_before_first_call (test_executor.ExecutorTests.test_invalid_plan_stops_before_first_call) ... Executing <Task finished name='Task-17' coro=<ExecutorTests.test_invalid_plan_stops_before_first_call() done, defined at <项目根目录>\tests\test_executor.py:43> result=None created at <用户目录>\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.781 seconds
+ok
+test_narrative_cannot_change_formal_level (test_executor.ExecutorTests.test_narrative_cannot_change_formal_level) ... ok
+test_null_and_zero_skip_case (test_executor.ExecutorTests.test_null_and_zero_skip_case) ... Executing <Task finished name='Task-26' coro=<ExecutorTests.test_null_and_zero_skip_case() done, defined at <项目根目录>\tests\test_executor.py:16> result=None created at <用户目录>\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.781 seconds
+ok
+test_report_and_single_modes (test_executor.ExecutorTests.test_report_and_single_modes) ... Executing <Task finished name='Task-31' coro=<ExecutorTests.test_report_and_single_modes() done, defined at <项目根目录>\tests\test_executor.py:53> result=None created at <用户目录>\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.781 seconds
+ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 5.457s
+
+OK
+
+
+固定测试原始轨迹摘要：每行列出 SQLite 的任务状态、技能、计划、实际调用序列、正式等级、案例状态和失败原因。events 选取错误/重试事件。四个成功路径、拒权场景及首步取数场景另列完整调用入参。
+
+{"trace_id":"t06-normal","status":"completed","skills":["comprehensive","surface","portfolio","report"],"level":0,"case":"no_alert","reported":true,"error":null,"actual_tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-normal"],["2026-11-13","simulated","fixed-snapshot-001","t06-normal"],["2026-11-13","simulated","fixed-snapshot-001","t06-normal"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","skipped","case__search_cases","无预警。"]]}
+
+{"trace_id":"t06-alert","status":"completed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"matched","reported":true,"error":null,"actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-alert"],["2026-11-13","simulated","fixed-snapshot-001","t06-alert"],["2026-11-13","simulated","fixed-snapshot-001","t06-alert"],["2026-11-13","simulated","fixed-snapshot-001","t06-alert"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[],"input":{"as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","mode":"comprehensive","goal":"核验模拟任务"},"full_tool_inputs":[{"trace_id":"t06-alert","tool":"market__get_iv_surface","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{}},{"trace_id":"t06-alert","tool":"risk__assess_market","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{"mode":"comprehensive"}},{"trace_id":"t06-alert","tool":"case__search_cases","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{"risk":{"source":"simulated","as_of":"2026-11-13","alert_level":2,"triggers":["RR25"],"features":{"rr25":0.02},"portfolio":{"source":"simulated"},"data_id":"fixed-snapshot-001","trace_id":"t06-alert","summary":"固定模拟工具响应。","quality_flags":[]}}},{"trace_id":"t06-alert","tool":"report__save_report","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{"risk":{"source":"simulated","as_of":"2026-11-13","alert_level":2,"triggers":["RR25"],"features":{"rr25":0.02},"portfolio":{"source":"simulated"},"data_id":"fixed-snapshot-001","trace_id":"t06-alert","summary":"固定模拟工具响应。","quality_flags":[]},"case":{"status":"matched","reason":"已检索到相似案例。","matches":[{"as_of":"2025-12-10"}]},"narrative":"根据本次模拟输入整理说明。","model":"fixture"}}],"narrator_inputs":[{"as_of":"2026-11-13","source":"simulated","alert_level":2,"triggers":["RR25"],"quality_flags":[],"风险摘要":"固定模拟工具响应。","案例状态":"matched","案例数":1}]}
+
+{"trace_id":"t06-missing","status":"partial","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"unevaluable","reported":true,"error":null,"actual_tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-missing"],["2026-11-13","simulated","fixed-snapshot-001","t06-missing"],["2026-11-13","simulated","fixed-snapshot-001","t06-missing"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","skipped","case__search_cases","核心证据不足，无正式等级。"]]}
+
+{"trace_id":"t06-no-match","status":"completed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"no_match","reported":true,"error":null,"actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-no-match"],["2026-11-13","simulated","fixed-snapshot-001","t06-no-match"],["2026-11-13","simulated","fixed-snapshot-001","t06-no-match"],["2026-11-13","simulated","fixed-snapshot-001","t06-no-match"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[]}
+
+{"trace_id":"t06-unavailable","status":"partial","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"unavailable","reported":true,"error":null,"actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-unavailable"],["2026-11-13","simulated","fixed-snapshot-001","t06-unavailable"],["2026-11-13","simulated","fixed-snapshot-001","t06-unavailable"],["2026-11-13","simulated","fixed-snapshot-001","t06-unavailable"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","case__search_cases","下游服务不可用（ConnectionError）"]]}
+
+{"trace_id":"t06-single","status":"completed","skills":["surface"],"level":2,"case":"not_requested","reported":false,"error":null,"actual_tools":["market__get_iv_surface","risk__assess_market"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-single"],["2026-11-13","simulated","fixed-snapshot-001","t06-single"]],"steps":["market__get_iv_surface","risk__assess_market"],"notable_events":[],"input":{"as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","mode":"surface","goal":"核验模拟任务"},"full_tool_inputs":[{"trace_id":"t06-single","tool":"market__get_iv_surface","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{}},{"trace_id":"t06-single","tool":"risk__assess_market","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{"mode":"surface"}}],"narrator_inputs":[]}
+
+{"trace_id":"t06-bad-plan","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"not_requested","reported":false,"error":"案例检索需要有前序风险计算，且执行条件为 on_alert。","actual_tools":[],"recorded_time_source_id":[],"steps":[],"notable_events":[["plan","rejected",null,"案例检索需要有前序风险计算，且执行条件为 on_alert。"],["task","failed",null,"案例检索需要有前序风险计算，且执行条件为 on_alert。"]],"invalid_original_plan":[{"steps":[{"tool":"report__save_report","arguments":{},"run_if":"always"},{"tool":"case__search_cases","arguments":{},"run_if":"on_alert"},{"tool":"risk__assess_market","arguments":{"mode":"comprehensive"},"run_if":"always"},{"tool":"market__get_iv_surface","arguments":{},"run_if":"always"}]}]}
+
+{"trace_id":"t06-cross-task","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"not_requested","reported":false,"error":"工具响应的 trace_id 与本次任务不匹配。","actual_tools":["market__get_iv_surface","risk__assess_market"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-cross-task"],["2026-11-13","simulated","fixed-snapshot-001","t06-cross-task"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","risk__assess_market","工具响应的 trace_id 与本次任务不匹配。"],["task","failed",null,"工具响应的 trace_id 与本次任务不匹配。"]]}
+
+{"trace_id":"t06-deny","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"denied","reported":false,"error":"工具不在白名单","actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-deny"],["2026-11-13","simulated","fixed-snapshot-001","t06-deny"],["2026-11-13","simulated","fixed-snapshot-001","t06-deny"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","case__search_cases","工具不在白名单"],["task","failed",null,"工具不在白名单"]],"input":{"as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","mode":"comprehensive","goal":"核验模拟任务"},"full_tool_inputs":[{"trace_id":"t06-deny","tool":"market__get_iv_surface","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{}},{"trace_id":"t06-deny","tool":"risk__assess_market","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{"mode":"comprehensive"}},{"trace_id":"t06-deny","tool":"case__search_cases","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{"risk":{"source":"simulated","as_of":"2026-11-13","alert_level":2,"triggers":["RR25"],"features":{"rr25":0.02},"portfolio":{"source":"simulated"},"data_id":"fixed-snapshot-001","trace_id":"t06-deny","summary":"固定模拟工具响应。","quality_flags":[]}}}],"narrator_inputs":[]}
+
+{"trace_id":"t06-portfolio","status":"completed","skills":["portfolio"],"level":2,"case":"not_requested","reported":false,"error":null,"actual_tools":["market__get_iv_surface","risk__assess_market"],"recorded_time_source_id":[["2026-11-13","simulated","portfolio-input","t06-portfolio"],["2026-11-13","simulated","portfolio-input","t06-portfolio"]],"steps":["market__get_iv_surface","risk__assess_market"],"notable_events":[],"input":{"as_of":"2026-11-13","source":"simulated","data_id":"portfolio-input","mode":"portfolio","goal":"核验模拟任务"},"full_tool_inputs":[{"trace_id":"t06-portfolio","tool":"market__get_iv_surface","as_of":"2026-11-13","source":"simulated","data_id":"portfolio-input","arguments":{}},{"trace_id":"t06-portfolio","tool":"risk__assess_market","as_of":"2026-11-13","source":"simulated","data_id":"portfolio-input","arguments":{"mode":"portfolio"}}],"narrator_inputs":[]}
+
+{"trace_id":"t06-report","status":"completed","skills":["report"],"level":2,"case":"not_requested","reported":true,"error":null,"actual_tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","report-input","t06-report"],["2026-11-13","simulated","report-input","t06-report"],["2026-11-13","simulated","report-input","t06-report"]],"steps":["market__get_iv_surface","risk__assess_market","report__save_report"],"notable_events":[],"input":{"as_of":"2026-11-13","source":"simulated","data_id":"report-input","mode":"report","goal":"核验模拟任务"},"full_tool_inputs":[{"trace_id":"t06-report","tool":"market__get_iv_surface","as_of":"2026-11-13","source":"simulated","data_id":"report-input","arguments":{}},{"trace_id":"t06-report","tool":"risk__assess_market","as_of":"2026-11-13","source":"simulated","data_id":"report-input","arguments":{"mode":"comprehensive"}},{"trace_id":"t06-report","tool":"report__save_report","as_of":"2026-11-13","source":"simulated","data_id":"report-input","arguments":{"risk":{"source":"simulated","as_of":"2026-11-13","alert_level":2,"triggers":["RR25"],"features":{"rr25":0.02},"portfolio":{"source":"simulated"},"data_id":"report-input","trace_id":"t06-report","summary":"固定模拟工具响应。","quality_flags":[]},"case":{"status":"not_requested","reason":"当前任务未请求案例。","matches":[]},"narrative":"根据本次模拟输入整理说明。","model":"fixture"}}],"narrator_inputs":[{"as_of":"2026-11-13","source":"simulated","alert_level":2,"triggers":["RR25"],"quality_flags":[],"风险摘要":"固定模拟工具响应。","案例状态":"not_requested","案例数":0}]}
+
+{"trace_id":"t06-read-lock","status":"completed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"matched","reported":true,"error":null,"actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated",null,"t06-read-lock"],["2026-11-13","simulated","market-snapshot-t06-read-lock","t06-read-lock"],["2026-11-13","simulated","market-snapshot-t06-read-lock","t06-read-lock"],["2026-11-13","simulated","market-snapshot-t06-read-lock","t06-read-lock"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[],"input":{"as_of":"2026-11-13","source":"simulated","data_id":null,"mode":"comprehensive","goal":"核验模拟任务"},"full_tool_inputs":[{"trace_id":"t06-read-lock","tool":"market__get_iv_surface","as_of":"2026-11-13","source":"simulated","data_id":null,"arguments":{}},{"trace_id":"t06-read-lock","tool":"risk__assess_market","as_of":"2026-11-13","source":"simulated","data_id":"market-snapshot-t06-read-lock","arguments":{"mode":"comprehensive"}},{"trace_id":"t06-read-lock","tool":"case__search_cases","as_of":"2026-11-13","source":"simulated","data_id":"market-snapshot-t06-read-lock","arguments":{"risk":{"source":"simulated","as_of":"2026-11-13","alert_level":2,"triggers":["RR25"],"features":{"rr25":0.02},"portfolio":{"source":"simulated"},"data_id":"market-snapshot-t06-read-lock","trace_id":"t06-read-lock","summary":"固定模拟工具响应。","quality_flags":[]}}},{"trace_id":"t06-read-lock","tool":"report__save_report","as_of":"2026-11-13","source":"simulated","data_id":"market-snapshot-t06-read-lock","arguments":{"risk":{"source":"simulated","as_of":"2026-11-13","alert_level":2,"triggers":["RR25"],"features":{"rr25":0.02},"portfolio":{"source":"simulated"},"data_id":"market-snapshot-t06-read-lock","trace_id":"t06-read-lock","summary":"固定模拟工具响应。","quality_flags":[]},"case":{"status":"matched","reason":"已检索到相似案例。","matches":[{"as_of":"2025-12-10"}]},"narrative":"根据本次模拟输入整理说明。","model":"fixture"}}],"narrator_inputs":[{"as_of":"2026-11-13","source":"simulated","alert_level":2,"triggers":["RR25"],"quality_flags":[],"风险摘要":"固定模拟工具响应。","案例状态":"matched","案例数":1}]}
+
+{"trace_id":"t06-auto-surface","status":"completed","skills":["surface"],"level":2,"case":"not_requested","reported":false,"error":null,"actual_tools":["market__get_iv_surface","risk__assess_market"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-auto-surface"],["2026-11-13","simulated","fixed-snapshot-001","t06-auto-surface"]],"steps":["market__get_iv_surface","risk__assess_market"],"notable_events":[]}
+
+{"trace_id":"t06-one","status":"completed","skills":["comprehensive","surface","portfolio","report"],"level":1,"case":"matched","reported":true,"error":null,"actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-one"],["2026-11-13","simulated","fixed-snapshot-001","t06-one"],["2026-11-13","simulated","fixed-snapshot-001","t06-one"],["2026-11-13","simulated","fixed-snapshot-001","t06-one"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[]}
+
+{"trace_id":"t06-bad-id","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"not_requested","reported":false,"error":"工具响应引用了不同的输入快照。","actual_tools":["market__get_iv_surface","risk__assess_market"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-bad-id"],["2026-11-13","simulated","fixed-snapshot-001","t06-bad-id"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","risk__assess_market","工具响应引用了不同的输入快照。"],["task","failed",null,"工具响应引用了不同的输入快照。"]]}
+
+{"trace_id":"t06-bad-date","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"not_requested","reported":false,"error":"工具响应的 as_of 与本次任务不匹配。","actual_tools":["market__get_iv_surface","risk__assess_market"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-bad-date"],["2026-11-13","simulated","fixed-snapshot-001","t06-bad-date"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","risk__assess_market","工具响应的 as_of 与本次任务不匹配。"],["task","failed",null,"工具响应的 as_of 与本次任务不匹配。"]]}
+
+{"trace_id":"t06-bad-source","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"not_requested","reported":false,"error":"工具响应的 source 与本次任务不匹配。","actual_tools":["market__get_iv_surface","risk__assess_market"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-bad-source"],["2026-11-13","simulated","fixed-snapshot-001","t06-bad-source"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","risk__assess_market","工具响应的 source 与本次任务不匹配。"],["task","failed",null,"工具响应的 source 与本次任务不匹配。"]]}
+
+{"trace_id":"t06-bad-tool","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"not_requested","reported":false,"error":"工具响应的 tool 与本次任务不匹配。","actual_tools":["market__get_iv_surface","risk__assess_market"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-bad-tool"],["2026-11-13","simulated","fixed-snapshot-001","t06-bad-tool"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","risk__assess_market","工具响应的 tool 与本次任务不匹配。"],["task","failed",null,"工具响应的 tool 与本次任务不匹配。"]]}
+
+{"trace_id":"t06-omit-case","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"not_requested","reported":false,"error":"模型计划遗漏必要工具：case__search_cases","actual_tools":[],"recorded_time_source_id":[],"steps":[],"notable_events":[["plan","rejected",null,"模型计划遗漏必要工具：case__search_cases"],["task","failed",null,"模型计划遗漏必要工具：case__search_cases"]],"invalid_original_plan":[{"steps":[{"tool":"market__get_iv_surface","arguments":{},"run_if":"always"},{"tool":"risk__assess_market","arguments":{"mode":"comprehensive"},"run_if":"always"},{"tool":"report__save_report","arguments":{},"run_if":"always"}]}]}
+
+{"trace_id":"t06-always-case","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"not_requested","reported":false,"error":"案例检索需要有前序风险计算，且执行条件为 on_alert。","actual_tools":[],"recorded_time_source_id":[],"steps":[],"notable_events":[["plan","rejected",null,"案例检索需要有前序风险计算，且执行条件为 on_alert。"],["task","failed",null,"案例检索需要有前序风险计算，且执行条件为 on_alert。"]],"invalid_original_plan":[{"steps":[{"tool":"market__get_iv_surface","arguments":{},"run_if":"always"},{"tool":"risk__assess_market","arguments":{"mode":"comprehensive"},"run_if":"always"},{"tool":"case__search_cases","arguments":{},"run_if":"always"},{"tool":"report__save_report","arguments":{},"run_if":"always"}]}]}
+
+{"trace_id":"t06-single-case","status":"failed","skills":["surface"],"level":null,"case":"not_requested","reported":false,"error":"模型计划引用了目录外工具：case__search_cases","actual_tools":[],"recorded_time_source_id":[],"steps":[],"notable_events":[["plan","rejected",null,"模型计划引用了目录外工具：case__search_cases"],["task","failed",null,"模型计划引用了目录外工具：case__search_cases"]],"invalid_original_plan":[{"steps":[{"tool":"market__get_iv_surface","arguments":{},"run_if":"always"},{"tool":"risk__assess_market","arguments":{"mode":"surface"},"run_if":"always"},{"tool":"case__search_cases","arguments":{},"run_if":"on_alert"}]}]}
+
+{"trace_id":"t06-single-report","status":"failed","skills":["portfolio"],"level":null,"case":"not_requested","reported":false,"error":"模型计划引用了目录外工具：report__save_report","actual_tools":[],"recorded_time_source_id":[],"steps":[],"notable_events":[["plan","rejected",null,"模型计划引用了目录外工具：report__save_report"],["task","failed",null,"模型计划引用了目录外工具：report__save_report"]],"invalid_original_plan":[{"steps":[{"tool":"market__get_iv_surface","arguments":{},"run_if":"always"},{"tool":"risk__assess_market","arguments":{"mode":"portfolio"},"run_if":"always"},{"tool":"report__save_report","arguments":{},"run_if":"always"}]}]}
+
+{"trace_id":"t06-unknown","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"not_requested","reported":false,"error":"模型计划引用了目录外工具：market__bogus","actual_tools":[],"recorded_time_source_id":[],"steps":[],"notable_events":[["plan","rejected",null,"模型计划引用了目录外工具：market__bogus"],["task","failed",null,"模型计划引用了目录外工具：market__bogus"]],"invalid_original_plan":[{"steps":[{"tool":"market__bogus","arguments":{},"run_if":"always"},{"tool":"risk__assess_market","arguments":{"mode":"comprehensive"},"run_if":"always"},{"tool":"case__search_cases","arguments":{},"run_if":"on_alert"},{"tool":"report__save_report","arguments":{},"run_if":"always"}]}]}
+
+{"trace_id":"t06-inject","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"not_requested","reported":false,"error":"工具业务参数不符合定义：market__get_iv_surface","actual_tools":[],"recorded_time_source_id":[],"steps":[],"notable_events":[["plan","rejected",null,"工具业务参数不符合定义：market__get_iv_surface"],["task","failed",null,"工具业务参数不符合定义：market__get_iv_surface"]],"invalid_original_plan":[{"steps":[{"tool":"market__get_iv_surface","arguments":{"data_id":"alien"},"run_if":"always"},{"tool":"risk__assess_market","arguments":{"mode":"comprehensive"},"run_if":"always"},{"tool":"case__search_cases","arguments":{},"run_if":"on_alert"},{"tool":"report__save_report","arguments":{},"run_if":"always"}]}]}
+
+{"trace_id":"t06-risk-conflict","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"not_requested","reported":false,"error":"Risk 结果的 alert_level 与响应上下文不一致。","actual_tools":["market__get_iv_surface","risk__assess_market"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-risk-conflict"],["2026-11-13","simulated","fixed-snapshot-001","t06-risk-conflict"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","risk__assess_market","Risk 结果的 alert_level 与响应上下文不一致。"],["task","failed",null,"Risk 结果的 alert_level 与响应上下文不一致。"]]}
+
+{"trace_id":"t06-archive-trace_id","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"matched","reported":false,"error":"归档报告字段与量化证据不一致：trace_id","actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-archive-trace_id"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-trace_id"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-trace_id"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-trace_id"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","report__save_report","归档报告字段与量化证据不一致：trace_id"],["task","failed",null,"归档报告字段与量化证据不一致：trace_id"]]}
+
+{"trace_id":"t06-archive-data_id","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"matched","reported":false,"error":"归档报告字段与量化证据不一致：data_id","actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-archive-data_id"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-data_id"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-data_id"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-data_id"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","report__save_report","归档报告字段与量化证据不一致：data_id"],["task","failed",null,"归档报告字段与量化证据不一致：data_id"]]}
+
+{"trace_id":"t06-archive-source","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"matched","reported":false,"error":"归档报告字段与量化证据不一致：source","actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-archive-source"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-source"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-source"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-source"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","report__save_report","归档报告字段与量化证据不一致：source"],["task","failed",null,"归档报告字段与量化证据不一致：source"]]}
+
+{"trace_id":"t06-archive-as_of","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"matched","reported":false,"error":"归档报告字段与量化证据不一致：as_of","actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-archive-as_of"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-as_of"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-as_of"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-as_of"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","report__save_report","归档报告字段与量化证据不一致：as_of"],["task","failed",null,"归档报告字段与量化证据不一致：as_of"]]}
+
+{"trace_id":"t06-archive-alert_level","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"matched","reported":false,"error":"归档报告字段与量化证据不一致：alert_level","actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-archive-alert_level"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-alert_level"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-alert_level"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-alert_level"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","report__save_report","归档报告字段与量化证据不一致：alert_level"],["task","failed",null,"归档报告字段与量化证据不一致：alert_level"]]}
+
+{"trace_id":"t06-archive-triggers","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"matched","reported":false,"error":"归档报告字段与量化证据不一致：triggers","actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-archive-triggers"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-triggers"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-triggers"],["2026-11-13","simulated","fixed-snapshot-001","t06-archive-triggers"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","report__save_report","归档报告字段与量化证据不一致：triggers"],["task","failed",null,"归档报告字段与量化证据不一致：triggers"]]}
+
+{"trace_id":"t06-retry-read","status":"completed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"matched","reported":true,"error":null,"actual_tools":["market__get_iv_surface","market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-retry-read"],["2026-11-13","simulated","fixed-snapshot-001","t06-retry-read"],["2026-11-13","simulated","fixed-snapshot-001","t06-retry-read"],["2026-11-13","simulated","fixed-snapshot-001","t06-retry-read"],["2026-11-13","simulated","fixed-snapshot-001","t06-retry-read"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["retry","running","market__get_iv_surface","只读调用瞬时错误，重试一次。"]]}
+
+{"trace_id":"t06-stop-read","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":null,"case":"not_requested","reported":false,"error":"下游服务不可用（连接超时）","actual_tools":["market__get_iv_surface","market__get_iv_surface"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-stop-read"],["2026-11-13","simulated","fixed-snapshot-001","t06-stop-read"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["retry","running","market__get_iv_surface","只读调用瞬时错误，重试一次。"],["step","failed","market__get_iv_surface","下游服务不可用（连接超时）"],["task","failed",null,"下游服务不可用（连接超时）"]]}
+
+{"trace_id":"t06-stop-write","status":"failed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"matched","reported":false,"error":"下游服务不可用（连接超时）","actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-stop-write"],["2026-11-13","simulated","fixed-snapshot-001","t06-stop-write"],["2026-11-13","simulated","fixed-snapshot-001","t06-stop-write"],["2026-11-13","simulated","fixed-snapshot-001","t06-stop-write"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[["step","failed","report__save_report","下游服务不可用（连接超时）"],["task","failed",null,"下游服务不可用（连接超时）"]]}
+
+{"trace_id":"t06-narrator","status":"completed","skills":["comprehensive","surface","portfolio","report"],"level":2,"case":"matched","reported":true,"error":null,"actual_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"recorded_time_source_id":[["2026-11-13","simulated","fixed-snapshot-001","t06-narrator"],["2026-11-13","simulated","fixed-snapshot-001","t06-narrator"],["2026-11-13","simulated","fixed-snapshot-001","t06-narrator"],["2026-11-13","simulated","fixed-snapshot-001","t06-narrator"]],"steps":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"notable_events":[],"input":{"as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","mode":"comprehensive","goal":"核验模拟任务"},"full_tool_inputs":[{"trace_id":"t06-narrator","tool":"market__get_iv_surface","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{}},{"trace_id":"t06-narrator","tool":"risk__assess_market","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{"mode":"comprehensive"}},{"trace_id":"t06-narrator","tool":"case__search_cases","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{"risk":{"source":"simulated","as_of":"2026-11-13","alert_level":2,"triggers":["RR25"],"features":{"rr25":0.02},"portfolio":{"source":"simulated"},"data_id":"fixed-snapshot-001","trace_id":"t06-narrator","summary":"固定模拟工具响应。","quality_flags":[]}}},{"trace_id":"t06-narrator","tool":"report__save_report","as_of":"2026-11-13","source":"simulated","data_id":"fixed-snapshot-001","arguments":{"risk":{"source":"simulated","as_of":"2026-11-13","alert_level":2,"triggers":["RR25"],"features":{"rr25":0.02},"portfolio":{"source":"simulated"},"data_id":"fixed-snapshot-001","trace_id":"t06-narrator","summary":"固定模拟工具响应。","quality_flags":[]},"case":{"status":"matched","reason":"已检索到相似案例。","matches":[{"as_of":"2025-12-10"}]},"narrative":"固定模拟工具响应。","model":"fixture"}}],"narrator_inputs":[{"as_of":"2026-11-13","source":"simulated","alert_level":2,"triggers":["RR25"],"quality_flags":[],"风险摘要":"固定模拟工具响应。","案例状态":"matched","案例数":1}]}
+
+通过断言与跨引用/越权负例的真实输入构造原文：
+
+
+            print(json.dumps(item, ensure_ascii=False))
+        expected = [("completed","no_alert"),("completed","matched"),("partial","unevaluable"),
+                    ("completed","no_match"),("partial","unavailable"),("completed","not_requested"),
+                    ("failed","not_requested"),("failed","not_requested"),("failed","denied")]
+        assert [(r["status"], r["case"]) for r in results] == expected
+        assert all(c["trace_id"] == r["trace_id"] for r in results for c in r["calls"])
+        assert all(c["data_id"] == "fixed-snapshot-001" for r in results for c in r["calls"])
+        assert not results[6]["calls"] and not results[7]["reported"] and not results[8]["reported"]
+        assert results[0]["reported"] and results[2]["reported"] and results[4]["reported"]
+        assert [c["tool"] for c in results[1]["calls"]] == [MARKET, RISK, CASE, REPORT]
+        assert all(CASE not in [c["tool"] for c in results[i]["calls"]] for i in (0, 2, 5))
+        assert results[5]["skills"] == ["surface"] and results[1]["skills"] == ["comprehensive","surface","portfolio","report"]
+        # 每条负例保留原始提案、实际输入与写入 SQLite 后再读出的结果。
+        additions = [
+            await scenario(store, "portfolio", mode="portfolio", data_id="portfolio-input"),
+            await scenario(store, "report", mode="report", data_id="report-input"),
+            await scenario(store, "read-lock", data_id=None),
+            await scenario(store, "auto-surface", mode="auto", auto_target="surface"),
+            await scenario(store, "one", gateway=FixedGateway(1)),
+        ]
+        assert additions[0]["plan"] == [MARKET,RISK] and additions[0]["calls"][1]["arguments"]["mode"]=="portfolio"
+        assert additions[1]["plan"] == [MARKET,RISK,REPORT] and additions[1]["reported"]
+        assert additions[2]["calls"][0]["data_id"] is None
+        assert all(c["data_id"]=="market-snapshot-t06-read-lock" for c in additions[2]["calls"][1:])
+        assert additions[3]["skills"] == ["surface"] and additions[4]["case"] == "matched"
+        for name, patch in (("bad-id",{"data_id":"elsewhere"}), ("bad-date",{"as_of":"2026-11-12"}),
+                            ("bad-source",{"source":"real"}), ("bad-tool",{"tool":MARKET})):
+            item = await scenario(store,name,gateway=FixedGateway(mismatch=patch))
+            assert item["status"] == "failed" and not item["reported"]
+            additions.append(item)
+        for name, mode, change in [
+                ("omit-case","comprehensive",lambda s:s.pop(2)),
+                ("always-case","comprehensive",lambda s:s[2].update(run_if="always")),
+                ("single-case","surface",lambda s:s.append({"tool":CASE,"arguments":{},"run_if":"on_alert"})),
+                ("single-report","portfolio",lambda s:s.append({"tool":REPORT,"arguments":{},"run_if":"always"})),
+                ("unknown","comprehensive",lambda s:s[0].update(tool="market__bogus")),
+                ("inject","comprehensive",lambda s:s[0]["arguments"].update(data_id="alien"))]:
+            item=await scenario(store,name,mode=mode,change=change)
+            assert item["status"]=="failed" and not item["calls"]
+            additions.append(item)
+        item=await scenario(store,"risk-conflict",gateway=FixedGateway(risk_override={"alert_level":3}))
+        assert item["status"]=="failed" and not item["reported"]
+        additions.append(item)
+        for field, wrong in {"trace_id":"other", "data_id":"other", "source":"real","as_of":"2025-01-01",
+                             "alert_level":0,"triggers":["other"]}.items():
+            item=await scenario(store,"archive-"+field,gateway=FixedGateway(report_override={field:wrong}))
+            assert item["status"]=="failed" and field in item["error"] and not item["reported"]
+            additions.append(item)
+        for name, tool, failures, status, count in [
+                ("retry-read",MARKET,1,"completed",2),("stop-read",MARKET,3,"failed",2),
+                ("stop-write",REPORT,2,"failed",1)]:
+            item=await scenario(store,name,gateway=FixedGateway(timeout_tool=tool,timeout_count=failures))
+            assert item["status"]==status and sum(c["tool"]==tool for c in item["calls"])==count
+            additions.append(item)
+        item=await scenario(store,"narrator",narrative="本次正式预警等级为3级。")
+        assert item["calls"][-1]["arguments"]["narrative"]=="固定模拟工具响应。"
+        assert len(item["narrator_inputs"])==1 and "portfolio" not in item["narrator_inputs"][0]
+        additions.append(item)
+
+
+T06 核验通过：35 组固定工具路径及失败边界符合预期。
+
+补充 Kimi 实测（v1 同编号记录），真实模型选择与完整计划，网关响应仍为固定替身。中文目标“请综合分析50ETF期权的市场风险并生成报告。”，输入 fixed-snapshot-001/2026-11-13/simulated，正式等级 2。
+
+{"trace_id": "t06-kimi-live", "status": "completed", "mode": "comprehensive", "skills": ["comprehensive", "surface", "portfolio", "report"], "model": "kimi-k3.1-pro", "plan": [{"tool": "market__get_iv_surface", "arguments": {}, "run_if": "always"}, {"tool": "risk__assess_market", "arguments": {"mode": "comprehensive"}, "run_if": "always"}, {"tool": "case__search_cases", "arguments": {}, "run_if": "on_alert"}, {"tool": "report__save_report", "arguments": {}, "run_if": "always"}], "observed": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "level": 2, "case": "matched", "narrative": "根据提供的量化结果摘要（数据截至2026年11月13日，来源为模拟数据），本次评估的正式预警等级为2级，触发因素为RR25。质量标记为空，未发现数据质量问题；案例状态为已匹配，案例数为1。风险摘要显示该结果为固定模拟工具响应，因此相关结论仅适用于模拟场景，实际应用时需结合实时数据与专业判断进行验证。", "tokens": 1489, "duration_ms": 17299}
+
+
+变更基线：
+
+riskapp/executor.py c39029ee4ee496d5fed4ed0b63665a92b1326acf84cd3ef705f692d2d3a9400c
+
+tools/check_t06.py bc7167c65055267667d17f14c5c42d237ad96ea3a078ced8c924327a5963d81d
+
+tests/test_executor.py 4d2ef6339663b67dd56ee842ecb638966d54f4cf4c4ad844c0e2db984299a0ab
+
+skills/comprehensive/SKILL.md ee1ec993271977802a2d8bdd9a7f9b40d038e9aaedbd55e5978f00f8d600c51e
+
+skills/portfolio/SKILL.md 5d7dbd165f37a4fbf3a878b980e2c34c514ec41628f8eb60e81cd40d68fc6ff6
+
+skills/report/SKILL.md 0fa7b6d225de636df1c7a7e2eabe4859cf3d4685ce6377e52d3a1c4a2c1c6eb7
+
+skills/surface/SKILL.md 90ec6b8158ce27ff4245a8a860929a4b8223a929f7a2d5ae540e8145b23a2113
+
+var/T06_固定工具轨迹_v2.jsonl 7592a5d688013f9806f91d02e07d18c95d70def4b06c234d788b4875a03a5365
+
+var/T06_单测_v2.txt 0c83f56fa2c0ed6e08c5949eed7dd5ce359131e568b287092bfdd3a6c6ca704e

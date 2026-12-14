@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>50ETF 工作台前端优化建议 · 双模型复核</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#14383d;--green:#006853;--light:#e5f3ec;--dim:#516465;--line:#d1deda;--paper:#fff;--bg:#f5f7f4;--red:#a03923;--amber:#855119;--blue:#0e4c5a}
+html{background:var(--bg);color:var(--ink);font:16px/1.7 Arial,'Microsoft YaHei UI','Microsoft YaHei',sans-serif;scroll-padding-top:20px}
+body,h1,h2,h3,p{margin:0}
+main,.shell{width:min(1104px,92%);margin:auto}
+header{background:#11373d;color:#f8fffa}
+header .shell{padding:29px 0 35px}
+.top,.row,nav,.meta,.switch{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.top{justify-content:space-between;font-size:14px;color:#d5e8e3}
+header a{color:#e7f4ef;text-decoration:none}
+header a:hover{text-decoration:underline}
+.titlemark{font-weight:700;letter-spacing:.06em;color:#b7e7cb}
+nav{gap:22px}
+h1{font-size:clamp(27px,4vw,42px);letter-spacing:-.02em;line-height:1.32;margin:24px 0 9px}
+header p{color:#d9e9e6;font-size:16px;max-width:54em}
+section{margin-top:34px}
+h2{font-size:23px;line-height:1.45}
+h2 span{font-size:13px;color:var(--green);letter-spacing:.05em;vertical-align:middle;margin-right:10px}
+h3{font-size:18px;line-height:1.53}
+main a{color:#006151;text-underline-offset:3px;text-decoration-thickness:1px}
+:focus-visible{outline:3px solid #cf8519;outline-offset:3px}
+.muted,.meta,.note,footer{color:var(--dim);font-size:14px}
+section>p{margin:7px 0 14px}
+.panel{border:1px solid var(--line);background:var(--paper);border-radius:13px;overflow:hidden}
+#decisions article{display:grid;grid-template-columns:54px 1fr minmax(235px,30%);gap:18px;padding:21px 24px;align-items:start}
+#decisions article+article{border-top:1px solid var(--line)}
+#decisions article p{font-size:15px;margin-top:5px}
+.num{font:700 20px/1.4 Arial;color:var(--green);font-variant-numeric:tabular-nums}
+.check{border-left:2px solid #c2dfd2;padding-left:16px;color:#3b5556;font-size:14px}
+.check b{display:block;color:var(--green);font-size:13px;margin-bottom:3px}
+.source{display:block;font:13px/1.7 Arial,'Microsoft YaHei',sans-serif;color:var(--dim);margin-top:8px}
+.switch{gap:6px;margin:16px 0 10px}
+button{font:inherit;font-size:14px;border:1px solid #b6ccc4;color:var(--ink);background:white;cursor:pointer;padding:7px 13px;border-radius:7px}
+button[aria-pressed=true]{color:#fff;background:var(--green);border-color:var(--green)}
+button:hover{box-shadow:inset 0 0 0 1px var(--green)}
+.viewer{padding:23px 27px 19px}
+.meta{justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.meta strong{color:#18534b}
+.row{margin:17px 0 14px;gap:12px}
+.row h3{font-size:21px}
+.grade{font-weight:700;color:var(--red);background:#feede6;border-radius:7px;padding:2px 11px;white-space:nowrap;font-size:19px}
+.grade.zero{color:var(--green);background:var(--light)}
+.grade.na{color:var(--amber);background:#fff2d8}
+.explain{font-size:15px;margin:6px 0 12px}
+.facts{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.fact{border-left:3px solid #bad0c9;padding:12px 17px;background:#f4f7f6}
+.fact.focus{background:#eaf5ef;border-color:#15806b}
+.fact strong{font-size:23px;font-variant-numeric:tabular-nums;display:block;line-height:1.5;margin-top:4px}
+.fact strong small{font-size:14px;font-weight:400}
+.fact em{font-size:13px;color:var(--green);font-style:normal}
+.fact p{font-size:14px;color:#40575a}
+.caption{margin-top:14px}
+details{padding:12px 0}
+summary{cursor:pointer;color:var(--green);font-size:14px;font-weight:650}
+img{width:100%;display:block;margin-top:12px;border:1px solid var(--line);border-radius:9px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.cols .panel{padding:21px 22px}
+.cols p{font-size:15px;margin-top:7px}
+ul{padding-left:1.3em;margin:9px 0 0}
+li{font-size:15px;margin-top:7px}
+.links{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:14px;margin:10px 0}
+footer{border-top:1px solid var(--line);margin:26px 0;padding-top:16px}
+[hidden]{display:none!important}
+@media(max-width:760px){.cols,.facts{grid-template-columns:1fr}#decisions article{grid-template-columns:28px 1fr;padding:16px 13px;gap:10px}.check{grid-column:2;padding-left:10px}.viewer{padding:16px}.top{gap:7px}nav{gap:14px}h1{margin-top:18px}.row{gap:7px}.row h3{font-size:18px}.num{font-size:17px}.meta{gap:4px}.fact strong{font-size:21px}.fact{padding:10px 12px}.switch{gap:5px}button{padding:6px 9px}header .shell{padding:18px 0 23px}}
+@media print{html{background:white;font-size:13px}main,.shell{width:100%}header,header p,header .titlemark{background:white;color:var(--ink)}header .shell{padding:0}header nav,.switch,details{display:none}section{margin-top:16px}article,.viewer,.cols{break-inside:avoid}.panel{overflow:visible}#decisions article{padding:10px}.check,.source,li,#decisions article p{font-size:12px}a{color:inherit}}
+.matrix{overflow-x:auto}
+#decisions article p.observed{color:#526b6b;font-size:14px;margin:5px 0 7px}
+table{width:100%;font-size:14px;text-align:left;border-collapse:collapse;margin-top:12px}td,th{padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}td:nth-child(-n+3),th{white-space:nowrap}th{background:var(--light)}
+</style>
+<body>
+<header><div class="shell"><div class="top"><div class="titlemark">510050 &nbsp; / &nbsp; 期权研究工作台&nbsp; · &nbsp;前端优化评审&nbsp; · &nbsp;2026.12.14</div><nav><a href="#decisions">优先调整</a><a href="#preview">效果示例</a><a href="#next">后续安排</a><a href="#basis">复核记录</a></nav></div>
+<h1>先看清是哪一次分析，再看懂为何预警</h1>
+<p>保留设置与曲线的双栏布局。先把快照来源、评级依据和任务状态讲清楚，再扩展操作功能。</p></div></header>
+<main>
+<section id="decisions"><h2><span>01</span>建议的调整顺序</h2><p class="muted">GPT 提出 9 条建议，Gemini 提出 7 条。双方各自复核全部 16 条后，优先保留以下 5 组调整，均可复用现有接口。</p><div class="panel">
+<article><div class="num">01</div><div><h3>分开显示新分析与历史任务</h3><p class="observed">回看真实报告后，顶部仍显示模拟曲线。实际下载的报告与任务快照对应正确。</p><p>上方标明“新分析预览”，执行区和结果区标明任务日期、来源、厂商、模式和短编号。按完整快照标识比对，不一致时在图下和结果上方同时提示。回看不覆盖草稿，任务原快照入口独立于报告下载。</p><span class="source">G1 · M1 仅采纳差异提示与原件追溯　<a href="证据/05_回到工作台.png">查看原图</a></span></div><aside class="check"><b>改完后如何验</b>从默认模拟样本打开 2022 年 6 月 6 日真实报告，草稿不变，两处均提示差异。原快照即使不在下拉选项里，也能按原标识查看。</aside></article>
+<article><div class="num">02</div><div><h3>把定级值、单位和对应分位放在同一行</h3><p class="observed">2022 年 6 月 6 日的表格将利差水平 0.00031 和日变化分位 100% 并排，读者容易把两者配成一组。</p><p>期限结构按实际定级依据突出利差日变化或当日水平，另一项作为对照。IV 小数换算成百分点，原值可查。各指标单列有效观测数。损益缺失时显示原始限制，注明集中度反映合约敏感度分布。</p><span class="source">G2 · M2　<a href="证据/03_期限结构.png">查看原图</a></span></div><aside class="check"><b>改完后如何验</b>6 月 6 日突出日变化与第 100 百分位。5 月 6 日的期限指标按水平显示第 80 百分位，RR25 变化与集中度的有效观测分别为 18 和 20 个。</aside></article>
+<article><div class="num">03</div><div><h3>把正式等级、触发项和任务状态放到一起</h3><p class="observed">同样显示“部分完成”，一个案例仍有正式 3 级，另一个只有单项 3 级，无法给出正式等级。</p><p>将正式等级移到标题旁，和任务、归档状态一起显示。仅给正式触发项加粗并标“触发”。证据不足时保留单项值，显示已知原因与原始代码。任务结束时清除“已提交”提示。</p><span class="source">G3 · M2、M3　<a href="证据/07_不可评估.png">查看原图</a></span></div><aside class="check"><b>改完后如何验</b>双触发全部标出。案例服务不可用时仍保留 3 级。集中度缺失时，单项 3 级不能替代正式等级。若归档失败，保留量化结果、说明失败原因并隐藏下载。</aside></article>
+<article><div class="num">04</div><div><h3>让人找得到历史任务，打开就能看到结论</h3><p class="observed">列表只列发起时间、厂商、状态和长编号。点开完成记录后，720 像素高的屏幕刚好看不到第一行指标。</p><p>列表用交易日、来源、厂商、状态和模式区分任务，保留发起时间和编号。回看有结果的任务时，先显示结论、异常摘要和“查看执行过程”。运行中或无结果时仍看执行记录，新任务完成不强制滚动。</p><span class="source">G4、G5 · M3、M4 仅采纳摘要、中文释义与列表信息　<a href="证据/02_打开历史后.png">查看原图</a></span></div><aside class="check"><b>改完后如何验</b>在 1280×720 上回看，能看到结论与定级行，也能用键盘回到完整的 19 条事件。已知英文状态附中文解释，旧档未记录解读来源时不推断。</aside></article>
+<article><div class="num">05</div><div><h3>让曲线图注对应实际绘出的点</h3><p class="observed">图注写的是整个快照的合约数，画面中只绘制当前到期日的有效观测。</p><p>去掉重复日期，分列全快照行数、本到期日行数和实际绘点数。注明切换到期日仅改变预览，期限指标另用 30 天和 60 天插值。保留原有去重和断线规则。</p><span class="source">G6 · M5 仅采纳图注与预览范围　<a href="证据/09_真实首屏.png">查看原图</a></span></div><aside class="check"><b>改完后如何验</b>6 月 6 日选择 6 月 22 日到期，应显示全量 136 行、本期 60 行、绘出 56 点（认购 26、认沽 30）。模拟默认样本依次为 56、14、14。</aside></article>
+</div></section>
+<section id="preview">
+<h2><span>02</span>用五个案例试读结果摘要</h2>
+<p class="muted">以下是根据存档制作的展示示例，只演示结果页最上方的信息。原工作台、模型和报告均保持原样。</p>
+<div class="switch" role="group" aria-label="切换案例">
+<button aria-pressed="true" data-id="term">期限结构</button>
+<button aria-pressed="false" data-id="two">双项触发</button>
+<button aria-pressed="false" data-id="zero">无预警</button>
+<button aria-pressed="false" data-id="partial">案例服务不可用</button>
+<button aria-pressed="false" data-id="na">无法定级</button>
+</div>
+<div class="panel viewer" aria-live="polite">
+<div id="term" class="scene">
+<div class="meta"><strong>2022-06-06　真实市场　·　综合预警</strong><span>DeepSeek　·　已完成　·　已归档</span></div>
+<div class="row"><span class="grade">3 级</span><h3>期限结构触发预警</h3></div>
+<p class="explain">与上个交易日 6 月 2 日相比，30 天与 60 天的平值隐含波动率利差上升。本次按利差日变化幅度定级。</p>
+<div class="facts">
+<div class="fact focus"><em>定级依据　/　利差日变化</em><strong>+0.72332 <small>个 IV 百分点</small></strong><p>变化幅度第 100 百分位　·　20 个有效观测</p></div>
+<div class="fact"><em>对照　/　当日利差水平</em><strong>+0.03086 <small>个 IV 百分点</small></strong><p>倒挂水平第 75 百分位　·　30 天减 60 天</p></div>
+</div>
+<p class="note caption">情景损益未估算。模拟持仓所用 Vega 的波动率单位未确认。本次报告仅保留本地核定的量化事实。</p>
+<details><summary>对照当前工作台截图</summary><img loading="lazy" src="证据/03_期限结构.png" alt="旧表第三行将0.00031和100%并列，利差日变化见页面下方说明"></details>
+</div>
+<div id="two" class="scene" hidden>
+<div class="meta"><strong>2022-05-06　真实市场　·　综合预警</strong><span>Kimi　·　已完成　·　已归档</span></div>
+<div class="row"><span class="grade">3 级</span><h3>偏斜变化和敏感度集中度同时触发</h3></div>
+<p class="explain">RR25 变化偏向认沽翼。截面集中度的较高峰值来自 Vega，两个指标都达到 3 级。</p>
+<div class="facts"><div class="fact focus"><em>触发　/　30 天 RR25 变化</em><strong>−2.82528 <small>个 IV 百分点</small></strong><p>变化幅度第 100 百分位　·　18 个有效观测</p></div>
+<div class="fact focus"><em>触发　/　Gamma 与 Vega 截面集中度</em><strong>37.64885%</strong><p>第 100 百分位　·　20 个有效观测</p></div></div>
+<p class="note caption">集中度衡量标准合约敏感度的分布，无法由此推断市场实际持仓。组合张数来自模拟输入。</p>
+<details><summary>对照当前工作台截图</summary><img loading="lazy" src="证据/06_双触发.png" alt="原表中两行3级与其余行同样显示"></details>
+</div>
+<div id="zero" class="scene" hidden>
+<div class="meta"><strong>2026-11-25　真实市场　·　综合预警</strong><span>Kimi　·　已完成　·　已归档</span></div>
+<div class="row"><span class="grade zero">0 级</span><h3>五项指标均未触发预警</h3></div>
+<p class="explain">五项指标都可以定级。按综合预警流程，本次跳过历史案例检索。</p>
+<p class="note caption">各项分位使用的有效观测数不同，按指标分别列出。</p>
+</div>
+<div id="partial" class="scene" hidden>
+<div class="meta"><strong>2026-11-13　模拟样本　·　综合预警</strong><span>DeepSeek　·　部分完成　·　已归档</span></div>
+<div class="row"><span class="grade">3 级</span><h3>局部曲率触发预警</h3></div>
+<p class="explain">局部曲率为 7.34466 个 IV 百分点，位于第 100 百分位。五项指标已完成定级。</p>
+<div class="fact"><b>历史案例服务不可用</b><p>本次未能检索相似案例。已保留市场等级和报告。</p></div>
+<details><summary>对照当前工作台截图</summary><img loading="lazy" src="证据/08_案例不可用.png" alt="原页保留局部曲率触发和服务不可用的说明"></details>
+</div>
+<div id="na" class="scene" hidden>
+<div class="meta"><strong>2026-11-13　模拟样本　·　综合预警</strong><span>Kimi　·　部分完成　·　已归档</span></div>
+<div class="row"><span class="grade na">不可评估</span><h3>缺少截面集中度，无法给出正式等级</h3></div>
+<p class="explain">五项指标中有四项可定级。局部曲率单项达到 3 级，本次未生成市场预警等级，也未检索历史案例。</p>
+<div class="fact"><b>56 份标准合约中有 1 份缺少有效 Gamma</b><p>质量标记　missing_concentration</p></div>
+<details><summary>对照当前工作台截图</summary><img loading="lazy" src="证据/07_不可评估.png" alt="原页显示集中度缺失和单项3级"></details>
+</div>
+</div>
+<p class="muted">历史分位衡量指标在近期有效观测中的相对强度，不能当作未来事件的发生概率。</p>
+</section>
+<section id="next">
+<h2><span>03</span>两项补充改进</h2>
+<p class="muted">两边认可这两项的做法，对先后顺序略有不同。若答辩会演示异常恢复，建议把第一项提前到历史列表调整之前。</p>
+<div class="cols">
+<div class="panel"><h3>快照加载失败时能恢复</h3>
+<p>当前快照明确返回 404 时，清掉旧图与读屏日期，暂停提交，允许重试或换样本。只接受当前请求的结果。所有厂商都未配置时，说明运行按钮为何禁用。</p>
+<p>读不到任务进度时提示“暂时无法获取进度，后台状态待确认”，避免把读取超时解释为任务执行失败。</p>
+<span class="source">G7 · M6、M7 部分采纳　/　GPT 优先处理 404，Gemini 列为次优先</span></div>
+<div class="panel"><h3>选模式时说明会交付什么</h3>
+<p>综合预警与生成报告包含归档步骤。波动率曲面和模拟持仓仅返回分析结果。自动选择等实际模式确定后再显示归档安排。</p>
+<p>只有分析目标还在使用默认文案时，才随模式切换。用户手写的目标原样保留。没有报告的模式仍可追溯任务快照。</p>
+<span class="source">G8 · M7 采纳模式提示　/　五种模式逐一复测</span></div>
+</div>
+<details open><summary>哪些方案先不做</summary>
+<ul>
+<li><b>不自动覆盖顶部设置与曲线。</b> 保留编辑内容，明确展示差异。也不把两个插值期限强行标在某个到期日的原始曲线上。</li>
+<li><b>暂缓时间线折叠、计划着色和刷新自动还原。</b> 保持过程可查，先解决回放落点和状态解释。</li>
+<li><b>暂缓筛选、图形重绘与窄屏卡片。</b> 暂不扩历史接口，不额外逐条拉报告。窄屏先保护等级文字不拆行，保留表内横向滚动。后续再评估日期检索、曲线点查和现价标记。</li>
+</ul></details>
+</section>
+<section id="basis">
+<h2><span>04</span>这次评审核对了什么</h2>
+<p>GPT 从页面实况判断，设置与曲线并列清晰，回放时最容易认错样本。Gemini 认可快照和报告的追溯能力，更关注执行记录占去的空间和指标口径。初评时 Gemini 倾向于联动上方曲线，复核后撤回，双方一致选择保留草稿并提示差异。</p>
+<p>GPT 和 Gemini 4 Neon Extra High 各自初评，再分别复核双方的全部建议。GPT 查看了 11 张截图。Gemini 依据同版页面转录、布局测量和交互证据判断。两轮回执均已核对模型标识、成功状态、原文和材料哈希。</p>
+<div class="cols">
+<div class="panel">
+<h3>实际工作台</h3>
+<p>用 Edge 回放 7 组既有记录，覆盖两个真实预警案例、0 级、案例服务不可用、证据不足、无匹配和早期勘误。核对 1366×768、1280×720 与两种窄屏，确认 6 月 6 日报告正文与两种下载一致。</p>
+<p>初评时的 17 笔任务中，有 3 笔引用同一份未列入当前样本列表的模拟快照，原标识仍可读。另有 10 笔没有独立的解读事件。两项为汇总时追加的本地核验。</p>
+<div class="links"><a href="证据/01_默认首屏.png">默认首屏</a><a href="证据/11_窄屏结果.png">窄屏结果</a><a href="证据/页面实测.json">页面实测</a><a href="证据/历史核对.json">历史核对</a></div>
+</div>
+<div class="panel">
+<h3>验证边界</h3>
+<p>快照 404、厂商全未配置、运行中、曲面无报告及归档失败均以浏览器拦截构造。该测试验证页面如何呈现这些状态。未重新发起真实模型分析，未进行现场投影或用户测试。</p>
+<p>建议的复测要求用于后续实施。本次仅评审前端，产品中的 GPT、DeepSeek、Kimi 及 T01–T10 进度均未变更。</p>
+<div class="links"><a href="证据/边界实测.json">边界实测</a><a href="证据/页面检查.py">页面检查脚本</a><a href="证据/边界检查.py">边界检查脚本</a></div>
+</div></div>
+<details><summary>查看 16 条初评的逐项取舍</summary>
+<p class="muted">G 为 GPT 初评，M 为 Gemini 初评。“调整”表示只保留收窄后的做法。原始裁决与最终采用的部分分列，避免把整个方案计入共识。</p>
+<div class="matrix"><table><thead><tr><th>初评主张</th><th>GPT 复核</th><th>Gemini 复核</th><th>汇总取舍</th></tr></thead><tbody>
+<tr><td>G1 快照与草稿</td><td>调整</td><td>调整</td><td>两端提示差异，保留任务原件入口。</td></tr>
+<tr><td>G2 定级依据</td><td>调整</td><td>调整</td><td>逐项配对观测、分位、有效数。</td></tr>
+<tr><td>G3 等级与触发</td><td>调整</td><td>调整</td><td>区分任务进度、正式等级和归档状态。</td></tr>
+<tr><td>G4 回放落点</td><td>调整</td><td>调整</td><td>有结果的历史任务优先显示结果。</td></tr>
+<tr><td>G5 历史辨识</td><td>保留</td><td>调整</td><td>两行列出模式等已有字段，不强制模式在哪一行。</td></tr>
+<tr><td>G6 曲线范围</td><td>调整</td><td>调整</td><td>分列总行数、本期行数和绘点数。</td></tr>
+<tr><td>G7 错误恢复</td><td>调整</td><td>调整</td><td>明确 404 时停用提交并允许重试。优先级有分歧。</td></tr>
+<tr><td>G8 模式提示</td><td>保留</td><td>保留</td><td>只联动未编辑的默认目标。</td></tr>
+<tr><td>G9 窄屏重排</td><td>暂缓</td><td>暂缓</td><td>保留表格，先防止等级文字拆行。</td></tr>
+<tr><td>M1 自动联动</td><td>调整</td><td>舍弃</td><td>舍弃自动切图，差异提示合入 G1。</td></tr>
+<tr><td>M2 单位与说明</td><td>调整</td><td>调整</td><td>合入 G2、G3，峰值明细后置。</td></tr>
+<tr><td>M3 时间线和计划</td><td>调整</td><td>调整</td><td>保留中文释义和摘要，不改日志顺序。</td></tr>
+<tr><td>M4 历史筛选</td><td>调整</td><td>暂缓</td><td>只吸收已有列表字段，筛选暂缓。</td></tr>
+<tr><td>M5 曲线增强</td><td>调整</td><td>暂缓</td><td>说明范围并纠正图注，暂缓画布重绘。</td></tr>
+<tr><td>M6 失败和刷新</td><td>调整</td><td>调整</td><td>澄清读取失败，暂不自动恢复任务。</td></tr>
+<tr><td>M7 输入增强</td><td>调整</td><td>暂缓</td><td>保留模式和厂商提示，日期筛选后置。</td></tr>
+</tbody></table></div></details>
+<details><summary>实施时的核对要点</summary>
+<ul>
+<li>对照 <code>inputs.data_id</code> 查原件。检查更换样本、跨日回放、同日不同版本和不可用快照。选择历史时不要覆盖手写内容。</li>
+<li>读取 <code>ranking_basis</code>、<code>unit</code> 和每项 <code>baseline_count</code>。本版窗口上限 20，最少 10 个有效观测，等级阈值为 90%、95%、99%。缺字段时保留可核实的原值，避免前端重新定级。</li>
+<li>依据 <code>risk.triggers</code> 标记正式触发项。按 <code>coverage.issues</code> 给出具体缺失原因，缺少诊断时只说已知事实。情景损益未估算时显示 <code>portfolio.limitation</code>。同日早期报告维持勘误和原始下载。</li>
+<li>实施后在两种桌面分辨率及答辩投影上核对。补跑一次真实在线分析和一次非综合预警任务，复查实时进度、终态提示、无报告任务入口与键盘焦点。异常注入结果单独记录。</li>
+</ul></details>
+<div class="links"><a href="证据/04_历史列表.png">历史列表截图</a><a href="GPT初评_v1.md">GPT 初评</a><a href="GPT复核_v1.md">GPT 复核</a><a href="Gemini初评_送审_v1.txt">首轮材料</a><a href="Gemini初评_回执_v1.json">Gemini 初评</a><a href="Gemini复核_送审_v1.txt">复核材料</a><a href="Gemini复核_回执_v1.json">Gemini 复核</a></div>
+</section>
+<footer>50ETF 期权研究工作台　/　前端评审 v1　·　所有示例只读，未接入运行中的工作台。</footer>
+</main>
+<script>
+for(const btn of document.querySelectorAll('.switch button')){
+ btn.addEventListener('click',()=>{
+ for(const b of document.querySelectorAll('.switch button')) b.setAttribute('aria-pressed',String(b===btn));
+ for(const v of document.querySelectorAll('.scene'))v.hidden=v.id!==btn.dataset.id;
+ })
+}
+</script>
+</body>
+</html>

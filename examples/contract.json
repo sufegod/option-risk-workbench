@@ -1,0 +1,20 @@
+{
+  "request": {
+    "trace_id": "t01-demo-001",
+    "tool": "risk__assess_market",
+    "as_of": "2026-11-13",
+    "source": "simulated",
+    "data_id": "demo-50etf-missing-history-001",
+    "arguments": {"underlying": "510050"}
+  },
+  "result": {
+    "trace_id": "t01-demo-001",
+    "tool": "risk__assess_market",
+    "as_of": "2026-11-13",
+    "source": "simulated",
+    "data_id": "demo-50etf-missing-history-001",
+    "summary": "模拟样例缺少历史基线，无法评定市场预警等级。",
+    "alert_level": null,
+    "quality_flags": ["insufficient_history"]
+  }
+}

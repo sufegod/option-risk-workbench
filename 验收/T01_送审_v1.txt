@@ -1,0 +1,22 @@
+任务 T01，项目骨架，版本 v1。只依据本次证据，逐项引用并三选一裁决“通过 / 须整改 / 待补证”；列阻断项与可选优化。
+判据：按说明在新环境启动 Python/FastAPI；真实 HTTP 响应；一份统一输入输出样例覆盖 trace_id、data_id、来源及可空等级，为后续数据、网关、模型使用。当前阶段尚未运行下游网关与模型，样例为模拟。
+复现（项目根）：uv sync --locked --python 3.11；uv run --frozen python -m unittest discover -s tests -v；uv run --frozen python tools/check_t01.py。手动启动 uv run --frozen python run.py，默认为本机 127.0.0.1:8765。README.md 说明上述命令及可选 --port。
+实测：本项目第一次 uv sync 创建 .venv，输出 Creating virtual environment at: .venv 和 Installed 14 packages。pyvenv.cfg 的 include-system-site-packages = false，version_info = 3.11.15。脱敏配置 .env.example 仅含 APP_PORT=8765。应用无需外部密钥。
+共享接口 riskapp/contracts.py：ToolContext 提供 trace_id, tool, as_of, source（real/simulated）；ToolRequest 允许可选 data_id，含 JSON arguments；ToolResult 要求 data_id、非空 summary，alert_level 严格整数 0..3 或 null，quality_flags 为列表。extra=forbid。examples/contract.json 的完整内容与下列真实 HTTP 响应一致。FastAPI 读取样例并用 ContractExample(request: ToolRequest,result: ToolResult) 校验后发回。
+版本标识 SHA256：contracts.py BA41686801E6BF4793816DD32BAC8FC07A97C4FB9F800D4A851F0AE71B7B96EC；contract.json CF670C81CBAF6A2E6565BFC3AEF07F008B2A6C59A6CFC6D029AD8AA6279AB09F；uv.lock A4DB9BEEFA76211FADE99DB3F4B1A69A83D18A8972E0FCFAEB0C99BCE247B0DB。
+预期：健康接口状态 ok；实际套接字返回样例，模拟输入输出引用和 trace_id 一致、缺少基线的等级保持 null；无效来源或布尔/越界等级拒绝。实际 unittest：test_input_reference_optional_output_reference_required、test_level_can_be_absent_or_explicitly_zero、test_reject_invalid_level_and_source、test_sample_round_trip 均 ok，Ran 4 tests，OK。
+实际 HTTP 测试控制程序退出码 0。以下为其 stdout；最后的子进程退出码来自 Windows 测试结束时的 CTRL_BREAK_EVENT，与控制程序的退出码分别记录。
+核验时间： 2026-12-11T09:15:09+00:00
+Python 3.11.15 虚拟环境 True
+依赖版本： fastapi=0.167.0, uvicorn=0.56.0, pydantic=2.14.4
+启动命令：当前 Python 解释器 run.py --port 0（本机动态端口）
+GET /api/health -> HTTP 200 {"status": "ok", "service": "option-risk-web"}
+GET /api/contract-example -> HTTP 200 {"request": {"trace_id": "t01-demo-001", "tool": "risk__assess_market", "as_of": "2026-11-13", "source": "simulated", "data_id": "demo-50etf-missing-history-001", "arguments": {"underlying": "510050"}}, "result": {"trace_id": "t01-demo-001", "tool": "risk__assess_market", "as_of": "2026-11-13", "source": "simulated", "data_id": "demo-50etf-missing-history-001", "summary": "模拟样例缺少历史基线，无法评定市场预警等级。", "alert_level": null, "quality_flags": ["insufficient_history"]}}
+核验通过：两次完整契约响应均与本地样例相同，任务编号一致，空等级已保留。
+INFO:     Started server process [32040]
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:50732 (Press CTRL+C to quit)
+INFO:     Shutting down
+INFO:     Application shutdown complete.
+INFO:     Finished server process [32040]
+测试子进程已回收，方式：中断信号，退出码：3

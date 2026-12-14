@@ -1,0 +1,678 @@
+T05 v2 同档复审：请按原来的 T05 判据裁决通过／须整改／待补证。GPT 已处理 v1 的四类阻断项。以下是重新运行后直接摘取的物证。不涉及云端模型或真实市场估值。三个报告及其 Markdown 在本送审件中提供全文。
+
+运行方式：项目根执行 uv run --frozen python var/checks/prepare_t05_v2.py；本程序在相同解释器内调用列出的命令。历史 v1 报告不修改，新版固定 data_id 与规则组合生成新的 T05 trace 并存入新的归档目录。
+
+python -m tools.check_t05
+stdout:
+normal       level=0 triggers=[] case=no_alert matched=0
+left         level=3 triggers=['curvature'] case=matched matched=1
+term         level=2 triggers=['iv_deviation', 'term_spread'] case=matched matched=3
+right        level=3 triggers=['rr25_change'] case=matched matched=2
+missing      level=None triggers=[] case=unevaluable matched=0
+kink         level=3 triggers=['curvature'] case=matched matched=1
+concentrated level=3 triggers=['concentration'] case=matched matched=3
+C:\Users\84522\Documents\ChatGPT\中信答辩课题\var\T05_实测摘要.json
+
+stderr:
+
+exit=0
+
+python -m tools.check_case_order
+stdout:
+{
+  "reference": {
+    "as_of": "2026-11-13",
+    "percentiles": {
+      "iv_deviation": 0.95,
+      "term_spread": 0.95
+    }
+  },
+  "history": [
+    {
+      "date": "2026-09-10",
+      "percentiles": {
+        "term_spread": 0.9
+      }
+    },
+    {
+      "date": "2026-09-22",
+      "percentiles": {
+        "iv_deviation": 0.9
+      }
+    },
+    {
+      "date": "2026-10-09",
+      "percentiles": {
+        "term_spread": 1.0
+      }
+    },
+    {
+      "date": "2026-10-12",
+      "percentiles": {
+        "term_spread": 0.9
+      }
+    },
+    {
+      "date": "2026-10-20",
+      "percentiles": {
+        "term_spread": 1.0,
+        "iv_deviation": 1.0
+      }
+    }
+  ],
+  "matches": [
+    {
+      "as_of": "2026-10-20",
+      "indicator": "iv_deviation",
+      "distance": 0.05,
+      "start": "2026-10-20",
+      "end": "2026-10-20"
+    },
+    {
+      "as_of": "2026-10-12",
+      "indicator": "term_spread",
+      "distance": 0.05,
+      "start": "2026-10-09",
+      "end": "2026-10-12"
+    },
+    {
+      "as_of": "2026-09-22",
+      "indicator": "iv_deviation",
+      "distance": 0.05,
+      "start": "2026-09-22",
+      "end": "2026-09-22"
+    }
+  ],
+  "same_after_reordering": true
+}
+
+stderr:
+
+exit=0
+
+python -m unittest discover -s tests -v
+stdout:
+应有 3，已复用 1，缺日 2
+源端连续失败或恢复探测未通过，停止派发；2022-01-05 OSError
+本轮已尝试 1，已有快照 1，已记录失败 1
+
+stderr:
+test_case_status_agrees_with_evidence_and_grade (test_cases_report.CasesAndReportsTests.test_case_status_agrees_with_evidence_and_grade) ... ok
+test_case_ties_multiple_triggers_weekend_merge_and_cap (test_cases_report.CasesAndReportsTests.test_case_ties_multiple_triggers_weekend_merge_and_cap) ... ok
+test_cases_filter_merge_rank_and_cap (test_cases_report.CasesAndReportsTests.test_cases_filter_merge_rank_and_cap) ... ok
+test_foreign_trace_or_changed_reference_is_rejected (test_cases_report.CasesAndReportsTests.test_foreign_trace_or_changed_reference_is_rejected) ... ok
+test_future_same_day_and_foreign_source_cannot_affect_grade (test_cases_report.CasesAndReportsTests.test_future_same_day_and_foreign_source_cannot_affect_grade) ... ok
+test_historical_event_replays_at_its_own_date (test_cases_report.CasesAndReportsTests.test_historical_event_replays_at_its_own_date) ... ok
+test_no_match_outage_and_unrequested_report (test_cases_report.CasesAndReportsTests.test_no_match_outage_and_unrequested_report) ... ok
+test_scenarios_and_report_files (test_cases_report.CasesAndReportsTests.test_scenarios_and_report_files) ... ok
+test_input_reference_optional_output_reference_required (test_contracts.ContractTests.test_input_reference_optional_output_reference_required) ... ok
+test_invalid_context_is_rejected (test_contracts.ContractTests.test_invalid_context_is_rejected) ... ok
+test_level_can_be_absent_or_explicitly_zero (test_contracts.ContractTests.test_level_can_be_absent_or_explicitly_zero) ... ok
+test_reject_invalid_level_and_source (test_contracts.ContractTests.test_reject_invalid_level_and_source) ... ok
+test_sample_round_trip (test_contracts.ContractTests.test_sample_round_trip) ... ok
+test_failed_recovery_probe_stops_before_next_day_and_preserves_existing (test_coverage.StudyCoverageTests.test_failed_recovery_probe_stops_before_next_day_and_preserves_existing) ... ok
+test_version_and_source_filter_and_missing_day (test_coverage.StudyCoverageTests.test_version_and_source_filter_and_missing_day) ... ok
+test_authorization_denial_is_terminal (test_executor.ExecutorTests.test_authorization_denial_is_terminal) ... Executing <Task finished name='Task-2' coro=<ExecutorTests.test_authorization_denial_is_terminal() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:60> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.313 seconds
+ok
+test_case_missing_catalog_offline_no_match (test_executor.ExecutorTests.test_case_missing_catalog_offline_no_match) ... Executing <Task finished name='Task-7' coro=<ExecutorTests.test_case_missing_catalog_offline_no_match() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:25> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 1.156 seconds
+ok
+test_cross_task_and_snapshot_rejected (test_executor.ExecutorTests.test_cross_task_and_snapshot_rejected) ... Executing <Task finished name='Task-12' coro=<ExecutorTests.test_cross_task_and_snapshot_rejected() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:35> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.813 seconds
+ok
+test_invalid_plan_stops_before_first_call (test_executor.ExecutorTests.test_invalid_plan_stops_before_first_call) ... Executing <Task finished name='Task-17' coro=<ExecutorTests.test_invalid_plan_stops_before_first_call() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:43> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.672 seconds
+ok
+test_narrative_cannot_change_formal_level (test_executor.ExecutorTests.test_narrative_cannot_change_formal_level) ... ok
+test_null_and_zero_skip_case (test_executor.ExecutorTests.test_null_and_zero_skip_case) ... Executing <Task finished name='Task-26' coro=<ExecutorTests.test_null_and_zero_skip_case() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:16> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.672 seconds
+ok
+test_report_and_single_modes (test_executor.ExecutorTests.test_report_and_single_modes) ... Executing <Task finished name='Task-31' coro=<ExecutorTests.test_report_and_single_modes() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:53> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.703 seconds
+ok
+test_adjustment_uses_historical_name_and_preserves_missing (test_market.MarketTests.test_adjustment_uses_historical_name_and_preserves_missing) ... ok
+test_expiry_beyond_calendar_uses_only_valid_provider_result (test_market.MarketTests.test_expiry_beyond_calendar_uses_only_valid_provider_result) ... ok
+test_expiry_mismatched_month_and_missing_provider_value_return_null (test_market.MarketTests.test_expiry_mismatched_month_and_missing_provider_value_return_null) ... ok
+test_expiry_rolls_to_first_trading_day (test_market.MarketTests.test_expiry_rolls_to_first_trading_day) ... ok
+test_expiry_ssl_error_returns_null_date_and_basis (test_market.MarketTests.test_expiry_ssl_error_returns_null_date_and_basis) ... ok
+test_snapshot_ids_integrity_and_filter (test_market.MarketTests.test_snapshot_ids_integrity_and_filter) ... ok
+test_omitted_required_tool (test_model_plan.PlanValidationTests.test_omitted_required_tool) ... ok
+test_unknown_tools_bad_parameters_and_bad_conditions (test_model_plan.PlanValidationTests.test_unknown_tools_bad_parameters_and_bad_conditions) ... ok
+test_valid_risk_then_conditional_case (test_model_plan.PlanValidationTests.test_valid_risk_then_conditional_case) ... ok
+test_concentration_and_portfolio (test_quant.QuantTests.test_concentration_and_portfolio) ... ok
+test_curve_residual_and_term (test_quant.QuantTests.test_curve_residual_and_term) ... ok
+test_mad_zero_gap_and_sparse_grid (test_quant.QuantTests.test_mad_zero_gap_and_sparse_grid) ... ok
+test_missing_core_no_fake_grade_and_no_lookahead (test_quant.QuantTests.test_missing_core_no_fake_grade_and_no_lookahead) ... ok
+test_one_missing_metric_masks_three_level_wing (test_quant.QuantTests.test_one_missing_metric_masks_three_level_wing) ... ok
+test_rr25_interpolates_delta_then_constant_30_day_tenor (test_quant.QuantTests.test_rr25_interpolates_delta_then_constant_30_day_tenor) ... ok
+test_wing_mirrors_and_all_tied_triggers (test_quant.QuantTests.test_wing_mirrors_and_all_tied_triggers) ... ok
+
+----------------------------------------------------------------------
+Ran 38 tests in 16.670s
+
+OK
+
+exit=0
+
+各组实际 Risk 与 Case 调用（全字段概要，包括单项等级、分位数与方向；列顺序 value,level,percentile,direction）：
+
+{"type":"normal","data_id":"mkt-simulated-20261113-d8e25f804bfd19e50c4faee90459e93294224b21a396ecf6f1e1e059f17abf8e","trace_id":"t05-normal-59f17abf8e-07726b0ef9","alert_level":0,"triggers":[],"quality_flags":[],"identical_replay":true,"baseline":{"start":"2026-10-16","end":"2026-11-12","count":20},"history_first":"2026-08-07","history_last":"2026-11-12","history_count":70,"evidence_ref":"f2dbd3f518854616eab94210002cfbf82695cad497fb264f76d1c7c8542a9e67","report_replay_equal":true,"report_conflict":"任务已归档且内容不同，请使用独立任务编号","features":{"iv_deviation":[-1.8678404151412187,0,0.75,"below"],"rr25_change":[0.00112531285955067,0,0.55,"call_wing"],"term_spread":[-0.008996671832103842,0,0.1,"slope_fall"],"curvature":[0.0021637730621823226,0,0.2,"dip"],"concentration":[0.2406197553185671,0,0.4,"high"]},"case":[],"formulas":{"curvature_strikes":[2.55,2.76,2.91],"curvature_iv":[0.20957292267643554,0.19638056426208364,0.19066677635843052],"neighbor_estimate":0.19854433732426596,"calibration_thresholds":[0.9,0.95,0.99],"rr_and_term_evidence":{"current":{"as_of":"2026-11-13","wings":{"C":{"contract_id":"SIM261213C3210","expiry":"2026-12-13","side":"C","delta":0.25,"iv":0.20123253819497305},"P":{"contract_id":"SIM261213P2760","expiry":"2026-12-13","side":"P","delta":-0.25,"iv":0.201661137515266}},"atm_30":0.19471407445177874,"atm_60":0.20371074628388258,"rr25":-0.0004285993202929328,"spread":-0.008996671832103842},"previous":{"as_of":"2026-11-12","wings":{"C":{"contract_id":"SIM261212C3210","expiry":"2026-12-12","side":"C","delta":0.25,"iv":0.19998694667435415},"P":{"contract_id":"SIM261212P2760","expiry":"2026-12-12","side":"P","delta":-0.25,"iv":0.20154085885419776}},"atm_30":0.19386419460066515,"atm_60":0.2027864495117967,"rr25":-0.0015539121798436029,"spread":-0.00892225491113155},"rr25_change":0.00112531285955067,"term_spread_change":-7.441692097229224e-05,"inversion_rank":0.0,"change_rank":0.1,"shape":"upward_term","rank_basis":"change","rank_direction":"slope_fall","term_level":0,"previous_20_term_spread":[-0.008828828635241537,-0.008265678205297777,0.15246544419938915,-0.006899180170946345,-0.006588733824749726,-0.006715195989799305,-0.007232951261826687,-0.007955243261669576,-0.008621538401595963,-0.008991501383234624,-0.008931685092460784,-0.00846366550248695,-0.007756259134790916,-0.007064630270578076,-0.006638252183000626,-0.0066309211385421896,-0.007045281474001519,-0.007731871773725946,-0.008443036194748788,-0.00892225491113155],"previous_20_term_change":[0.00019204786261745044,0.0005631504299437595,0.16073112240468693,-0.1593646243703355,0.00031044634619661893,-0.00012646216504957897,-0.0005177552720273815,-0.0007222919998428889,-0.0006662951399263872,-0.0003699629816386607,5.9816290773839764e-05,0.00046801958997383375,0.000707406367696034,0.0006916288642128399,0.0004263780875774503,7.331044458436242e-06,-0.0004143603354593295,-0.0006865902997244266,-0.0007111644210228418,-0.00047921871638276214]}}}
+
+{"type":"left","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","trace_id":"t05-left-dbe112d99f-07726b0ef9","alert_level":3,"triggers":["curvature"],"quality_flags":[],"identical_replay":true,"baseline":{"start":"2026-10-16","end":"2026-11-12","count":20},"history_first":"2026-08-07","history_last":"2026-11-12","history_count":70,"evidence_ref":"137eb70a83c3c38f422345fc91c72a1c10f2a726ea1c00547e31bb8489bbbc11","report_replay_equal":true,"report_conflict":"任务已归档且内容不同，请使用独立任务编号","features":{"iv_deviation":[25.729306277206017,1,0.9,"above"],"rr25_change":[-0.11887468714044933,1,0.9,"put_wing"],"term_spread":[-0.008996671832103842,0,0.1,"slope_fall"],"curvature":[0.07344657508759456,3,1.0,"bump"],"concentration":[0.2406197553185671,0,0.4,"high"]},"case":[["curvature","2026-10-05","2026-10-06","bump",0.0]],"formulas":{"curvature_strikes":[2.76,2.91,3.0],"curvature_iv":[0.321661137515266,0.31594734961161286,0.1950045567292699],"neighbor_estimate":0.2425007745240183,"calibration_thresholds":[0.9,0.95,0.99],"rr_and_term_evidence":{"current":{"as_of":"2026-11-13","wings":{"C":{"contract_id":"SIM261213C3210","expiry":"2026-12-13","side":"C","delta":0.25,"iv":0.20123253819497305},"P":{"contract_id":"SIM261213P2760","expiry":"2026-12-13","side":"P","delta":-0.25,"iv":0.321661137515266}},"atm_30":0.19471407445177874,"atm_60":0.20371074628388258,"rr25":-0.12042859932029293,"spread":-0.008996671832103842},"previous":{"as_of":"2026-11-12","wings":{"C":{"contract_id":"SIM261212C3210","expiry":"2026-12-12","side":"C","delta":0.25,"iv":0.19998694667435415},"P":{"contract_id":"SIM261212P2760","expiry":"2026-12-12","side":"P","delta":-0.25,"iv":0.20154085885419776}},"atm_30":0.19386419460066515,"atm_60":0.2027864495117967,"rr25":-0.0015539121798436029,"spread":-0.00892225491113155},"rr25_change":-0.11887468714044933,"term_spread_change":-7.441692097229224e-05,"inversion_rank":0.0,"change_rank":0.1,"shape":"upward_term","rank_basis":"change","rank_direction":"slope_fall","term_level":0,"previous_20_term_spread":[-0.008828828635241537,-0.008265678205297777,0.15246544419938915,-0.006899180170946345,-0.006588733824749726,-0.006715195989799305,-0.007232951261826687,-0.007955243261669576,-0.008621538401595963,-0.008991501383234624,-0.008931685092460784,-0.00846366550248695,-0.007756259134790916,-0.007064630270578076,-0.006638252183000626,-0.0066309211385421896,-0.007045281474001519,-0.007731871773725946,-0.008443036194748788,-0.00892225491113155],"previous_20_term_change":[0.00019204786261745044,0.0005631504299437595,0.16073112240468693,-0.1593646243703355,0.00031044634619661893,-0.00012646216504957897,-0.0005177552720273815,-0.0007222919998428889,-0.0006662951399263872,-0.0003699629816386607,5.9816290773839764e-05,0.00046801958997383375,0.000707406367696034,0.0006916288642128399,0.0004263780875774503,7.331044458436242e-06,-0.0004143603354593295,-0.0006865902997244266,-0.0007111644210228418,-0.00047921871638276214]}}}
+
+{"type":"term","data_id":"mkt-simulated-20261113-ee1cb4ed3733bce7221a3b6f3720f1b126966c9caed1ba018b5ad8e9ea16c57c","trace_id":"t05-term-e9ea16c57c-07726b0ef9","alert_level":2,"triggers":["iv_deviation","term_spread"],"quality_flags":[],"identical_replay":true,"baseline":{"start":"2026-10-16","end":"2026-11-12","count":20},"history_first":"2026-08-07","history_last":"2026-11-12","history_count":70,"evidence_ref":"74aecad1c5b62b632c446cce342657bae2057ec8a23b81eaa7bd8a595c0f9b24","report_replay_equal":true,"report_conflict":"任务已归档且内容不同，请使用独立任务编号","features":{"iv_deviation":[44.09411655785158,2,0.95,"above"],"rr25_change":[0.00112531285955067,0,0.55,"call_wing"],"term_spread":[0.15100332816789613,2,0.95,"inverted"],"curvature":[0.0021637730621823503,0,0.2,"dip"],"concentration":[0.2406197553185671,0,0.4,"high"]},"case":[["iv_deviation","2026-10-26","2026-10-26","above",0.0],["iv_deviation","2026-10-20","2026-10-20","above",0.05],["iv_deviation","2026-10-05","2026-10-05","above",0.05]],"formulas":{"curvature_strikes":[2.55,2.76,2.91],"curvature_iv":[0.3748534959296179,0.36166113751526596,0.3559473496116129],"neighbor_estimate":0.36382491057744837,"calibration_thresholds":[0.9,0.95,0.99],"rr_and_term_evidence":{"current":{"as_of":"2026-11-13","wings":{"C":{"contract_id":"SIM261213C3210","expiry":"2026-12-13","side":"C","delta":0.25,"iv":0.36123253819497303},"P":{"contract_id":"SIM261213P2760","expiry":"2026-12-13","side":"P","delta":-0.25,"iv":0.36166113751526596}},"atm_30":0.3547140744517787,"atm_60":0.20371074628388258,"rr25":-0.0004285993202929328,"spread":0.15100332816789613},"previous":{"as_of":"2026-11-12","wings":{"C":{"contract_id":"SIM261212C3210","expiry":"2026-12-12","side":"C","delta":0.25,"iv":0.19998694667435415},"P":{"contract_id":"SIM261212P2760","expiry":"2026-12-12","side":"P","delta":-0.25,"iv":0.20154085885419776}},"atm_30":0.19386419460066515,"atm_60":0.2027864495117967,"rr25":-0.0015539121798436029,"spread":-0.00892225491113155},"rr25_change":0.00112531285955067,"term_spread_change":0.15992558307902768,"inversion_rank":0.95,"change_rank":0.95,"shape":"inverted","rank_basis":"spread","rank_direction":"inverted","term_level":2,"previous_20_term_spread":[-0.008828828635241537,-0.008265678205297777,0.15246544419938915,-0.006899180170946345,-0.006588733824749726,-0.006715195989799305,-0.007232951261826687,-0.007955243261669576,-0.008621538401595963,-0.008991501383234624,-0.008931685092460784,-0.00846366550248695,-0.007756259134790916,-0.007064630270578076,-0.006638252183000626,-0.0066309211385421896,-0.007045281474001519,-0.007731871773725946,-0.008443036194748788,-0.00892225491113155],"previous_20_term_change":[0.00019204786261745044,0.0005631504299437595,0.16073112240468693,-0.1593646243703355,0.00031044634619661893,-0.00012646216504957897,-0.0005177552720273815,-0.0007222919998428889,-0.0006662951399263872,-0.0003699629816386607,5.9816290773839764e-05,0.00046801958997383375,0.000707406367696034,0.0006916288642128399,0.0004263780875774503,7.331044458436242e-06,-0.0004143603354593295,-0.0006865902997244266,-0.0007111644210228418,-0.00047921871638276214]}}}
+
+{"type":"right","data_id":"mkt-simulated-20261113-4a60632ba6b70f3e6bf0255a9682b9f96f4780da62420b8f2448145c31a86722","trace_id":"t05-right-5c31a86722-07726b0ef9","alert_level":3,"triggers":["rr25_change"],"quality_flags":[],"identical_replay":true,"baseline":{"start":"2026-10-16","end":"2026-11-12","count":20},"history_first":"2026-08-07","history_last":"2026-11-12","history_count":70,"evidence_ref":"42322f57da2ea7837c7c688e35de144e9bacbbf6812ef36b49a2d9a8488a4c8f","report_replay_equal":true,"report_conflict":"任务已归档且内容不同，请使用独立任务编号","features":{"iv_deviation":[30.96007082304043,1,0.9,"above"],"rr25_change":[0.12112531285955067,3,1.0,"call_wing"],"term_spread":[-0.008996671832103842,0,0.1,"slope_fall"],"curvature":[0.06773654220376396,2,0.95,"bump"],"concentration":[0.2406197553185671,0,0.4,"high"]},"case":[["rr25_change","2026-10-07","2026-10-07","call_wing",0.05],["rr25_change","2026-10-27","2026-10-27","call_wing",0.1]],"formulas":{"curvature_strikes":[3.0,3.09,3.21],"curvature_iv":[0.1944235921742876,0.3165068255297738,0.32123253819497305],"neighbor_estimate":0.24877028332600987,"calibration_thresholds":[0.9,0.95,0.99],"rr_and_term_evidence":{"current":{"as_of":"2026-11-13","wings":{"C":{"contract_id":"SIM261213C3210","expiry":"2026-12-13","side":"C","delta":0.25,"iv":0.32123253819497305},"P":{"contract_id":"SIM261213P2760","expiry":"2026-12-13","side":"P","delta":-0.25,"iv":0.201661137515266}},"atm_30":0.19471407445177874,"atm_60":0.20371074628388258,"rr25":0.11957140067970706,"spread":-0.008996671832103842},"previous":{"as_of":"2026-11-12","wings":{"C":{"contract_id":"SIM261212C3210","expiry":"2026-12-12","side":"C","delta":0.25,"iv":0.19998694667435415},"P":{"contract_id":"SIM261212P2760","expiry":"2026-12-12","side":"P","delta":-0.25,"iv":0.20154085885419776}},"atm_30":0.19386419460066515,"atm_60":0.2027864495117967,"rr25":-0.0015539121798436029,"spread":-0.00892225491113155},"rr25_change":0.12112531285955067,"term_spread_change":-7.441692097229224e-05,"inversion_rank":0.0,"change_rank":0.1,"shape":"upward_term","rank_basis":"change","rank_direction":"slope_fall","term_level":0,"previous_20_term_spread":[-0.008828828635241537,-0.008265678205297777,0.15246544419938915,-0.006899180170946345,-0.006588733824749726,-0.006715195989799305,-0.007232951261826687,-0.007955243261669576,-0.008621538401595963,-0.008991501383234624,-0.008931685092460784,-0.00846366550248695,-0.007756259134790916,-0.007064630270578076,-0.006638252183000626,-0.0066309211385421896,-0.007045281474001519,-0.007731871773725946,-0.008443036194748788,-0.00892225491113155],"previous_20_term_change":[0.00019204786261745044,0.0005631504299437595,0.16073112240468693,-0.1593646243703355,0.00031044634619661893,-0.00012646216504957897,-0.0005177552720273815,-0.0007222919998428889,-0.0006662951399263872,-0.0003699629816386607,5.9816290773839764e-05,0.00046801958997383375,0.000707406367696034,0.0006916288642128399,0.0004263780875774503,7.331044458436242e-06,-0.0004143603354593295,-0.0006865902997244266,-0.0007111644210228418,-0.00047921871638276214]}}}
+
+{"type":"missing","data_id":"mkt-simulated-20261113-778533c45a88fdf02d8f224125d271e3ab1bcab9329e47272e6121bd52c5cd1f","trace_id":"t05-missing-bd52c5cd1f-07726b0ef9","alert_level":null,"triggers":[],"quality_flags":["missing_concentration"],"identical_replay":true,"baseline":{"start":"2026-10-16","end":"2026-11-12","count":20},"history_first":"2026-08-07","history_last":"2026-11-12","history_count":70,"evidence_ref":"1094f26437f51b677ad3604618cca07821558cfaf7837e8276f0c1e22ec81dfd","report_replay_equal":true,"report_conflict":"任务已归档且内容不同，请使用独立任务编号","features":{"iv_deviation":[25.729306277206017,1,0.9,"above"],"rr25_change":[-0.11887468714044933,1,0.9,"put_wing"],"term_spread":[-0.008996671832103842,0,0.1,"slope_fall"],"curvature":[0.07344657508759456,3,1.0,"bump"],"concentration":[null,null,null,null]},"case":[],"formulas":{"curvature_strikes":[2.76,2.91,3.0],"curvature_iv":[0.321661137515266,0.31594734961161286,0.1950045567292699],"neighbor_estimate":0.2425007745240183,"calibration_thresholds":[0.9,0.95,0.99],"rr_and_term_evidence":{"current":{"as_of":"2026-11-13","wings":{"C":{"contract_id":"SIM261213C3210","expiry":"2026-12-13","side":"C","delta":0.25,"iv":0.20123253819497305},"P":{"contract_id":"SIM261213P2760","expiry":"2026-12-13","side":"P","delta":-0.25,"iv":0.321661137515266}},"atm_30":0.19471407445177874,"atm_60":0.20371074628388258,"rr25":-0.12042859932029293,"spread":-0.008996671832103842},"previous":{"as_of":"2026-11-12","wings":{"C":{"contract_id":"SIM261212C3210","expiry":"2026-12-12","side":"C","delta":0.25,"iv":0.19998694667435415},"P":{"contract_id":"SIM261212P2760","expiry":"2026-12-12","side":"P","delta":-0.25,"iv":0.20154085885419776}},"atm_30":0.19386419460066515,"atm_60":0.2027864495117967,"rr25":-0.0015539121798436029,"spread":-0.00892225491113155},"rr25_change":-0.11887468714044933,"term_spread_change":-7.441692097229224e-05,"inversion_rank":0.0,"change_rank":0.1,"shape":"upward_term","rank_basis":"change","rank_direction":"slope_fall","term_level":0,"previous_20_term_spread":[-0.008828828635241537,-0.008265678205297777,0.15246544419938915,-0.006899180170946345,-0.006588733824749726,-0.006715195989799305,-0.007232951261826687,-0.007955243261669576,-0.008621538401595963,-0.008991501383234624,-0.008931685092460784,-0.00846366550248695,-0.007756259134790916,-0.007064630270578076,-0.006638252183000626,-0.0066309211385421896,-0.007045281474001519,-0.007731871773725946,-0.008443036194748788,-0.00892225491113155],"previous_20_term_change":[0.00019204786261745044,0.0005631504299437595,0.16073112240468693,-0.1593646243703355,0.00031044634619661893,-0.00012646216504957897,-0.0005177552720273815,-0.0007222919998428889,-0.0006662951399263872,-0.0003699629816386607,5.9816290773839764e-05,0.00046801958997383375,0.000707406367696034,0.0006916288642128399,0.0004263780875774503,7.331044458436242e-06,-0.0004143603354593295,-0.0006865902997244266,-0.0007111644210228418,-0.00047921871638276214]}}}
+
+{"type":"kink","data_id":"mkt-simulated-20261113-e7fc6ca299e1567179e8977112c8efe2413a885f3ea0007dda35900bf0515246","trace_id":"t05-kink-0bf0515246-07726b0ef9","alert_level":3,"triggers":["curvature"],"quality_flags":[],"identical_replay":true,"baseline":{"start":"2026-10-16","end":"2026-11-12","count":20},"history_first":"2026-08-07","history_last":"2026-11-12","history_count":70,"evidence_ref":"e2c4b92fbe7cdf4a3c2ecb0d59bd378a444c74ce458685fa1478684d0462beea","report_replay_equal":true,"report_conflict":"任务已归档且内容不同，请使用独立任务编号","features":{"iv_deviation":[43.48925976311607,2,0.95,"above"],"rr25_change":[0.00112531285955067,0,0.55,"call_wing"],"term_spread":[-0.09899667183210387,1,0.9,"slope_fall"],"curvature":[0.17848698688108539,3,1.0,"bump"],"concentration":[0.2406197553185671,0,0.4,"high"]},"case":[["curvature","2026-10-05","2026-10-06","bump",0.0]],"formulas":{"curvature_strikes":[2.91,3.0,3.09],"curvature_iv":[0.20441309334278346,0.3834703004604405,0.20555353381592675],"neighbor_estimate":0.20498331357935512,"calibration_thresholds":[0.9,0.95,0.99],"rr_and_term_evidence":{"current":{"as_of":"2026-11-13","wings":{"C":{"contract_id":"SIM261213C3210","expiry":"2026-12-13","side":"C","delta":0.25,"iv":0.20123253819497305},"P":{"contract_id":"SIM261213P2760","expiry":"2026-12-13","side":"P","delta":-0.25,"iv":0.201661137515266}},"atm_30":0.19471407445177874,"atm_60":0.2937107462838826,"rr25":-0.0004285993202929328,"spread":-0.09899667183210387},"previous":{"as_of":"2026-11-12","wings":{"C":{"contract_id":"SIM261212C3210","expiry":"2026-12-12","side":"C","delta":0.25,"iv":0.19998694667435415},"P":{"contract_id":"SIM261212P2760","expiry":"2026-12-12","side":"P","delta":-0.25,"iv":0.20154085885419776}},"atm_30":0.19386419460066515,"atm_60":0.2027864495117967,"rr25":-0.0015539121798436029,"spread":-0.00892225491113155},"rr25_change":0.00112531285955067,"term_spread_change":-0.09007441692097232,"inversion_rank":0.0,"change_rank":0.9,"shape":"upward_term","rank_basis":"change","rank_direction":"slope_fall","term_level":1,"previous_20_term_spread":[-0.008828828635241537,-0.008265678205297777,0.15246544419938915,-0.006899180170946345,-0.006588733824749726,-0.006715195989799305,-0.007232951261826687,-0.007955243261669576,-0.008621538401595963,-0.008991501383234624,-0.008931685092460784,-0.00846366550248695,-0.007756259134790916,-0.007064630270578076,-0.006638252183000626,-0.0066309211385421896,-0.007045281474001519,-0.007731871773725946,-0.008443036194748788,-0.00892225491113155],"previous_20_term_change":[0.00019204786261745044,0.0005631504299437595,0.16073112240468693,-0.1593646243703355,0.00031044634619661893,-0.00012646216504957897,-0.0005177552720273815,-0.0007222919998428889,-0.0006662951399263872,-0.0003699629816386607,5.9816290773839764e-05,0.00046801958997383375,0.000707406367696034,0.0006916288642128399,0.0004263780875774503,7.331044458436242e-06,-0.0004143603354593295,-0.0006865902997244266,-0.0007111644210228418,-0.00047921871638276214]}}}
+
+{"type":"concentrated","data_id":"mkt-simulated-20261113-7f104cc9559653814c6c71ce3cfa3e19045506433c890b47fc7a3c9606c93987","trace_id":"t05-concentrated-9606c93987-07726b0ef9","alert_level":3,"triggers":["concentration"],"quality_flags":[],"identical_replay":true,"baseline":{"start":"2026-10-16","end":"2026-11-12","count":20},"history_first":"2026-08-07","history_last":"2026-11-12","history_count":70,"evidence_ref":"5927bed9826f3ba12b66d99e216f92b379c277c3e7c674aa533074d0fe014eba","report_replay_equal":true,"report_conflict":"任务已归档且内容不同，请使用独立任务编号","features":{"iv_deviation":[-1.8678404151412187,0,0.75,"below"],"rr25_change":[0.00112531285955067,0,0.55,"call_wing"],"term_spread":[-0.008996671832103842,0,0.1,"slope_fall"],"curvature":[0.0021637730621823226,0,0.2,"dip"],"concentration":[0.9622805801681578,3,1.0,"high"]},"case":[["concentration","2026-11-10","2026-11-10","high",0.0],["concentration","2026-10-12","2026-10-12","high",0.0],["concentration","2026-09-28","2026-09-28","high",0.0]],"formulas":{"curvature_strikes":[2.55,2.76,2.91],"curvature_iv":[0.20957292267643554,0.19638056426208364,0.19066677635843052],"neighbor_estimate":0.19854433732426596,"calibration_thresholds":[0.9,0.95,0.99],"rr_and_term_evidence":{"current":{"as_of":"2026-11-13","wings":{"C":{"contract_id":"SIM261213C3210","expiry":"2026-12-13","side":"C","delta":0.25,"iv":0.20123253819497305},"P":{"contract_id":"SIM261213P2760","expiry":"2026-12-13","side":"P","delta":-0.25,"iv":0.201661137515266}},"atm_30":0.19471407445177874,"atm_60":0.20371074628388258,"rr25":-0.0004285993202929328,"spread":-0.008996671832103842},"previous":{"as_of":"2026-11-12","wings":{"C":{"contract_id":"SIM261212C3210","expiry":"2026-12-12","side":"C","delta":0.25,"iv":0.19998694667435415},"P":{"contract_id":"SIM261212P2760","expiry":"2026-12-12","side":"P","delta":-0.25,"iv":0.20154085885419776}},"atm_30":0.19386419460066515,"atm_60":0.2027864495117967,"rr25":-0.0015539121798436029,"spread":-0.00892225491113155},"rr25_change":0.00112531285955067,"term_spread_change":-7.441692097229224e-05,"inversion_rank":0.0,"change_rank":0.1,"shape":"upward_term","rank_basis":"change","rank_direction":"slope_fall","term_level":0,"previous_20_term_spread":[-0.008828828635241537,-0.008265678205297777,0.15246544419938915,-0.006899180170946345,-0.006588733824749726,-0.006715195989799305,-0.007232951261826687,-0.007955243261669576,-0.008621538401595963,-0.008991501383234624,-0.008931685092460784,-0.00846366550248695,-0.007756259134790916,-0.007064630270578076,-0.006638252183000626,-0.0066309211385421896,-0.007045281474001519,-0.007731871773725946,-0.008443036194748788,-0.00892225491113155],"previous_20_term_change":[0.00019204786261745044,0.0005631504299437595,0.16073112240468693,-0.1593646243703355,0.00031044634619661893,-0.00012646216504957897,-0.0005177552720273815,-0.0007222919998428889,-0.0006662951399263872,-0.0003699629816386607,5.9816290773839764e-05,0.00046801958997383375,0.000707406367696034,0.0006916288642128399,0.0004263780875774503,7.331044458436242e-06,-0.0004143603354593295,-0.0006865902997244266,-0.0007111644210228418,-0.00047921871638276214]}}}
+
+right 原始 30 日固定期限、25Δ 认购和 -25Δ 认沽，与相邻观测日按同样剩余 30D（滚动到期）获得的对照：["2026-11-13",[["SIM261213C3210",0.25,0.32123253819497305],["SIM261213P2760",-0.25,0.201661137515266]],0.11957140067970706,"2026-11-12",[["SIM261212C3210",0.25,0.19998694667435415],["SIM261212P2760",-0.25,0.20154085885419776]],-0.0015539121798436029,0.12112531285955067,{"value":0.12112531285955067,"direction":"call_wing","location":{"tenor_days":30,"current_rr25":0.11957140067970706,"previous_rr25":-0.0015539121798436029,"previous_day":"2026-11-12","call_iv":0.32123253819497305,"put_iv":0.201661137515266,"call_contracts":["SIM261213C3210"],"put_contracts":["SIM261213P2760"],"previous_call_iv":0.19998694667435415,"previous_put_iv":0.20154085885419776,"previous_call_contracts":["SIM261212C3210"],"previous_put_contracts":["SIM261212P2760"]},"percentile":1.0,"level":3,"baseline_count":20,"unit":"IV 小数"}]
+
+期限水平按短减长，日变按相邻日水平作差；方向表示决定本次分位的变化或倒挂，负的水平本身并不意味着当日变化为负。完整期限项、本期/前期、跨缺日后日差=[{"value":0.15100332816789613,"direction":"inverted","location":{"short_days":30,"long_days":60,"short_atm_iv":0.3547140744517787,"long_atm_iv":0.20371074628388258,"contracts":["SIM261213C3000","SIM261213P3000","SIM270112C3000","SIM270112P3000"]},"percentile":0.95,"level":2,"baseline_count":20,"shape":"inverted","change":0.15992558307902768,"previous_spread":-0.00892225491113155,"previous_day":"2026-11-12","inversion_percentile":0.95,"change_percentile":0.95,"change_baseline_count":20,"ranking_basis":"spread","unit":"IV 小数"},"2026-11-12",{"value":-0.00892225491113155,"direction":"slope_fall","location":{"short_days":30,"long_days":60,"short_atm_iv":0.19386419460066515,"long_atm_iv":0.2027864495117967,"contracts":["SIM261212C3000","SIM261212P3000","SIM270111C3000","SIM270111P3000"]},"percentile":0.5,"level":0,"baseline_count":20,"shape":"upward_term","change":-0.00047921871638276214,"previous_spread":-0.008443036194748788,"previous_day":"2026-11-11","inversion_percentile":0.0,"change_percentile":0.5,"change_baseline_count":20,"ranking_basis":"change","unit":"IV 小数"},{"value":0.15100332816789613,"direction":"inverted","location":{"short_days":30,"long_days":60,"short_atm_iv":0.3547140744517787,"long_atm_iv":0.20371074628388258,"contracts":["SIM261213C3000","SIM261213P3000","SIM270112C3000","SIM270112P3000"]},"percentile":0.95,"level":2,"baseline_count":20,"shape":"inverted","change":null,"previous_spread":null,"previous_day":null,"inversion_percentile":0.95,"change_percentile":null,"change_baseline_count":20,"ranking_basis":"spread","unit":"IV 小数"},{"value":null,"direction":null,"location":null,"percentile":null,"level":null,"baseline_count":20,"unit":"IV 小数"}]
+
+左翼3级局部异常叠加无持仓量；现场重新调用计算（95% 等阈值按有限窗口分位，N=20 粒度0.05）。[null,[],["missing_concentration"],{"iv_deviation":1,"rr25_change":1,"term_spread":0,"curvature":3,"concentration":null}]
+
+历史案例排序对照 {"reference":{"as_of":"2026-01-19","data_id":"fixture-2026-01-19","alert_level":2,"triggers":["rr25_change"],"features":{"rr25_change":{"value":-0.1,"direction":"put_wing","percentile":0.95,"location":"30D"}}},"history":[{"as_of":"2026-01-05","data_id":"fixture-2026-01-05","alert_level":2,"triggers":["rr25_change"],"features":{"rr25_change":{"value":-0.1,"direction":"put_wing","percentile":0.75,"location":"30D"}}},{"as_of":"2026-01-06","data_id":"fixture-2026-01-06","alert_level":2,"triggers":["rr25_change"],"features":{"rr25_change":{"value":-0.1,"direction":"put_wing","percentile":0.94,"location":"30D"}}},{"as_of":"2026-01-07","data_id":"fixture-2026-01-07","alert_level":2,"triggers":["rr25_change"],"features":{"rr25_change":{"value":-0.1,"direction":"call_wing","percentile":0.95,"location":"30D"}}},{"as_of":"2026-01-08","data_id":"fixture-2026-01-08","alert_level":2,"triggers":["rr25_change"],"features":{"rr25_change":{"value":-0.1,"direction":"put_wing","percentile":0.9,"location":"30D"}}},{"as_of":"2026-01-09","data_id":"fixture-2026-01-09","alert_level":2,"triggers":["curvature"],"features":{"curvature":{"value":-0.1,"direction":"put_wing","percentile":0.95,"location":"30D"}}},{"as_of":"2026-01-12","data_id":"fixture-2026-01-12","alert_level":2,"triggers":["rr25_change"],"features":{"rr25_change":{"value":-0.1,"direction":"put_wing","percentile":0.91,"location":"30D"}}},{"as_of":"2026-01-13","data_id":"fixture-2026-01-13","alert_level":0,"triggers":["rr25_change"],"features":{"rr25_change":{"value":-0.1,"direction":"put_wing","percentile":0.95,"location":"30D"}}},{"as_of":"2026-01-15","data_id":"fixture-2026-01-15","alert_level":2,"triggers":["rr25_change"],"features":{"rr25_change":{"value":-0.1,"direction":"put_wing","percentile":0.71,"location":"30D"}}},{"as_of":"2026-01-19","data_id":"fixture-2026-01-19","alert_level":2,"triggers":["rr25_change"],"features":{"rr25_change":{"value":-0.1,"direction":"put_wing","percentile":0.95,"location":"30D"}}},{"as_of":"2026-01-20","data_id":"fixture-2026-01-20","alert_level":2,"triggers":["rr25_change"],"features":{"rr25_change":{"value":-0.1,"direction":"put_wing","percentile":0.95,"location":"30D"}}}],"trading_days":["2026-01-05","2026-01-06","2026-01-07","2026-01-08","2026-01-09","2026-01-12","2026-01-13","2026-01-14","2026-01-15","2026-01-16","2026-01-19","2026-01-20"],"matches":[{"as_of":"2026-01-06","data_id":"fixture-2026-01-06","indicator":"rr25_change","direction":"put_wing","level":2,"value":-0.1,"location":"30D","percentile":0.94,"distance":0.01,"start":"2026-01-05","end":"2026-01-06"},{"as_of":"2026-01-12","data_id":"fixture-2026-01-12","indicator":"rr25_change","direction":"put_wing","level":2,"value":-0.1,"location":"30D","percentile":0.91,"distance":0.04,"start":"2026-01-12","end":"2026-01-12"},{"as_of":"2026-01-08","data_id":"fixture-2026-01-08","indicator":"rr25_change","direction":"put_wing","level":2,"value":-0.1,"location":"30D","percentile":0.9,"distance":0.05,"start":"2026-01-08","end":"2026-01-08"}]}
+
+同一市场快照的模拟持仓改变，真实档 Vega 单位未明时不推算损益。{"base":{"source":"simulated","market_source":"simulated","positions":[{"contract_id":"SIM261213C3000","quantity":2,"multiplier":10000,"expiry":"2026-12-13","strike":3.0,"iv_shock":0.01,"gamma":28000.0,"vega":4745.0,"scenario_pnl":47.45},{"contract_id":"SIM261213P2760","quantity":-1,"multiplier":10000,"expiry":"2026-12-13","strike":2.76,"iv_shock":0.01,"gamma":-8812.011699419676,"vega":-2119.585570346709,"scenario_pnl":-21.195855703467092}],"gamma":19187.988300580324,"vega":2625.414429653291,"scenario_pnl":26.25414429653291,"vega_iv_step":1.0,"assumption":"带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）","limitation":null},"sign_reversed":{"source":"simulated","market_source":"simulated","positions":[{"contract_id":"SIM261213C3000","quantity":-2,"multiplier":10000,"expiry":"2026-12-13","strike":3.0,"iv_shock":0.01,"gamma":-28000.0,"vega":-4745.0,"scenario_pnl":-47.45},{"contract_id":"SIM261213P2760","quantity":1,"multiplier":10000,"expiry":"2026-12-13","strike":2.76,"iv_shock":0.01,"gamma":8812.011699419676,"vega":2119.585570346709,"scenario_pnl":21.195855703467092}],"gamma":-19187.988300580324,"vega":-2625.414429653291,"scenario_pnl":-26.25414429653291,"vega_iv_step":1.0,"assumption":"带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）","limitation":null},"original_level":3,"reversed_level":3,"triggers_after_reversal":["curvature"],"market_features_equal":true,"vega_unit":"模拟：IV 小数变动 1.0（100 个百分点）的每份价格变化（元）","all_contracts_checked":56,"per_tenor_bounds":{"14":{"per_unit_upper":0.2343953037865781,"max_fixture_vega":0.21645000000000003},"30":{"per_unit_upper":0.34311959109617274,"max_fixture_vega":0.23725},"60":{"per_unit_upper":0.48524437924411823,"max_fixture_vega":0.27625},"90":{"per_unit_upper":0.5943005648508289,"max_fixture_vega":0.31525}},"per_leg_nominal_checks":[{"contract_id":"SIM261213C3000","raw_vega":0.23725,"pnl":47.45,"upper_absolute_pnl":68.62391821923455,"notional":60000.0},{"contract_id":"SIM261213P2760","raw_vega":0.21195855703467092,"pnl":-21.195855703467092,"upper_absolute_pnl":34.31195910961728,"notional":30000.0}]}
+
+left 完整原件 var/reports/ddcd8a02537cb6bab0671646e4e9e489bcc9f69bad31cf7e6a9b609219453d5a/report.json SHA256=2100b9f9f5ae9836a480f81648a8d8fe9c26172cf585ce9abb588ba7b1a921d3
+{"alert_level":3,"as_of":"2026-11-13","baseline":{"count":20,"end":"2026-11-12","start":"2026-10-16"},"calibration":{"concentration_bins":"≤45D / 46–90D / >90D，按 K/S 以 0.97、1.03 分桶","mad_scale":1.4826,"min_observations":10,"percentiles":[0.9,0.95,0.99],"tenors_days":[30,60],"window":20},"case":{"matches":[{"as_of":"2026-10-06","data_id":"mkt-simulated-20261006-648819a33565d10d21c80fda1b4e890721c5b8f08fa7c532e11f476b80cf003a","direction":"bump","distance":0.0,"end":"2026-10-06","indicator":"curvature","level":3,"location":{"contracts":["SIM261105P2760","SIM261105P2910","SIM261105P3000"],"dte":30,"expiry":"2026-11-05","neighbor_estimate":0.2499295869658307,"side":"P","signed_residual":0.07358669271303483,"strike":2.91,"strikes":[2.76,2.91,3.0]},"percentile":1.0,"start":"2026-10-05","value":0.07358669271303483}],"status":"matched"},"data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","evidence_ref":"137eb70a83c3c38f422345fc91c72a1c10f2a726ea1c00547e31bb8489bbbc11","features":{"concentration":{"baseline_count":20,"direction":"high","level":0,"location":{"contracts":["SIM270112C2910","SIM270112C3000","SIM270112C3090","SIM270112P2910","SIM270112P3000","SIM270112P3090","SIM270211C2910","SIM270211C3000","SIM270211C3090","SIM270211P2910","SIM270211P3000","SIM270211P3090"],"greek":"vega","peaks":{"gamma":{"region":"46–90D / 0.97≤K/S≤1.03","share":0.24020397789208595},"vega":{"region":"46–90D / 0.97≤K/S≤1.03","share":0.2406197553185671}},"region":"46–90D / 0.97≤K/S≤1.03"},"percentile":0.4,"unit":"比例","value":0.2406197553185671},"curvature":{"baseline_count":20,"direction":"bump","level":3,"location":{"contracts":["SIM261213P2760","SIM261213P2910","SIM261213P3000"],"dte":30,"expiry":"2026-12-13","neighbor_estimate":0.2425007745240183,"side":"P","signed_residual":0.07344657508759456,"strike":2.91,"strikes":[2.76,2.91,3.0]},"percentile":1.0,"unit":"IV 小数","value":0.07344657508759456},"iv_deviation":{"baseline_count":20,"direction":"above","level":1,"location":{"contracts":["SIM261213P2760"],"grid_observations":20,"iv":0.321661137515266,"mad":0.0030403517066355384,"median":0.20568306197994618,"node":"put25","tenor_days":30},"percentile":0.9,"unit":"稳健标准差","valid_grid_nodes":6,"value":25.729306277206017},"rr25_change":{"baseline_count":20,"direction":"put_wing","level":1,"location":{"call_contracts":["SIM261213C3210"],"call_iv":0.20123253819497305,"current_rr25":-0.12042859932029293,"previous_call_contracts":["SIM261212C3210"],"previous_call_iv":0.19998694667435415,"previous_day":"2026-11-12","previous_put_contracts":["SIM261212P2760"],"previous_put_iv":0.20154085885419776,"previous_rr25":-0.0015539121798436029,"put_contracts":["SIM261213P2760"],"put_iv":0.321661137515266,"tenor_days":30},"percentile":0.9,"unit":"IV 小数","value":-0.11887468714044933},"term_spread":{"baseline_count":20,"change":-7.441692097229224e-05,"change_baseline_count":20,"change_percentile":0.1,"direction":"slope_fall","inversion_percentile":0.0,"level":0,"location":{"contracts":["SIM261213C3000","SIM261213P3000","SIM270112C3000","SIM270112P3000"],"long_atm_iv":0.20371074628388258,"long_days":60,"short_atm_iv":0.19471407445177874,"short_days":30},"percentile":0.1,"previous_day":"2026-11-12","previous_spread":-0.00892225491113155,"ranking_basis":"change","shape":"upward_term","unit":"IV 小数","value":-0.008996671832103842}},"mode":"comprehensive","model":"T05 固定说明","narrative":"本次按固定规则核对模拟截面，组合敞口和损益使用模拟持仓。","portfolio":{"assumption":"带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）","gamma":19187.988300580324,"limitation":null,"market_source":"simulated","positions":[{"contract_id":"SIM261213C3000","expiry":"2026-12-13","gamma":28000.0,"iv_shock":0.01,"multiplier":10000,"quantity":2,"scenario_pnl":47.45,"strike":3.0,"vega":4745.0},{"contract_id":"SIM261213P2760","expiry":"2026-12-13","gamma":-8812.011699419676,"iv_shock":0.01,"multiplier":10000,"quantity":-1,"scenario_pnl":-21.195855703467092,"strike":2.76,"vega":-2119.585570346709}],"scenario_pnl":26.25414429653291,"source":"simulated","vega":2625.414429653291,"vega_iv_step":1.0},"provider":"确定性 50ETF 教学场景","quality_flags":[],"rule_version":"50etf-daily-v2","source":"simulated","summary":"市场预警等级为 3 级。","trace_id":"t05-left-dbe112d99f-07726b0ef9","triggers":["curvature"]}
+
+left 完整原件 var/reports/ddcd8a02537cb6bab0671646e4e9e489bcc9f69bad31cf7e6a9b609219453d5a/report.md SHA256=53b72d69d88228e39668dee20d1e1b089f30428ab5ba2a712245aa5ed5834bf4
+# 50ETF 期权风险分析
+
+2026-11-13 · 模拟场景 · 3 级
+
+市场预警等级为 3 级。
+
+## 触发依据
+
+触发项：局部曲率
+
+- Gamma／Vega 集中度：0.24062，等级 0，位置 {"contracts": ["SIM270112C2910", "SIM270112C3000", "SIM270112C3090", "SIM270112P2910", "SIM270112P3000", "SIM270112P3090", "SIM270211C2910", "SIM270211C3000", "SIM270211C3090", "SIM270211P2910", "SIM270211P3000", "SIM270211P3090"], "greek": "vega", "peaks": {"gamma": {"region": "46–90D / 0.97≤K/S≤1.03", "share": 0.24020397789208595}, "vega": {"region": "46–90D / 0.97≤K/S≤1.03", "share": 0.2406197553185671}}, "region": "46–90D / 0.97≤K/S≤1.03"}。
+- 局部曲率：0.0734466，等级 3，位置 {"contracts": ["SIM261213P2760", "SIM261213P2910", "SIM261213P3000"], "dte": 30, "expiry": "2026-12-13", "neighbor_estimate": 0.2425007745240183, "side": "P", "signed_residual": 0.07344657508759456, "strike": 2.91, "strikes": [2.76, 2.91, 3.0]}。
+- IV 历史偏离：25.7293，等级 1，位置 {"contracts": ["SIM261213P2760"], "grid_observations": 20, "iv": 0.321661137515266, "mad": 0.0030403517066355384, "median": 0.20568306197994618, "node": "put25", "tenor_days": 30}。
+- RR25 偏斜变化：-0.118875，等级 1，位置 {"call_contracts": ["SIM261213C3210"], "call_iv": 0.20123253819497305, "current_rr25": -0.12042859932029293, "previous_call_contracts": ["SIM261212C3210"], "previous_call_iv": 0.19998694667435415, "previous_day": "2026-11-12", "previous_put_contracts": ["SIM261212P2760"], "previous_put_iv": 0.20154085885419776, "previous_rr25": -0.0015539121798436029, "put_contracts": ["SIM261213P2760"], "put_iv": 0.321661137515266, "tenor_days": 30}。
+- 期限结构：-0.00899667，等级 0，位置 {"contracts": ["SIM261213C3000", "SIM261213P3000", "SIM270112C3000", "SIM270112P3000"], "long_atm_iv": 0.20371074628388258, "long_days": 60, "short_atm_iv": 0.19471407445177874, "short_days": 30}。
+
+## 案例检索
+
+已匹配。
+- 2026-10-06，局部曲率，方向 bump，分位距离 0。
+
+## 模拟持仓及情景损益
+
+带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）
+组合 Gamma：19188。组合 Vega：2625.41。
+一阶情景损益（元）：26.2541。
+- 合约 SIM261213C3000，模拟持仓 2 张，IV 冲击 0.01，情景损益 47.45 元。
+- 合约 SIM261213P2760，模拟持仓 -1 张，IV 冲击 0.01，情景损益 -21.1959 元。
+
+## 模型解释
+
+本次按固定规则核对模拟截面，组合敞口和损益使用模拟持仓。
+
+## 数据与追溯
+
+质量标记：无
+数据来源：确定性 50ETF 教学场景
+规则版本：50etf-daily-v2
+模型：T05 固定说明
+任务编号：t05-left-dbe112d99f-07726b0ef9
+输入快照：mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f
+计算证据：137eb70a83c3c38f422345fc91c72a1c10f2a726ea1c00547e31bb8489bbbc11
+
+
+term 完整原件 var/reports/3f17bccbfa558c44cf48b86b25fa2c56bb19283e353318f7ef8f918b47543bd5/report.json SHA256=5bead3cb2d8d6660f817a70d58e5ee3c4c3d394efe09b849fff0ec579bc9b4fc
+{"alert_level":2,"as_of":"2026-11-13","baseline":{"count":20,"end":"2026-11-12","start":"2026-10-16"},"calibration":{"concentration_bins":"≤45D / 46–90D / >90D，按 K/S 以 0.97、1.03 分桶","mad_scale":1.4826,"min_observations":10,"percentiles":[0.9,0.95,0.99],"tenors_days":[30,60],"window":20},"case":{"matches":[{"as_of":"2026-10-26","data_id":"mkt-simulated-20261026-e7470405121173cc66d62b3025681ff1e0802538b91aa5a1f7fc4de6fe325d1e","direction":"above","distance":0.0,"end":"2026-10-26","indicator":"iv_deviation","level":2,"location":{"contracts":["SIM261125P2760"],"grid_observations":20,"iv":0.32267320479726236,"mad":0.002238849239898144,"median":0.20503944252118936,"node":"put25","tenor_days":30},"percentile":0.95,"start":"2026-10-26","value":35.439137322746845},{"as_of":"2026-10-20","data_id":"mkt-simulated-20261020-b8e88a3879f424b71346c94d2b10d1cc5e48dd02b72e29e38d7b48e980628d7d","direction":"above","distance":0.05,"end":"2026-10-20","indicator":"iv_deviation","level":3,"location":{"contracts":["SIM261119C3210"],"grid_observations":20,"iv":0.3665080308692133,"mad":0.0023242052774855165,"median":0.20358218824485816,"node":"call25","tenor_days":30},"percentile":1.0,"start":"2026-10-20","value":47.2815273223001},{"as_of":"2026-10-05","data_id":"mkt-simulated-20261005-5da2828711024e2a51977a952a365b57ddb1f6a56e98dfd4e00064015e672d37","direction":"above","distance":0.05,"end":"2026-10-05","indicator":"iv_deviation","level":3,"location":{"contracts":["SIM261104P2760"],"grid_observations":20,"iv":0.32348829265523626,"mad":0.0026315951858051495,"median":0.20402236361078402,"node":"put25","tenor_days":30},"percentile":1.0,"start":"2026-10-05","value":30.619703838725556}],"status":"matched"},"data_id":"mkt-simulated-20261113-ee1cb4ed3733bce7221a3b6f3720f1b126966c9caed1ba018b5ad8e9ea16c57c","evidence_ref":"74aecad1c5b62b632c446cce342657bae2057ec8a23b81eaa7bd8a595c0f9b24","features":{"concentration":{"baseline_count":20,"direction":"high","level":0,"location":{"contracts":["SIM270112C2910","SIM270112C3000","SIM270112C3090","SIM270112P2910","SIM270112P3000","SIM270112P3090","SIM270211C2910","SIM270211C3000","SIM270211C3090","SIM270211P2910","SIM270211P3000","SIM270211P3090"],"greek":"vega","peaks":{"gamma":{"region":"46–90D / 0.97≤K/S≤1.03","share":0.24020397789208595},"vega":{"region":"46–90D / 0.97≤K/S≤1.03","share":0.2406197553185671}},"region":"46–90D / 0.97≤K/S≤1.03"},"percentile":0.4,"unit":"比例","value":0.2406197553185671},"curvature":{"baseline_count":20,"direction":"dip","level":0,"location":{"contracts":["SIM261213P2550","SIM261213P2760","SIM261213P2910"],"dte":30,"expiry":"2026-12-13","neighbor_estimate":0.3638249105774483,"side":"P","signed_residual":-0.0021637730621823503,"strike":2.76,"strikes":[2.55,2.76,2.91]},"percentile":0.2,"unit":"IV 小数","value":0.0021637730621823503},"iv_deviation":{"baseline_count":20,"direction":"above","level":2,"location":{"contracts":["SIM261213C3000","SIM261213P3000"],"grid_observations":20,"iv":0.3547140744517787,"mad":0.0023679328676854267,"median":0.199912979845364,"node":"atm","tenor_days":30},"percentile":0.95,"unit":"稳健标准差","valid_grid_nodes":6,"value":44.09411655785158},"rr25_change":{"baseline_count":20,"direction":"call_wing","level":0,"location":{"call_contracts":["SIM261213C3210"],"call_iv":0.36123253819497303,"current_rr25":-0.0004285993202929328,"previous_call_contracts":["SIM261212C3210"],"previous_call_iv":0.19998694667435415,"previous_day":"2026-11-12","previous_put_contracts":["SIM261212P2760"],"previous_put_iv":0.20154085885419776,"previous_rr25":-0.0015539121798436029,"put_contracts":["SIM261213P2760"],"put_iv":0.36166113751526596,"tenor_days":30},"percentile":0.55,"unit":"IV 小数","value":0.00112531285955067},"term_spread":{"baseline_count":20,"change":0.15992558307902768,"change_baseline_count":20,"change_percentile":0.95,"direction":"inverted","inversion_percentile":0.95,"level":2,"location":{"contracts":["SIM261213C3000","SIM261213P3000","SIM270112C3000","SIM270112P3000"],"long_atm_iv":0.20371074628388258,"long_days":60,"short_atm_iv":0.3547140744517787,"short_days":30},"percentile":0.95,"previous_day":"2026-11-12","previous_spread":-0.00892225491113155,"ranking_basis":"spread","shape":"inverted","unit":"IV 小数","value":0.15100332816789613}},"mode":"comprehensive","model":"T05 固定说明","narrative":"本次按固定规则核对模拟截面，组合敞口和损益使用模拟持仓。","portfolio":{"assumption":"带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）","gamma":19187.988300580324,"limitation":null,"market_source":"simulated","positions":[{"contract_id":"SIM261213C3000","expiry":"2026-12-13","gamma":28000.0,"iv_shock":0.01,"multiplier":10000,"quantity":2,"scenario_pnl":47.45,"strike":3.0,"vega":4745.0},{"contract_id":"SIM261213P2760","expiry":"2026-12-13","gamma":-8812.011699419676,"iv_shock":0.01,"multiplier":10000,"quantity":-1,"scenario_pnl":-21.195855703467092,"strike":2.76,"vega":-2119.585570346709}],"scenario_pnl":26.25414429653291,"source":"simulated","vega":2625.414429653291,"vega_iv_step":1.0},"provider":"确定性 50ETF 教学场景","quality_flags":[],"rule_version":"50etf-daily-v2","source":"simulated","summary":"市场预警等级为 2 级。","trace_id":"t05-term-e9ea16c57c-07726b0ef9","triggers":["iv_deviation","term_spread"]}
+
+term 完整原件 var/reports/3f17bccbfa558c44cf48b86b25fa2c56bb19283e353318f7ef8f918b47543bd5/report.md SHA256=67e9bced503dbe2d1a265ad798d61544f30aaa12b3b74206e529042515e1d821
+# 50ETF 期权风险分析
+
+2026-11-13 · 模拟场景 · 2 级
+
+市场预警等级为 2 级。
+
+## 触发依据
+
+触发项：IV 历史偏离、期限结构
+
+- Gamma／Vega 集中度：0.24062，等级 0，位置 {"contracts": ["SIM270112C2910", "SIM270112C3000", "SIM270112C3090", "SIM270112P2910", "SIM270112P3000", "SIM270112P3090", "SIM270211C2910", "SIM270211C3000", "SIM270211C3090", "SIM270211P2910", "SIM270211P3000", "SIM270211P3090"], "greek": "vega", "peaks": {"gamma": {"region": "46–90D / 0.97≤K/S≤1.03", "share": 0.24020397789208595}, "vega": {"region": "46–90D / 0.97≤K/S≤1.03", "share": 0.2406197553185671}}, "region": "46–90D / 0.97≤K/S≤1.03"}。
+- 局部曲率：0.00216377，等级 0，位置 {"contracts": ["SIM261213P2550", "SIM261213P2760", "SIM261213P2910"], "dte": 30, "expiry": "2026-12-13", "neighbor_estimate": 0.3638249105774483, "side": "P", "signed_residual": -0.0021637730621823503, "strike": 2.76, "strikes": [2.55, 2.76, 2.91]}。
+- IV 历史偏离：44.0941，等级 2，位置 {"contracts": ["SIM261213C3000", "SIM261213P3000"], "grid_observations": 20, "iv": 0.3547140744517787, "mad": 0.0023679328676854267, "median": 0.199912979845364, "node": "atm", "tenor_days": 30}。
+- RR25 偏斜变化：0.00112531，等级 0，位置 {"call_contracts": ["SIM261213C3210"], "call_iv": 0.36123253819497303, "current_rr25": -0.0004285993202929328, "previous_call_contracts": ["SIM261212C3210"], "previous_call_iv": 0.19998694667435415, "previous_day": "2026-11-12", "previous_put_contracts": ["SIM261212P2760"], "previous_put_iv": 0.20154085885419776, "previous_rr25": -0.0015539121798436029, "put_contracts": ["SIM261213P2760"], "put_iv": 0.36166113751526596, "tenor_days": 30}。
+- 期限结构：0.151003，等级 2，位置 {"contracts": ["SIM261213C3000", "SIM261213P3000", "SIM270112C3000", "SIM270112P3000"], "long_atm_iv": 0.20371074628388258, "long_days": 60, "short_atm_iv": 0.3547140744517787, "short_days": 30}。
+
+## 案例检索
+
+已匹配。
+- 2026-10-26，IV 历史偏离，方向 above，分位距离 0。
+- 2026-10-20，IV 历史偏离，方向 above，分位距离 0.05。
+- 2026-10-05，IV 历史偏离，方向 above，分位距离 0.05。
+
+## 模拟持仓及情景损益
+
+带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）
+组合 Gamma：19188。组合 Vega：2625.41。
+一阶情景损益（元）：26.2541。
+- 合约 SIM261213C3000，模拟持仓 2 张，IV 冲击 0.01，情景损益 47.45 元。
+- 合约 SIM261213P2760，模拟持仓 -1 张，IV 冲击 0.01，情景损益 -21.1959 元。
+
+## 模型解释
+
+本次按固定规则核对模拟截面，组合敞口和损益使用模拟持仓。
+
+## 数据与追溯
+
+质量标记：无
+数据来源：确定性 50ETF 教学场景
+规则版本：50etf-daily-v2
+模型：T05 固定说明
+任务编号：t05-term-e9ea16c57c-07726b0ef9
+输入快照：mkt-simulated-20261113-ee1cb4ed3733bce7221a3b6f3720f1b126966c9caed1ba018b5ad8e9ea16c57c
+计算证据：74aecad1c5b62b632c446cce342657bae2057ec8a23b81eaa7bd8a595c0f9b24
+
+
+missing 完整原件 var/reports/e5a482a1c8af422ccc1ea0371d0953720394e83703e3615c1fe238d43b1c32f3/report.json SHA256=986f3ed48dc602b59cc9749cb3e12804f80c456f5c64b98883600d9bc0cb1a1b
+{"alert_level":null,"as_of":"2026-11-13","baseline":{"count":20,"end":"2026-11-12","start":"2026-10-16"},"calibration":{"concentration_bins":"≤45D / 46–90D / >90D，按 K/S 以 0.97、1.03 分桶","mad_scale":1.4826,"min_observations":10,"percentiles":[0.9,0.95,0.99],"tenors_days":[30,60],"window":20},"case":{"matches":[],"status":"unevaluable"},"data_id":"mkt-simulated-20261113-778533c45a88fdf02d8f224125d271e3ab1bcab9329e47272e6121bd52c5cd1f","evidence_ref":"1094f26437f51b677ad3604618cca07821558cfaf7837e8276f0c1e22ec81dfd","features":{"concentration":{"baseline_count":20,"direction":null,"level":null,"location":null,"percentile":null,"unit":"比例","value":null},"curvature":{"baseline_count":20,"direction":"bump","level":3,"location":{"contracts":["SIM261213P2760","SIM261213P2910","SIM261213P3000"],"dte":30,"expiry":"2026-12-13","neighbor_estimate":0.2425007745240183,"side":"P","signed_residual":0.07344657508759456,"strike":2.91,"strikes":[2.76,2.91,3.0]},"percentile":1.0,"unit":"IV 小数","value":0.07344657508759456},"iv_deviation":{"baseline_count":20,"direction":"above","level":1,"location":{"contracts":["SIM261213P2760"],"grid_observations":20,"iv":0.321661137515266,"mad":0.0030403517066355384,"median":0.20568306197994618,"node":"put25","tenor_days":30},"percentile":0.9,"unit":"稳健标准差","valid_grid_nodes":6,"value":25.729306277206017},"rr25_change":{"baseline_count":20,"direction":"put_wing","level":1,"location":{"call_contracts":["SIM261213C3210"],"call_iv":0.20123253819497305,"current_rr25":-0.12042859932029293,"previous_call_contracts":["SIM261212C3210"],"previous_call_iv":0.19998694667435415,"previous_day":"2026-11-12","previous_put_contracts":["SIM261212P2760"],"previous_put_iv":0.20154085885419776,"previous_rr25":-0.0015539121798436029,"put_contracts":["SIM261213P2760"],"put_iv":0.321661137515266,"tenor_days":30},"percentile":0.9,"unit":"IV 小数","value":-0.11887468714044933},"term_spread":{"baseline_count":20,"change":-7.441692097229224e-05,"change_baseline_count":20,"change_percentile":0.1,"direction":"slope_fall","inversion_percentile":0.0,"level":0,"location":{"contracts":["SIM261213C3000","SIM261213P3000","SIM270112C3000","SIM270112P3000"],"long_atm_iv":0.20371074628388258,"long_days":60,"short_atm_iv":0.19471407445177874,"short_days":30},"percentile":0.1,"previous_day":"2026-11-12","previous_spread":-0.00892225491113155,"ranking_basis":"change","shape":"upward_term","unit":"IV 小数","value":-0.008996671832103842}},"mode":"comprehensive","model":"T05 固定说明","narrative":"本次按固定规则核对模拟截面，组合敞口和损益使用模拟持仓。","portfolio":{"assumption":"带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）","gamma":19187.988300580324,"limitation":null,"market_source":"simulated","positions":[{"contract_id":"SIM261213C3000","expiry":"2026-12-13","gamma":28000.0,"iv_shock":0.01,"multiplier":10000,"quantity":2,"scenario_pnl":47.45,"strike":3.0,"vega":4745.0},{"contract_id":"SIM261213P2760","expiry":"2026-12-13","gamma":-8812.011699419676,"iv_shock":0.01,"multiplier":10000,"quantity":-1,"scenario_pnl":-21.195855703467092,"strike":2.76,"vega":-2119.585570346709}],"scenario_pnl":26.25414429653291,"source":"simulated","vega":2625.414429653291,"vega_iv_step":1.0},"provider":"确定性 50ETF 教学场景","quality_flags":["missing_concentration"],"rule_version":"50etf-daily-v2","source":"simulated","summary":"关键指标或历史基线不足，正式等级留空。","trace_id":"t05-missing-bd52c5cd1f-07726b0ef9","triggers":[]}
+
+missing 完整原件 var/reports/e5a482a1c8af422ccc1ea0371d0953720394e83703e3615c1fe238d43b1c32f3/report.md SHA256=87cbbc2ba20faf799696e7d4aee032ba9dfa831e519f99c1ae201706200802ab
+# 50ETF 期权风险分析
+
+2026-11-13 · 模拟场景 · 不可评估
+
+关键指标或历史基线不足，正式等级留空。
+
+## 触发依据
+
+触发项：无
+
+- Gamma／Vega 集中度：缺失，等级 缺失，位置 缺失。
+- 局部曲率：0.0734466，等级 3，位置 {"contracts": ["SIM261213P2760", "SIM261213P2910", "SIM261213P3000"], "dte": 30, "expiry": "2026-12-13", "neighbor_estimate": 0.2425007745240183, "side": "P", "signed_residual": 0.07344657508759456, "strike": 2.91, "strikes": [2.76, 2.91, 3.0]}。
+- IV 历史偏离：25.7293，等级 1，位置 {"contracts": ["SIM261213P2760"], "grid_observations": 20, "iv": 0.321661137515266, "mad": 0.0030403517066355384, "median": 0.20568306197994618, "node": "put25", "tenor_days": 30}。
+- RR25 偏斜变化：-0.118875，等级 1，位置 {"call_contracts": ["SIM261213C3210"], "call_iv": 0.20123253819497305, "current_rr25": -0.12042859932029293, "previous_call_contracts": ["SIM261212C3210"], "previous_call_iv": 0.19998694667435415, "previous_day": "2026-11-12", "previous_put_contracts": ["SIM261212P2760"], "previous_put_iv": 0.20154085885419776, "previous_rr25": -0.0015539121798436029, "put_contracts": ["SIM261213P2760"], "put_iv": 0.321661137515266, "tenor_days": 30}。
+- 期限结构：-0.00899667，等级 0，位置 {"contracts": ["SIM261213C3000", "SIM261213P3000", "SIM270112C3000", "SIM270112P3000"], "long_atm_iv": 0.20371074628388258, "long_days": 60, "short_atm_iv": 0.19471407445177874, "short_days": 30}。
+
+## 案例检索
+
+缺少正式等级。
+
+## 模拟持仓及情景损益
+
+带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）
+组合 Gamma：19188。组合 Vega：2625.41。
+一阶情景损益（元）：26.2541。
+- 合约 SIM261213C3000，模拟持仓 2 张，IV 冲击 0.01，情景损益 47.45 元。
+- 合约 SIM261213P2760，模拟持仓 -1 张，IV 冲击 0.01，情景损益 -21.1959 元。
+
+## 模型解释
+
+本次按固定规则核对模拟截面，组合敞口和损益使用模拟持仓。
+
+## 数据与追溯
+
+质量标记：missing_concentration
+数据来源：确定性 50ETF 教学场景
+规则版本：50etf-daily-v2
+模型：T05 固定说明
+任务编号：t05-missing-bd52c5cd1f-07726b0ef9
+输入快照：mkt-simulated-20261113-778533c45a88fdf02d8f224125d271e3ab1bcab9329e47272e6121bd52c5cd1f
+计算证据：1094f26437f51b677ad3604618cca07821558cfaf7837e8276f0c1e22ec81dfd
+
+
+源码与核验文件 SHA256：{"var\\checks\\prepare_t05_v2.py":"836e9ff8ec9bcc096ff31bec814f03d59a2dae163de76216b354b2aa797ccee5","riskapp\\business_tools.py":"06d2b254f913fe71f9edcb5135a5cd566b41da48f6bd7b24d0e0d60f0aa56cf7","riskapp\\contracts.py":"ba41686801e6bf4793816dd32bac8fc07a97c4fb9f800d4a851f0ae71b7b96ec","riskapp\\market.py":"c2aeda1dd13b4194ac63560603be0ec51cbc0e6ced7f475033568f20c7d28f07","riskapp\\quant.py":"56e99199ad2a575d8e3b02cc6b9c61058a124f5ee25ee6e4d54f80783fce3947","riskapp\\risk_archive.py":"e50fbb9b2c3a17a8f83b7f03b579b5d3f9fbd41653bbebb9734cd76c14be8c72","riskapp\\scenarios.py":"5fd3592720fe0bf27fce2571e98dd0efa40e54a94ee2ff276e04358388ec957b","riskapp\\service_plugins.py":"cf1dedbaefd9aaa30a427c90c37d7e317ffa3c7533d484934e20024a51b3653c","tests\\test_cases_report.py":"710aee5336f66aa3e993020e550ea6b97451a94c03b22c5d4bfdc976844bf2c6","tests\\test_contracts.py":"4620a26fbd10f19ce5810470f3d5d4362a9f9c1685bdba5ad05992a76a08fea7","tests\\test_coverage.py":"2ed5e3dbd8bc82519367abb36daab1c51ca4fc199a009a8b06827f08a1093969","tests\\test_executor.py":"4d2ef6339663b67dd56ee842ecb638966d54f4cf4c4ad844c0e2db984299a0ab","tests\\test_market.py":"e5944f397aae7f75810a10b68e247663aa4697511e4fed0a1bc2edacb3a9e7dc","tests\\test_model_plan.py":"e8d46fb9cbd0967136cf00371799c0ab782b6f6623b3e9cb6a34681783e7c1b0","tests\\test_quant.py":"813b609bafbe00a6752d25ab1d8bc1f988ec3543f140411d1e7fcf904c67ccd1","tools\\check_case_order.py":"e00893c72edf9095385a3703c3c23a12b64f6657634ecd97b10c753926142f9e","tools\\check_t05.py":"fd600d747d2102c791097f466217ccb4d9fc7116a1e867eae89ee00c522cea79","var\\checks\\t05_excerpt.py":"b2b5390d193c3ce546691f8401397812b783fcff652ee4f9d614e2bf0988cc18","var\\T05_实测摘要.json":"2fa74a59073b9532ac71ca5b614cf9c660ada54506556adcd560ae0c3bc03995"}
+
+以下抽取本版 tools\check_t05.py 的可执行断言：
+
+"""复跑七个固定模拟场景，保存工具输入、输出摘要和同源归档证据。"""
+import hashlib
+import json
+import math
+from datetime import date, timedelta
+from pathlib import Path
+
+from riskapp.business_tools import assess_market, get_iv_surface, history_for, save_report, search_cases
+from riskapp.contracts import ToolRequest
+from riskapp.gateway_types import GatewayError
+from riskapp.market import load_snapshot
+from riskapp.quant import assess
+from riskapp.risk_archive import FEATURE_NAMES, assessment_for, canonical, data_root, display
+from riskapp.scenarios import prepare_scenarios
+
+
+SCENARIOS = {
+    "normal": (0, []),
+    "left": (3, ["curvature"]),
+    "term": (2, ["iv_deviation", "term_spread"]),
+    "right": (3, ["rr25_change"]),
+    "missing": (None, []),
+    "kink": (3, ["curvature"]),
+    "concentrated": (3, ["concentration"]),
+}
+
+
+def request(snap, trace, tool, arguments=None):
+    return ToolRequest(trace_id=trace, as_of=snap["as_of"], source=snap["source"],
+                       data_id=snap["data_id"], tool=tool, arguments=arguments or {})
+
+
+def observed_nodes(snap):
+    """本批固定截面恰好含 30D、60D 和 ±0.25 Delta，可直接从原记录核对。"""
+    day = date.fromisoformat(snap["as_of"])
+    def nodes(tenor, predicate):
+        return [r for r in snap["rows"] if r["expiry"] == (day + timedelta(days=tenor)).isoformat()
+                and predicate(r)]
+    wings = {}
+    for side, target in (("C", .25), ("P", -.25)):
+        row, = nodes(30, lambda r: r["side"] == side and r["delta"] == target)
+        wings[side] = {k: row[k] for k in ("contract_id", "expiry", "side", "delta", "iv")}
+    atms = {}
+    for tenor in (30, 60):
+        rows = nodes(tenor, lambda r: r["strike"] == snap["spot"])
+        assert {r["side"] for r in rows} == {"C", "P"} and len(rows) == 2
+        atms[tenor] = sum(r["iv"] for r in rows) / 2
+    return {"as_of": snap["as_of"], "wings": wings, "atm_30": atms[30], "atm_60": atms[60],
+            "rr25": wings["C"]["iv"] - wings["P"]["iv"], "spread": atms[30] - atms[60]}
+
+
+def check_formulas(snap, risk, record):
+    features = risk["features"]
+    assert set(features) == set(FEATURE_NAMES)
+    iv, rr, term, curve, concentration = (features[k] for k in FEATURE_NAMES)
+    loc = iv["location"]
+    assert math.isclose(iv["value"], (loc["iv"] - loc["median"]) / (1.4826 * loc["mad"]))
+    loc = rr["location"]
+    previous_day = date.fromisoformat(snap["as_of"]) - timedelta(days=1)
+    while previous_day.weekday() >= 5:
+        previous_day -= timedelta(days=1)
+    assert loc["previous_day"] == previous_day.isoformat()
+    old = observed_nodes(load_snapshot(record["history_ids"][-1]))
+    new = observed_nodes(snap)
+    assert loc["tenor_days"] == 30 and loc["previous_day"] == old["as_of"]
+    for side, tag in (("C", "call"), ("P", "put")):
+        for prefix, obs in (("", new), ("previous_", old)):
+            row = obs["wings"][side]
+            assert [row["contract_id"]] == loc[prefix + tag + "_contracts"]
+            assert row["iv"] == loc[prefix + tag + "_iv"]
+    assert math.isclose(rr["value"], new["rr25"] - old["rr25"])
+    loc = term["location"]
+    assert (loc["short_days"], loc["long_days"]) == (30, 60)
+    assert loc["short_atm_iv"] == new["atm_30"] and loc["long_atm_iv"] == new["atm_60"]
+    assert math.isclose(term["value"], new["spread"])
+    assert term["previous_day"] == old["as_of"] and math.isclose(term["previous_spread"], old["spread"])
+    assert math.isclose(term["change"], new["spread"] - old["spread"])
+    old_terms = [e["features"]["term_spread"] for e in record["history_events"][-risk["calibration"]["window"]:]]
+    def strict_fraction(samples, target):
+        samples = [v for v in samples if v is not None]
+        return sum(v < target and not math.isclose(v, target, rel_tol=1e-9, abs_tol=1e-10) for v in samples) / len(samples)
+    inversion = strict_fraction([t["value"] for t in old_terms], new["spread"]) if new["spread"] > 0 else 0.
+    change = strict_fraction([abs(t["change"]) for t in old_terms if t["change"] is not None], abs(term["change"]))
+    assert (term["inversion_percentile"], term["change_percentile"], term["percentile"]) == (inversion, change, max(inversion, change))
+    assert term["shape"] == ("inverted" if new["spread"] > 0 else "upward_term")
+    assert term["ranking_basis"] == ("change" if change > inversion else "spread")
+    expected_dir = ("slope_rise" if term["change"] > 0 else "slope_fall") if change > inversion else term["shape"]
+    assert term["direction"] == expected_dir
+    by_contract = {r["contract_id"]: r for r in snap["rows"]}
+    loc = curve["location"]
+    first, mid, last = (by_contract[c] for c in loc["contracts"])
+    weight = (mid["strike"] - first["strike"]) / (last["strike"] - first["strike"])
+    estimate = (1 - weight) * first["iv"] + weight * last["iv"]
+    assert math.isclose(curve["value"], abs(mid["iv"] - estimate), abs_tol=1e-12)
+    if concentration["value"] is not None:
+        loc = concentration["location"]
+        greek = loc["greek"]
+        exposures = {cid: r["open_interest"] * r["multiplier"] * abs(r[greek])
+                     for cid, r in by_contract.items()}
+        assert math.isclose(concentration["value"],
+                            sum(exposures[c] for c in loc["contracts"]) / sum(exposures.values()))
+    cuts = risk["calibration"]["percentiles"]
+    for feature in features.values():
+        rank = feature["percentile"]
+        assert feature["level"] == (sum(rank >= threshold for threshold in cuts) if rank is not None else None)
+    return {"curvature_strikes": [row["strike"] for row in (first, mid, last)],
+            "curvature_iv": [row["iv"] for row in (first, mid, last)],
+            "neighbor_estimate": estimate, "calibration_thresholds": cuts,
+            "rr_and_term_evidence": {"current": new, "previous": old, "rr25_change": rr["value"],
+                                    "term_spread_change": term["change"], "inversion_rank": inversion,
+                                    "change_rank": change, "shape": term["shape"], "rank_basis": term["ranking_basis"],
+                                    "rank_direction": term["direction"], "term_level": term["level"],
+                                    "previous_20_term_spread": [v["value"] for v in old_terms],
+                                    "previous_20_term_change": [v["change"] for v in old_terms]}}
+
+
+def check_case_rules():
+    days = ["2026-01-" + day for day in ("05", "06", "07", "08", "09", "12", "13", "14", "15", "16", "19", "20")]
+
+    def event(date, percentile, name="rr25_change", direction="put_wing", level=2):
+        return {"as_of": date, "data_id": "fixture-" + date, "alert_level": level,
+                "triggers": [name], "features": {name: {"value": -.10, "direction": direction,
+                                                         "percentile": percentile, "location": "30D"}}}
+
+    risk = event(days[-2], .95)
+    history = [event(days[0], .75), event(days[1], .94), event(days[2], .95, direction="call_wing"),
+               event(days[3], .90), event(days[4], .95, name="curvature"), event(days[5], .91),
+               event(days[6], .95, level=0), event(days[8], .71), risk, event(days[-1], .95)]
+    from riskapp.risk_archive import similar_cases
+    matches = similar_cases(risk, history, days)
+    assert [m["as_of"] for m in matches] == [days[1], days[5], days[3]]
+    assert (matches[0]["start"], matches[0]["end"]) == (days[0], days[1])
+    assert all(not similar_cases({**risk, "alert_level": grade}, history, days) for grade in (0, None))
+    return {"reference": risk, "history": history, "trading_days": days, "matches": matches}
+
+
+def check_holdings(snap, risk):
+    modified = {**snap, "positions": [{**p, "quantity": -p["quantity"]} for p in snap["positions"]]}
+    reversed_risk = assess(modified, history_for(snap))
+    assert all(reversed_risk[key] == risk[key] for key in ("alert_level", "features", "triggers"))
+    portfolio = risk["portfolio"]
+    assert len(portfolio["positions"]) == 2 and portfolio["source"] == "simulated"
+    by_contract = {r["contract_id"]: r for r in snap["rows"]}
+    assert portfolio["vega_iv_step"] == 1. and snap["vega_unit"] == "per_iv_decimal"
+    day = date.fromisoformat(snap["as_of"])
+    bounds = {}
+    for row in by_contract.values():
+        days = (date.fromisoformat(row["expiry"]) - day).days
+        upper = snap["spot"] * math.sqrt(days / 365) / math.sqrt(2 * math.pi)
+        assert 0 < row["vega"] <= upper
+        bounds[days] = {"per_unit_upper": upper,
+                        "max_fixture_vega": max(row["vega"], bounds.get(days, {}).get("max_fixture_vega", 0))}
+    leg_bounds = []
+    for p in portfolio["positions"]:
+        days = (date.fromisoformat(p["expiry"]) - day).days
+        cap = abs(p["quantity"] * p["multiplier"] * p["iv_shock"]) * bounds[days]["per_unit_upper"]
+        assert abs(p["scenario_pnl"]) <= cap
+        leg_bounds.append({"contract_id": p["contract_id"], "raw_vega": by_contract[p["contract_id"]]["vega"],
+                           "pnl": p["scenario_pnl"], "upper_absolute_pnl": cap,
+                           "notional": abs(p["quantity"]) * p["multiplier"] * snap["spot"]})
+    expected = sum(p["quantity"] * by_contract[p["contract_id"]]["multiplier"]
+                   * by_contract[p["contract_id"]]["vega"] * p["iv_shock"] / portfolio["vega_iv_step"]
+                   for p in portfolio["positions"])
+    assert math.isclose(portfolio["scenario_pnl"], expected)
+    for key in ("scenario_pnl", "gamma", "vega"):
+        assert math.isclose(reversed_risk["portfolio"][key], -portfolio[key])
+    return {"base": portfolio, "sign_reversed": reversed_risk["portfolio"],
+            "original_level": risk["alert_level"], "reversed_level": reversed_risk["alert_level"],
+            "triggers_after_reversal": reversed_risk["triggers"], "market_features_equal": True,
+            "vega_unit": snap["units"]["vega"], "all_contracts_checked": len(by_contract),
+            "per_tenor_bounds": bounds, "per_leg_nominal_checks": leg_bounds}
+
+
+def run_scenario(name, ref, version):
+    snap = load_snapshot(ref)
+    trace = f"t05-{name}-{ref[-10:]}-{version[:10]}"
+    def req(tool, arguments=None):
+        return request(snap, trace, tool, arguments)
+    market = get_iv_surface(req("market__get_iv_surface"))
+    assert market.data_id == ref and market.payload["row_count"] == len(snap["rows"])
+    risk_req = req("risk__assess_market", {"mode": "comprehensive"})
+    risk = assess_market(risk_req).payload
+    assert assess_market(risk_req).payload == risk
+    assert (risk["alert_level"], risk["triggers"]) == SCENARIOS[name]
+    fs = risk["features"]
+    if name in {"left", "right"}:
+        assert fs["rr25_change"]["direction"] == {"left": "put_wing", "right": "call_wing"}[name]
+    if name == "missing":
+        assert fs["concentration"]["value"] is None and fs["concentration"]["level"] is None
+        assert sum(f["value"] is not None for f in fs.values()) == 4 and "missing_concentration" in risk["quality_flags"]
+        assert fs["curvature"]["level"] == 3 and fs["rr25_change"]["level"] > 0
+    record = assessment_for(risk_req, risk)
+    assert risk["baseline"]["end"] < snap["as_of"] and all(d < snap["as_of"] for d in record["history_days"])
+    assert all(e["baseline"]["end"] is None or e["baseline"]["end"] < e["as_of"] for e in record["history_events"])
+    formulas = check_formulas(snap, risk, record)
+    matches = []
+    if risk["alert_level"]:
+        matches = search_cases(req("case__search_cases", {"risk": risk})).payload["matches"]
+        assert len(matches) <= 3 and [m["distance"] for m in matches] == sorted(m["distance"] for m in matches)
+        for i, match in enumerate(matches):
+            indicator = match["indicator"]
+            assert match["start"] <= match["as_of"] <= match["end"] < snap["as_of"]
+            assert indicator in risk["triggers"] and match["direction"] == fs[indicator]["direction"]
+            assert math.isclose(match["distance"], abs(match["percentile"] - fs[indicator]["percentile"]))
+            assert all(match["end"] < other["start"] or match["start"] > other["end"] for other in matches[:i])
+        status = "matched" if matches else "no_match"
+    else:
+        status = "no_alert" if risk["alert_level"] == 0 else "unevaluable"
+    args = {"risk": risk, "case": {"status": status, "matches": matches}, "model": "T05 固定说明",
+            "narrative": "本次按固定规则核对模拟截面，组合敞口和损益使用模拟持仓。"}
+    report_req = req("report__save_report", args)
+    archived = save_report(report_req).payload
+    assert save_report(report_req).payload == archived
+    path = data_root() / archived["report_path"]
+    md = path.with_suffix(".md").read_text(encoding="utf-8")
+    doc = json.loads(path.read_bytes())
+    assert doc == archived["report"] and all(doc[k] == risk[k] for k in ("trace_id", "data_id", "source", "as_of", "features", "alert_level", "triggers", "evidence_ref"))
+    level = "不可评估" if doc["alert_level"] is None else f'{doc["alert_level"]} 级'
+    title = f'{doc["as_of"]} · 模拟场景 · {level}'
+    triggers = "触发项：" + ("、".join(FEATURE_NAMES[k] for k in doc["triggers"]) or "无")
+    assert all(item in md.splitlines() for item in [title, triggers, "## 模拟持仓及情景损益"])
+    assert all(f'{FEATURE_NAMES[k]}：{display(f["value"])}，等级 {display(f["level"])}' in md for k, f in fs.items())
+    try:
+        save_report(req("report__save_report", {**args, "narrative": "另一份冲突说明"}))
+    except GatewayError as exc:
+        conflict = str(exc)
+    else:
+        raise AssertionError("同任务冲突归档未被拒绝")
+    result = {"trace_id": trace, "data_id": ref, "as_of": snap["as_of"], "source": snap["source"],
+              "row_count": len(snap["rows"]), "evidence_ref": risk["evidence_ref"],
+              "identical_replay": True, "alert_level": risk["alert_level"], "triggers": risk["triggers"],
+              "features": fs, "quality_flags": risk["quality_flags"], "baseline": risk["baseline"],
+              "history_first": record["history_days"][0], "history_last": record["history_days"][-1],
+              "history_count": len(record["history_ids"]), "last_historical_event": record["history_events"][-1],
+              "history_refs_sha256": hashlib.sha256(canonical(record["history_ids"])).hexdigest(),
+              "calibration": risk["calibration"], "rule_version": risk["rule_version"],
+              "formula_checks": formulas, "case_status": status, "case_matches": matches,
+              "report_json": archived["report_path"], "report_md": path.with_suffix(".md").relative_to(data_root()).as_posix(),
+              "report_json_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+              "report_md_sha256": hashlib.sha256(path.with_suffix(".md").read_bytes()).hexdigest(),
+              "report_markdown_grade_and_triggers": [title, triggers], "report_replay_equal": True,
+              "report_conflict": conflict}
+    if name == "left":
+        result["holdings_comparison"] = check_holdings(snap, risk)
+    return result
+
+
+def main():
+    refs = prepare_scenarios()
+    package = Path(__file__).resolve().parents[1]
+    sources = ["riskapp/scenarios.py", "riskapp/quant.py", "riskapp/business_tools.py",
+               "riskapp/risk_archive.py", "tools/check_t05.py"]
+    source_digests = {p: hashlib.sha256((package / p).read_bytes()).hexdigest() for p in sources}
+    version = hashlib.sha256(canonical(source_digests)).hexdigest()
+    evidence = {"source_sha256": source_digests, "case_rule_control": check_case_rules(),
+                "scenarios": {name: run_scenario(name, refs[name], version) for name in SCENARIOS}}
+    destination = data_root() / "T05_实测摘要.json"
+    destination.write_text(json.dumps(evidence, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    for name, row in evidence["scenarios"].items():
+        print(f'{name:12} level={row["alert_level"]} triggers={row["triggers"]} case={row["case_status"]} matched={len(row["case_matches"])}')
+    print(destination)
+
+
+if __name__ == "__main__":
+    main()
+
+
+以下抽取本版 tests\test_cases_report.py 的可执行断言：
+
+def test_cases_filter_merge_rank_and_cap(self):
+        result = check_case_rules()
+        self.assertEqual([r["as_of"] for r in result["matches"]],
+                         ["2026-01-06", "2026-01-12", "2026-01-08"])
+        self.assertTrue(all(c["direction"] == "put_wing" for c in result["matches"]))
+
+def test_case_ties_multiple_triggers_weekend_merge_and_cap(self):
+        evidence = check_case_order()
+        self.assertTrue(evidence["same_after_reordering"])
+
+以下抽取本版 tests\test_quant.py 的可执行断言：
+
+def test_wing_mirrors_and_all_tied_triggers(self):
+        for side, delta, direction in (("P", -.25, "put_wing"), ("C", .25, "call_wing")):
+            s = copy.deepcopy(self.today)
+            for row in s["rows"]:
+                if row["side"] == side and row["delta"] == delta:
+                    row["iv"] += .10
+            out = assess(s, self.history)
+            rr = out["features"]["rr25_change"]
+            self.assertEqual((out["alert_level"], rr["level"], rr["direction"]), (3, 3, direction))
+            self.assertAlmostEqual(abs(rr["value"]), .10)
+            self.assertIn("iv_deviation", out["triggers"])
+            self.assertIn("rr25_change", out["triggers"])
+            self.assertLess(out["baseline"]["end"], s["as_of"])
+
+def test_missing_core_no_fake_grade_and_no_lookahead(self):
+        s = copy.deepcopy(self.today)
+        del s["rows"][0]["open_interest"]
+        clean = assess(s, self.history)
+        future = dict(s, as_of="2026-12-31")
+        mixed = assess(s, [future, *self.history, *self.history, self.today,
+                           dict(self.history[-1], source="real")])
+        self.assertEqual(clean, mixed)
+        self.assertIsNone(clean["alert_level"])
+        self.assertIsNone(clean["features"]["concentration"]["value"])
+        self.assertIsNotNone(clean["features"]["rr25_change"]["value"])
+        real = dict(s, source="real", units={"vega": "接口单位待核验"})
+        self.assertIsNone(assess(real, [])["portfolio"]["scenario_pnl"])
+
+def test_mad_zero_gap_and_sparse_grid(self):
+        s = copy.deepcopy(self.today)
+        hist = copy.deepcopy(self.history)
+        for d in hist + [s]:
+            for row in d["rows"]:
+                row["iv"] = .2
+        out = assess(s, hist)
+        self.assertIsNone(out["features"]["iv_deviation"]["value"])
+        self.assertEqual(out["features"]["term_spread"]["level"], 0)
+        self.assertIsNone(out["alert_level"])
+        self.assertEqual(out["triggers"], [])
+        self.assertIn("missing_iv_deviation", out["quality_flags"])
+        gap = assess(self.today, self.history[:-1])
+        self.assertIsNone(gap["features"]["rr25_change"]["value"])
+        self.assertIsNotNone(gap["features"]["term_spread"]["value"])
+        self.assertIsNone(gap["features"]["term_spread"]["change"])
+        self.assertIsNone(gap["features"]["term_spread"]["previous_day"])
+        self.assertIsNone(gap["alert_level"])
+        self.assertEqual(gap["triggers"], [])
+        self.assertIn("missing_rr25_change", gap["quality_flags"])
+        s["rows"] = [r for r in s["rows"] if r["side"] == "C"]
+        sparse = assess(s, hist)
+        self.assertIsNone(sparse["features"]["rr25_change"]["value"])
+        self.assertIsNone(sparse["features"]["term_spread"]["value"])
+        self.assertIsNone(sparse["alert_level"])
+        self.assertEqual(sparse["triggers"], [])
+        for flag in ("missing_rr25_change", "missing_term_spread"):
+            self.assertIn(flag, sparse["quality_flags"])
+
+def test_one_missing_metric_masks_three_level_wing(self):
+        s = copy.deepcopy(self.today)
+        for row in s["rows"]:
+            if row["side"] == "C" and row["delta"] == .25:
+                row["iv"] += .1
+        s["rows"][0]["open_interest"] = None
+        out = assess(s, self.history)
+        self.assertEqual(out["features"]["rr25_change"]["level"], 3)
+        self.assertIsNone(out["features"]["concentration"]["level"])
+        self.assertIsNone(out["alert_level"])
+        self.assertEqual(out["triggers"], [])
+        self.assertEqual(out["quality_flags"], ["missing_concentration"])
+
+可选项处理：记录 20 日历史秩的离散性。模拟基线用工作日序列，真实市场用已归档 AKShare 交易日历。T05只核验金融工具，实际网页链路另在 T07。

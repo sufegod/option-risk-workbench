@@ -1,0 +1,260 @@
+任务 T03｜统一 MCP Gateway｜T03 v1，请按本任务要求逐项引用证据给出总体及逐项“通过／须整改／待补证”，区分阻断与可选优化。项目 T01 已通过。此处只验证进程、协议、权限、追踪，不申报 T02/T05/T07 真实金融功能。测试使用明确标记的模拟联调工具，工具内部实取进程 PID。
+判据：Gateway、Market、Risk、Case、Report 独立本地进程；按 YAML 发现/刷新目录及前缀转发；以服务凭证通过 Streamable HTTP 调用实际下游，拒绝无效凭证和白名单外工具；用 SQLite 同一 trace_id 还原 tasks/trace_events。配置、前后目录、允许与拒绝结果及实证如下。
+复现：项目根目录 uv sync --locked --python 3.11；uv run --frozen python tools/check_t03.py。日常启动 uv run --frozen python run_stack.py。测试在隔离端口及数据库启动五个真实进程，不依赖云端密钥。后端临时生成本次服务密钥，材料未包含密钥和任何鉴权请求头。
+实际执行 tools/check_t03.py 退出 0，输出“通过：真实进程 5，目录与刷新、两次跨服务转发、两类鉴权拒绝、SQLite 两表追踪。” 原始产物 var/checks/t03-c3650b413aa641aab777febe3519373b/{result.json,stack.log,gateway.yaml,tasks.sqlite3}。下面 records 按 event_id 从真实 SQLite SELECT 读出。
+代码与协议要点：子服务和网关使用 mcp.server.Server；StreamableHTTPSessionManager(stateless=True,json_response=True) 对每个进程暴露 /mcp。ClientSession 经 streamable_http_client.initialize、tools/list（含分页）和 tools/call。网关从四套服务返回的工具定义构建内存别名，例 market__inspect_service -> market / inspect_service；在 tools/list、tools/call 两处依据同一 YAML 白名单，直接输入未允许工具名会拒绝。每次刷新重读 YAML 并原子替换目录。刷新管理入口 POST /admin/refresh 与 /mcp 同验服务凭证。HTTP 中间件用 compare_digest 校验后端凭证；所有服务器绑定 127.0.0.1；模型服务凭证无需传入业务工具请求。
+结果阅读：processes 是 5 个启动句柄 PID；Windows 虚拟环境启动器与实际 Python 子进程 PID 可能不同，因此 uvicorn_pids 另外列出五个实际应用服务进程号。两次成功调用分别对照直接请求下游同一工具并断言逐字段相同（包括 raw tool 名 inspect_service、业务服务名和真实 PID），两个结果也对应 stack.log 实际 Uvicorn PIDs。两次 HTTP 401 分别使用无凭证与错误凭证调用 MCP，错误信息相同且均入库。已发现的 case__inspect_service 被白名单拒绝，下游未返回结果。目录刷新先禁用 risk 并验证列表中移除，再恢复并验证重现。任务表状态 completed 是测试脚本运行状态，本次任务验收结论由您给出。
+实际运行结果（仅含本地测试地址和模拟结果）：
+{
+  "trace_id": "t03-c3650b413aa641aab777febe3519373b",
+  "sdk": "1.30.0",
+  "source": "simulated",
+  "config": {
+    "services": {
+      "market": {
+        "url": "http://127.0.0.1:63797/mcp",
+        "timeout": 10
+      },
+      "risk": {
+        "url": "http://127.0.0.1:63798/mcp",
+        "timeout": 30,
+        "enabled": true
+      },
+      "case": {
+        "url": "http://127.0.0.1:63799/mcp",
+        "timeout": 10
+      },
+      "report": {
+        "url": "http://127.0.0.1:63800/mcp",
+        "timeout": 15
+      }
+    },
+    "allowlist": [
+      "market__inspect_service",
+      "risk__inspect_service"
+    ]
+  },
+  "commands": [
+    "uv run --frozen python tools/check_t03.py"
+  ],
+  "processes": {
+    "case": 21892,
+    "market": 35068,
+    "report": 5136,
+    "risk": 11900,
+    "gateway": 30044
+  },
+  "startup_directory": [
+    "market__inspect_service",
+    "risk__inspect_service"
+  ],
+  "discovery": {
+    "services": {
+      "risk": {
+        "status": "online",
+        "tool_count": 1
+      },
+      "case": {
+        "status": "online",
+        "tool_count": 1
+      },
+      "report": {
+        "status": "online",
+        "tool_count": 1
+      },
+      "market": {
+        "status": "online",
+        "tool_count": 1
+      }
+    },
+    "tools": [
+      "market__inspect_service",
+      "risk__inspect_service"
+    ]
+  },
+  "allowed_calls": [
+    {
+      "trace_id": "t03-c3650b413aa641aab777febe3519373b",
+      "tool": "market__inspect_service",
+      "as_of": "2026-11-13",
+      "source": "simulated",
+      "data_id": "t03-market-process-8384",
+      "summary": "已到达 market 独立进程。模拟联调样例。",
+      "alert_level": null,
+      "quality_flags": [],
+      "payload": {
+        "service": "market",
+        "pid": 8384,
+        "local_tool": "inspect_service"
+      }
+    },
+    {
+      "trace_id": "t03-c3650b413aa641aab777febe3519373b",
+      "tool": "risk__inspect_service",
+      "as_of": "2026-11-13",
+      "source": "simulated",
+      "data_id": "t03-risk-process-4744",
+      "summary": "已到达 risk 独立进程。模拟联调样例。",
+      "alert_level": null,
+      "quality_flags": [],
+      "payload": {
+        "service": "risk",
+        "pid": 4744,
+        "local_tool": "inspect_service"
+      }
+    }
+  ],
+  "direct_comparison": "两个返回均与直接请求相同下游工具的结果完全一致。",
+  "denied_tool": "工具不在白名单",
+  "missing_key": {
+    "status": 401,
+    "body": {
+      "error": "invalid_service_key"
+    }
+  },
+  "invalid_key": {
+    "status": 401,
+    "body": {
+      "error": "invalid_service_key"
+    }
+  },
+  "disabled_then_restored": [
+    {
+      "services": {
+        "risk": {
+          "status": "disabled",
+          "tool_count": 0
+        },
+        "case": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "market": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "report": {
+          "status": "online",
+          "tool_count": 1
+        }
+      },
+      "tools": [
+        "market__inspect_service"
+      ]
+    },
+    {
+      "services": {
+        "risk": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "market": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "case": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "report": {
+          "status": "online",
+          "tool_count": 1
+        }
+      },
+      "tools": [
+        "market__inspect_service",
+        "risk__inspect_service"
+      ]
+    }
+  ],
+  "tasks": {
+    "trace_id": "t03-c3650b413aa641aab777febe3519373b",
+    "inputs": {
+      "test": "T03",
+      "source": "simulated"
+    },
+    "model": null,
+    "plan": null,
+    "status": "completed",
+    "result": null,
+    "report_path": null,
+    "elapsed_ms": null,
+    "tokens": null,
+    "created_at": "2026-12-11T09:59:39.078+00:00",
+    "updated_at": "2026-12-11T09:59:45.810+00:00"
+  },
+  "trace_events": [
+    {
+      "event_id": 1,
+      "trace_id": "t03-c3650b413aa641aab777febe3519373b",
+      "event_type": "tool",
+      "status": "ok",
+      "step_index": null,
+      "service": "market",
+      "tool": "market__inspect_service",
+      "data_id": "t03-market-process-8384",
+      "summary": "已到达 market 独立进程。模拟联调样例。",
+      "elapsed_ms": 78,
+      "created_at": "2026-12-11T09:59:44.807+00:00"
+    },
+    {
+      "event_id": 2,
+      "trace_id": "t03-c3650b413aa641aab777febe3519373b",
+      "event_type": "tool",
+      "status": "ok",
+      "step_index": null,
+      "service": "risk",
+      "tool": "risk__inspect_service",
+      "data_id": "t03-risk-process-4744",
+      "summary": "已到达 risk 独立进程。模拟联调样例。",
+      "elapsed_ms": 79,
+      "created_at": "2026-12-11T09:59:45.044+00:00"
+    },
+    {
+      "event_id": 3,
+      "trace_id": "t03-c3650b413aa641aab777febe3519373b",
+      "event_type": "tool",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": "case__inspect_service",
+      "data_id": null,
+      "summary": "工具不在白名单",
+      "elapsed_ms": null,
+      "created_at": "2026-12-11T09:59:45.234+00:00"
+    },
+    {
+      "event_id": 4,
+      "trace_id": "t03-c3650b413aa641aab777febe3519373b",
+      "event_type": "auth",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": null,
+      "data_id": null,
+      "summary": "服务凭证无效",
+      "elapsed_ms": null,
+      "created_at": "2026-12-11T09:59:45.294+00:00"
+    },
+    {
+      "event_id": 5,
+      "trace_id": "t03-c3650b413aa641aab777febe3519373b",
+      "event_type": "auth",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": null,
+      "data_id": null,
+      "summary": "服务凭证无效",
+      "elapsed_ms": null,
+      "created_at": "2026-12-11T09:59:45.318+00:00"
+    }
+  ],
+  "uvicorn_pids": [
+    "8384",
+    "13264",
+    "4744",
+    "23584",
+    "8104"
+  ]
+}

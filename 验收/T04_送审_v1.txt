@@ -1,0 +1,157 @@
+T04 候选模型接入独立送审 v1
+
+裁决目标：至少一家候选模型在 OpenAI Agents SDK 中读取业务工具目录并真实返回有序计划，能解析并验证工具名及参数。请按证据裁决“通过／须整改／待补证”，区分阻断项与可选建议。GPT、DeepSeek、Kimi 的正式对照另属 T09。此任务不把样例目录当作已运行的业务工具。
+
+实际环境 Windows、项目 .venv、openai-agents 0.27.0。模块 riskapp/models.py 固定官方 HTTPS 端点，从环境或项目 .env 取得凭证。测试仅输出型号、端点、状态、最终计划、用量与耗时。
+
+适配摘录：async with AsyncOpenAI(base_url=endpoint, api_key=key, timeout=60.0, max_retries=0) as client；Agent(..., model=OpenAIChatCompletionsModel(model, client), model_settings=settings)；await Runner.run(agent, json.dumps(payload, ensure_ascii=False), max_turns=1, run_config=RunConfig(tracing_disabled=True, trace_include_sensitive_data=False))。原始结果只保留 final_output，raw_usage 取接口实际返回的 prompt_tokens/completion_tokens/total_tokens，字段缺失会记录 null。
+
+端点与模型选择：凭证仅向本厂商官方端点提交。独立探测 https://api.deepseek.com/models 返回 deepseek-flash、deepseek-v4-pro；https://api.moonshot.cn/v1/models 返回 kimi-k3.1-pro、kimi-k3、kimi-k3.1-pro-highspeed。可通过环境变量覆盖所选型号。
+
+复现：uv run --frozen python tools/check_t04.py（未配置密钥的厂商标记 unconfigured）。以下是 2026-12-11 实测摘录，原始完整 JSON 去除空白重排。测试脚本并发分别调用两家官方 API，对每家独立检查：工具出现顺序、2026-11-13 日期、三项 always 与案例 on_alert。原计划 JSON 字符串和解析后的步骤均列出。
+
+{
+  "sdk_version": "0.27.0",
+  "goal": "分析 2026-11-13 上交所 50ETF 期权。读取曲面后计算市场等级，有预警时检索可比历史事件，最后生成中文报告。",
+  "catalog": [
+    {
+      "name": "market__get_iv_surface",
+      "description": "按交易日读本地 50ETF 曲面",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "risk__assess_market",
+      "description": "基于前序曲面计算市场等级；快照由执行器注入",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "case__search_cases",
+      "description": "根据前序触发项检索案例，仅当市场有预警时运行",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "report__save_report",
+      "description": "依据前面步骤归档同源报告，作为最后一步",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ],
+  "providers": [
+    {
+      "provider": "deepseek",
+      "configured": true,
+      "model": "deepseek-flash",
+      "endpoint": "https://api.deepseek.com",
+      "latency_ms": 2617,
+      "input_tokens": 438,
+      "output_tokens": 89,
+      "total_tokens": 527,
+      "text": "{\"steps\":[{\"tool\":\"market__get_iv_surface\",\"arguments\":{\"date\":\"2026-11-13\"},\"run_if\":\"always\"},{\"tool\":\"risk__assess_market\",\"arguments\":{},\"run_if\":\"always\"},{\"tool\":\"case__search_cases\",\"arguments\":{},\"run_if\":\"on_alert\"},{\"tool\":\"report__save_report\",\"arguments\":{},\"run_if\":\"always\"}]}",
+      "steps": [
+        {
+          "tool": "market__get_iv_surface",
+          "arguments": {
+            "date": "2026-11-13"
+          },
+          "run_if": "always"
+        },
+        {
+          "tool": "risk__assess_market",
+          "arguments": {},
+          "run_if": "always"
+        },
+        {
+          "tool": "case__search_cases",
+          "arguments": {},
+          "run_if": "on_alert"
+        },
+        {
+          "tool": "report__save_report",
+          "arguments": {},
+          "run_if": "always"
+        }
+      ],
+      "outcome": "passed"
+    },
+    {
+      "provider": "kimi",
+      "configured": true,
+      "model": "kimi-k3.1-pro",
+      "endpoint": "https://api.moonshot.cn/v1",
+      "latency_ms": 3590,
+      "input_tokens": 472,
+      "output_tokens": 86,
+      "total_tokens": 558,
+      "text": "{\"steps\":[{\"tool\":\"market__get_iv_surface\",\"arguments\":{\"date\":\"2026-11-13\"},\"run_if\":\"always\"},{\"tool\":\"risk__assess_market\",\"arguments\":{},\"run_if\":\"always\"},{\"tool\":\"case__search_cases\",\"arguments\":{},\"run_if\":\"on_alert\"},{\"tool\":\"report__save_report\",\"arguments\":{},\"run_if\":\"always\"}]}",
+      "steps": [
+        {
+          "tool": "market__get_iv_surface",
+          "arguments": {
+            "date": "2026-11-13"
+          },
+          "run_if": "always"
+        },
+        {
+          "tool": "risk__assess_market",
+          "arguments": {},
+          "run_if": "always"
+        },
+        {
+          "tool": "case__search_cases",
+          "arguments": {},
+          "run_if": "on_alert"
+        },
+        {
+          "tool": "report__save_report",
+          "arguments": {},
+          "run_if": "always"
+        }
+      ],
+      "outcome": "passed"
+    },
+    {
+      "provider": "gpt",
+      "configured": false,
+      "model": "gpt-4.1-mini",
+      "endpoint": "https://api.openai.com/v1",
+      "outcome": "unconfigured"
+    }
+  ]
+}
+
+附加反例验证：uv run --frozen python -m unittest discover -s tests -p test_model_plan.py -v；test_omitted_required_tool、test_unknown_tools_bad_parameters_and_bad_conditions、test_valid_risk_then_conditional_case 均 ok；Ran 3 tests, OK。拒绝目录外工具、有伪造值的 arguments、无在先风险步骤的案例、案例无条件执行、非案例有条件执行，以及缺少必要工具的计划。
+
+额外烟雾测试：独立调用 generate_report_text("deepseek",evidence={"source":"simulated","alert_level":null,"quality_flags":["insufficient_history"],...})，实测 3170 ms/196 tokens。最终文本摘录：“本次评估使用的输入为模拟数据（source 标注为 simulated，模拟标志需保留），正式等级（alert_level）为空，因此无法给出可评估的正式等级”。
+
+GPT 暂缺凭证，配置 OPENAI_API_KEY 及需要时 OPENAI_MODEL 后，运行 uv run --frozen python tools/check_t04.py gpt 即可补试。此次无 GPT 实测结果，不做三家表现排序。
+
+riskapp/models.py SHA256 dbe7216bd8a938bb88105519a2f01989424d06cc1a1995cf82a28cd69e7304aa
+
+tools/check_t04.py SHA256 c58589a4280e95063b215f0a5c988247f4fce680718b98e3978c755eee29ab19
+
+tests/test_model_plan.py SHA256 e8d46fb9cbd0967136cf00371799c0ab782b6f6623b3e9cb6a34681783e7c1b0
+
+var/T04_计划实测.json SHA256 ae3a0e93370faaaf87fde3d2d4736a35a5955155fa61d379963871cb8e38f498

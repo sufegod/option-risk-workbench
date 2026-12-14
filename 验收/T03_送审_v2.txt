@@ -1,0 +1,454 @@
+任务 T03｜版本 v2｜就 v1 待补证及全部 T03 判据复审。请只依据提供的实测，明确业务总裁决（通过／须整改／待补证），区分阻断和可选事项。保留 v1 回执。此处仅模拟业务联调工具，不申报实际金融结果。
+v1：五个独立进程、YAML 发现/路由/刷新、同 trace_id SQLite 双表均获通过。缺下游凭证和管理刷新的负向实证。v2 用下列共享服务凭证中间件实现并进行了全范围实测。
+代码证据（不含密钥）：
+- run_stack.py 确保子服务先于网关启动。当 RISK_SERVICE_KEY 未配置时由 secrets.token_urlsafe(32) 创建该次启停使用的内部凭证。网页使用 GATEWAY_API_KEY 访问网关，不向网页进程传 RISK_SERVICE_KEY；下游业务进程仅获取内部凭证，未传入外层 GATEWAY_API_KEY。网关和业务进程另剥离配置支持的四个云模型密钥环境变量。五个 T03 服务均绑定 127.0.0.1。
+- riskapp/gateway_transport.py：ServiceAuth 在 ASGI 路由前执行 compare_digest(self.expected, supplied.encode("utf-8"))，不匹配即向调用者返回 HTTP 401 {"error":"invalid_service_key"}，不再转交 handler。网关入口挂载在整个应用上，覆盖 /mcp 与 POST /admin/refresh；riskapp/services.py 同样将每一个下游服务的 MCP 应用挂载在 ServiceAuth 内。
+- riskapp/gateway.py：网关将单独配置的下游凭证随 discover() 与 invoke() 提供给 httpx 客户端，凭证从未进入参数、事件或结果。riskapp/gateway_client.py 用官方 SDK streamable_http_client 加 ClientSession.initialize、list_tools、call_tool；server 以 StreamableHTTPSessionManager(stateless=True,json_response=True) 启动。
+- YAML 白名单约束目录与直接调用，刷新重读 YAML 并原子替换内存路由。一个服务禁用后，当前目录和实际调用同时生效。
+方法：项目根目录 uv sync --locked --python 3.11，然后 uv run --frozen python tools/check_t03.py。该脚本启动 Gateway、Market、Risk、Case、Report 五个独立进程并自动关闭，运行控制脚本实际退出 0，生成 var/checks/t03-57f992fa13764455baa2174450041243/result.json、stack.log、gateway.yaml、tasks.sqlite3。进程句柄 PID 与实际 Windows venv 子解释器 PID 均单独列示。
+重点复测：对网关 /mcp、网关 POST /admin/refresh 与四个下游 /mcp 分别发无凭证和错凭证请求（共 12 条）并核对 HTTP 401。做管理拒绝时已先把 risk.enabled=false 写入 YAML；两次未认证刷新后目录仍包含 risk，再携合法凭证刷新返回 HTTP 200，risk 目录立即消失，旧工具直调失败；恢复后再次发现。market 与 risk 同名工具经网关的返回和直连同一进程（携正确下游凭证）的返回整份相等。报告中的 process 数值使用服务内 os.getpid() 实取。一次 trace_id 的两表八事件由运行后额外的只读 SQLite 查询独立复核。
+取舍：v1 非阻断日志可读性建议已补五个监听地址、两次原始直连响应、禁用阶段的真实调用、管理/普通入口拒绝原因、只读 SQL 与调用耗时。分页迭代代码已存在，本地四服务工具数未触发多页；未额外实现生产级审计系统。T03 已接受的判据为当前审查边界。
+文件 SHA256：
+run_stack.py 824D29151D8BF3C2EEE01CA9E5690DC6DCB87675DCBA5B945073B1B64D749832
+gateway.py E76BB9C1BC17F4B42D487C70C1E2969090D49E177510CBCB3B59321544B776AE
+gateway_transport.py 53FE868B4C01CB4C449C74C61D99001A7342DA1F1B5907AD2641F2C83C088EB6
+gateway_client.py BF429FA5C344187942847809BE4F571449E8CD1CB7FD9BF38A047AC613D229A3
+services.py 813DDA0781F472406F738A3799FA422050CAC9F27EF94056296195D251085200
+check_t03.py 03AE3B99283BB7E408D4D72CAA24E16587BCD6CADAF1272DE80269D14340406F
+进程/本机监听日志摘录：
+INFO:     Started server process [14748]
+INFO:     Started server process [32712]
+INFO:     Uvicorn running on http://127.0.0.1:53829 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://127.0.0.1:53831 (Press CTRL+C to quit)
+INFO:     Started server process [2336]
+INFO:     Uvicorn running on http://127.0.0.1:53828 (Press CTRL+C to quit)
+INFO:     Started server process [17088]
+INFO:     Uvicorn running on http://127.0.0.1:53830 (Press CTRL+C to quit)
+INFO:     Started server process [19416]
+INFO:     Uvicorn running on http://127.0.0.1:53832 (Press CTRL+C to quit)
+只读 SQLite 查询结果：
+tasks: [('t03-57f992fa13764455baa2174450041243', 'completed', 9610)]
+events: [(1, 'tool', 'ok', 'market__inspect_service', '已到达 market 独立进程。模拟联调样例。'), (2, 'tool', 'ok', 'risk__inspect_service', '已到达 risk 独立进程。模拟联调样例。'), (3, 'tool', 'denied', 'case__inspect_service', '工具不在白名单'), (4, 'auth', 'denied', None, '/mcp 无凭证'), (5, 'auth', 'denied', None, '/mcp 凭证不匹配'), (6, 'auth', 'denied', None, '/admin/refresh 无凭证'), (7, 'auth', 'denied', None, '/admin/refresh 凭证不匹配'), (8, 'tool', 'failed', 'risk__inspect_service', '当前目录中没有可用的目标服务')]
+result.json 实测完整记录：
+{
+  "trace_id": "t03-57f992fa13764455baa2174450041243",
+  "sdk": "1.30.0",
+  "source": "simulated",
+  "config": {
+    "services": {
+      "market": {
+        "url": "http://127.0.0.1:53828/mcp",
+        "timeout": 10
+      },
+      "risk": {
+        "url": "http://127.0.0.1:53829/mcp",
+        "timeout": 30,
+        "enabled": true
+      },
+      "case": {
+        "url": "http://127.0.0.1:53830/mcp",
+        "timeout": 10
+      },
+      "report": {
+        "url": "http://127.0.0.1:53831/mcp",
+        "timeout": 15
+      }
+    },
+    "allowlist": [
+      "market__inspect_service",
+      "risk__inspect_service"
+    ]
+  },
+  "commands": [
+    "uv run --frozen python tools/check_t03.py"
+  ],
+  "processes": {
+    "case": 32316,
+    "market": 22180,
+    "report": 10820,
+    "risk": 30832,
+    "gateway": 16548
+  },
+  "startup_directory": [
+    "market__inspect_service",
+    "risk__inspect_service"
+  ],
+  "discovery": {
+    "services": {
+      "market": {
+        "status": "online",
+        "tool_count": 2
+      },
+      "report": {
+        "status": "online",
+        "tool_count": 1
+      },
+      "case": {
+        "status": "online",
+        "tool_count": 1
+      },
+      "risk": {
+        "status": "online",
+        "tool_count": 1
+      }
+    },
+    "tools": [
+      "market__inspect_service",
+      "risk__inspect_service"
+    ]
+  },
+  "allowed_calls": [
+    {
+      "trace_id": "t03-57f992fa13764455baa2174450041243",
+      "tool": "market__inspect_service",
+      "as_of": "2026-11-13",
+      "source": "simulated",
+      "data_id": "t03-market-process-2336",
+      "summary": "已到达 market 独立进程。模拟联调样例。",
+      "alert_level": null,
+      "quality_flags": [],
+      "payload": {
+        "service": "market",
+        "pid": 2336,
+        "local_tool": "inspect_service"
+      }
+    },
+    {
+      "trace_id": "t03-57f992fa13764455baa2174450041243",
+      "tool": "risk__inspect_service",
+      "as_of": "2026-11-13",
+      "source": "simulated",
+      "data_id": "t03-risk-process-14748",
+      "summary": "已到达 risk 独立进程。模拟联调样例。",
+      "alert_level": null,
+      "quality_flags": [],
+      "payload": {
+        "service": "risk",
+        "pid": 14748,
+        "local_tool": "inspect_service"
+      }
+    }
+  ],
+  "direct_comparison": [
+    {
+      "trace_id": "t03-57f992fa13764455baa2174450041243",
+      "tool": "market__inspect_service",
+      "as_of": "2026-11-13",
+      "source": "simulated",
+      "data_id": "t03-market-process-2336",
+      "summary": "已到达 market 独立进程。模拟联调样例。",
+      "alert_level": null,
+      "quality_flags": [],
+      "payload": {
+        "service": "market",
+        "pid": 2336,
+        "local_tool": "inspect_service"
+      }
+    },
+    {
+      "trace_id": "t03-57f992fa13764455baa2174450041243",
+      "tool": "risk__inspect_service",
+      "as_of": "2026-11-13",
+      "source": "simulated",
+      "data_id": "t03-risk-process-14748",
+      "summary": "已到达 risk 独立进程。模拟联调样例。",
+      "alert_level": null,
+      "quality_flags": [],
+      "payload": {
+        "service": "risk",
+        "pid": 14748,
+        "local_tool": "inspect_service"
+      }
+    }
+  ],
+  "denied_tool": "工具不在白名单",
+  "auth_checks": [
+    {
+      "endpoint": "gateway",
+      "mode": "missing",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "gateway",
+      "mode": "wrong",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "admin",
+      "mode": "missing",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "admin",
+      "mode": "wrong",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "market",
+      "mode": "missing",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "market",
+      "mode": "wrong",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "risk",
+      "mode": "missing",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "risk",
+      "mode": "wrong",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "case",
+      "mode": "missing",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "case",
+      "mode": "wrong",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "report",
+      "mode": "missing",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    },
+    {
+      "endpoint": "report",
+      "mode": "wrong",
+      "status": 401,
+      "body": {
+        "error": "invalid_service_key"
+      }
+    }
+  ],
+  "directory_after_unauthorized_refresh": [
+    "market__inspect_service",
+    "risk__inspect_service"
+  ],
+  "authorized_refresh_http": 200,
+  "disabled_call": "当前目录中没有可用的目标服务",
+  "disabled_then_restored": [
+    {
+      "services": {
+        "risk": {
+          "status": "disabled",
+          "tool_count": 0
+        },
+        "report": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "case": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "market": {
+          "status": "online",
+          "tool_count": 2
+        }
+      },
+      "tools": [
+        "market__inspect_service"
+      ]
+    },
+    {
+      "services": {
+        "report": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "case": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "risk": {
+          "status": "online",
+          "tool_count": 1
+        },
+        "market": {
+          "status": "online",
+          "tool_count": 2
+        }
+      },
+      "tools": [
+        "market__inspect_service",
+        "risk__inspect_service"
+      ]
+    }
+  ],
+  "tasks": {
+    "trace_id": "t03-57f992fa13764455baa2174450041243",
+    "inputs": {
+      "test": "T03",
+      "source": "simulated"
+    },
+    "model": null,
+    "plan": null,
+    "status": "completed",
+    "result": null,
+    "report_path": null,
+    "elapsed_ms": 9610,
+    "tokens": null,
+    "created_at": "2026-12-11T10:06:30.995+00:00",
+    "updated_at": "2026-12-11T10:06:40.536+00:00"
+  },
+  "trace_events": [
+    {
+      "event_id": 1,
+      "trace_id": "t03-57f992fa13764455baa2174450041243",
+      "event_type": "tool",
+      "status": "ok",
+      "step_index": null,
+      "service": "market",
+      "tool": "market__inspect_service",
+      "data_id": "t03-market-process-2336",
+      "summary": "已到达 market 独立进程。模拟联调样例。",
+      "elapsed_ms": 78,
+      "created_at": "2026-12-11T10:06:39.221+00:00"
+    },
+    {
+      "event_id": 2,
+      "trace_id": "t03-57f992fa13764455baa2174450041243",
+      "event_type": "tool",
+      "status": "ok",
+      "step_index": null,
+      "service": "risk",
+      "tool": "risk__inspect_service",
+      "data_id": "t03-risk-process-14748",
+      "summary": "已到达 risk 独立进程。模拟联调样例。",
+      "elapsed_ms": 94,
+      "created_at": "2026-12-11T10:06:39.489+00:00"
+    },
+    {
+      "event_id": 3,
+      "trace_id": "t03-57f992fa13764455baa2174450041243",
+      "event_type": "tool",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": "case__inspect_service",
+      "data_id": null,
+      "summary": "工具不在白名单",
+      "elapsed_ms": null,
+      "created_at": "2026-12-11T10:06:39.659+00:00"
+    },
+    {
+      "event_id": 4,
+      "trace_id": "t03-57f992fa13764455baa2174450041243",
+      "event_type": "auth",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": null,
+      "data_id": null,
+      "summary": "/mcp 无凭证",
+      "elapsed_ms": null,
+      "created_at": "2026-12-11T10:06:39.732+00:00"
+    },
+    {
+      "event_id": 5,
+      "trace_id": "t03-57f992fa13764455baa2174450041243",
+      "event_type": "auth",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": null,
+      "data_id": null,
+      "summary": "/mcp 凭证不匹配",
+      "elapsed_ms": null,
+      "created_at": "2026-12-11T10:06:39.763+00:00"
+    },
+    {
+      "event_id": 6,
+      "trace_id": "t03-57f992fa13764455baa2174450041243",
+      "event_type": "auth",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": null,
+      "data_id": null,
+      "summary": "/admin/refresh 无凭证",
+      "elapsed_ms": null,
+      "created_at": "2026-12-11T10:06:39.789+00:00"
+    },
+    {
+      "event_id": 7,
+      "trace_id": "t03-57f992fa13764455baa2174450041243",
+      "event_type": "auth",
+      "status": "denied",
+      "step_index": null,
+      "service": null,
+      "tool": null,
+      "data_id": null,
+      "summary": "/admin/refresh 凭证不匹配",
+      "elapsed_ms": null,
+      "created_at": "2026-12-11T10:06:39.813+00:00"
+    },
+    {
+      "event_id": 8,
+      "trace_id": "t03-57f992fa13764455baa2174450041243",
+      "event_type": "tool",
+      "status": "failed",
+      "step_index": null,
+      "service": "risk",
+      "tool": "risk__inspect_service",
+      "data_id": null,
+      "summary": "当前目录中没有可用的目标服务",
+      "elapsed_ms": 0,
+      "created_at": "2026-12-11T10:06:40.246+00:00"
+    }
+  ],
+  "local_bindings": [
+    "http://127.0.0.1:53829",
+    "http://127.0.0.1:53831",
+    "http://127.0.0.1:53828",
+    "http://127.0.0.1:53830",
+    "http://127.0.0.1:53832"
+  ],
+  "uvicorn_pids": [
+    "14748",
+    "32712",
+    "2336",
+    "17088",
+    "19416"
+  ]
+}

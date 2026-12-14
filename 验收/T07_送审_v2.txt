@@ -1,0 +1,404 @@
+T07 第二轮。请对照第一轮真实回执指出的两个阻断性补证项，及来源解释复核，独立给出通过/须整改/待补证，区分阻断与可选。任务：真实浏览器→Web→实际云模型→Gateway→四个 MCP 服务→SQLite/两种报告/输入快照。模拟行情用于部分场景，6进程、本地 HTTP、两跳 Streamable HTTP、云模型、SSE 和归档均为真实运行。
+
+第一轮结论待补证：要求干净输出目录的一轮5个新 trace、browser_exit=0，三态跨任务实际 DOM 与对应快照，降级报告正文。GPT 另在 v1 真实样例发现 narrative 把真实行情误称模拟，虽量化头部和来源字段正确，故修正了源头提示及摘要与落地校验，补测真实、模拟、空等级和缺项。原始 SHA 和回执保留。原件可追溯；针对早期错误叙述的历史页面标示勘误。
+
+又在仅用于内部复核的这一次 t07-first-demo-v2 中发现，模型曾将期限日变的比例1.0错写成水平的第1.0百分位。上线版由 Python 据结构化字段生成所有数值事实，云模型仅做不带数值的定性解读。请特别独立核对真实事件解释，以及是否区分水平第75百分位与日变第100百分位。
+
+复现：在项目根目录令 QA_PYTHON 指向含 Playwright 的解释器，运行 uv run --frozen python tools/check_t07.py --output var/checks/t07-first-demo-v3。Edge 已安装；tools/check_t07_browser.py 为稳定驱动。运行时输出目录全新。另在默认实例启动后，用独立 Edge 会话执行 python var/checks/t07_history_probe.py var/checks/t07-first-demo-v3 var/checks/t07-archive-v3；依次点击不同历史任务，随后从各自 DOM 上的链接实际 GET 快照。服务器读取的是同一个 SQLite 历史。没有组装上轮任务或复用原模型响应；下面是同一轮的新任务和调用。
+
+元信息与同轮 PID、刷新、凭证状态、停止 Case 证据：{"run_status":"passed","browser_exit":0,"all_children_stopped":true,"processes":{"case":26752,"market":8432,"report":10892,"risk":16544,"gateway":5952,"web":21192},"case_stop":{"pid":26752,"returncode":1,"others_alive":["market","report","risk","gateway","web"]},"models":[{"provider":"deepseek","configured":true,"model":"deepseek-flash"},{"provider":"kimi","configured":true,"model":"kimi-k3.1-pro"},{"provider":"gpt","configured":false,"model":"gpt-4.1-mini"}],"online":{"services":{"market":{"status":"online","tool_count":2},"risk":{"status":"online","tool_count":2},"report":{"status":"online","tool_count":2},"case":{"status":"online","tool_count":2}},"tools":["case__search_cases","market__get_iv_surface","market__inspect_service","report__save_report","risk__assess_market","risk__inspect_service"]},"tasks":{"no_match":"web-ff492196917f4206a98896889e82bfa1","missing":"web-3318cc6ad83f40f2a7e2a91169326fe7","real":"web-4901fdbbc07546f0921a11b6f61d8248","browser":"web-3193a8a503f64705ac7273ecb15fb24c","case_down":"web-fc353089db9b48b987ed8a3d7c4548fa"}}
+
+旧五个 ID（与本轮交集为空）{"no_match":"web-516b97ed892c41c4a2fd80da8cc2da75","missing":"web-22694cb6e96945eca58cf29df414d3f8","real":"web-888aa326d1cc4d97bcfe36224ced4624","browser":"web-ab793ccfe844401dbfc991fb28d57259","case_down":"web-121e27cbadce447d9c1545a770490e2c"}
+
+首演浏览器取证（Chrome DevTools Protocol Network.eventSourceMessageReceived 直接捕获 EventSource）{"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","version":"158.0.4370.61","post_status":202,"selected_data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","selected_as_of":"2026-11-13","dom":{"source-badge":"模拟样本","task-status":"已完成","trace-id":"web-3193a8a503f64705ac7273ecb15fb24c","events":"19:11:30\n加载技能\n已加载\n综合预警\n19:11:30\n加载技能\n已加载\n波动率曲面\n19:11:30\n加载技能\n已加载\n模拟持仓\n19:11:30\n加载技能\n已加载\n报告\n19:11:32\n规划\n已校验\ndeepseek-flash，共 4 步\n19:11:32\n执行步骤 · 读取曲面\n运行中\nmarket__get_iv_surface\n19:11:33\n网关调用 · 读取曲面\n成功\nmarket 服务 · market__get_iv_surface · 读取 50ETF 期权合约 56 条。 · 125 ms\n19:11:33\n执行步骤 · 读取曲面\n成功\nmarket__get_iv_surface · 读取 50ETF 期权合约 56 条。\n19:11:33\n执行步骤 · 评估风险\n运行中\nrisk__assess_market\n19:11:33\n网关调用 · 评估风险\n成功\nrisk 服务 · risk__assess_market · 市场预警等级为 3 级。 · 219 ms\n19:11:33\n执行步骤 · 评估风险\n成功\nrisk__assess_market · 市场预警等级为 3 级。\n19:11:33\n执行步骤 · 检索案例\n运行中\ncase__search_cases\n19:11:33\n网关调用 · 检索案例\n成功\ncase 服务 · case__search_cases · 匹配历史事件 1 个。 · 109 ms\n19:11:33\n执行步骤 · 检索案例\n成功\ncase__search_cases · 匹配历史事件 1 个。\n19:11:35\nnarrative\n成功\n已附一句模型定性解读。 · 1687 ms\n19:11:35\n执行步骤 · 归档报告\n运行中\nreport__save_report\n19:11:35\n网关调用 · 归档报告\n成功\nreport 服务 · report__save_report · 已归档中文风险报告。 · 109 ms\n19:11:35\n执行步骤 · 归档报告\n成功\nreport__save_report · 已归档中文风险报告。\n19:11:35\n任务\n已完成\n任务已完成。","plan":"1. 读取曲面\nmarket__get_iv_surface\n2. 评估风险\nrisk__assess_market\n3. 检索案例\ncase__search_cases · 正式预警时调用\n4. 归档报告\nreport__save_report","risk-level":"3 级","triggers":"触发项 · 局部曲率","features":"IV 历史偏离\t25.72931\t90%\t1 级\t高于历史中位数 · 30D · put25\nRR25 偏斜变化\t-0.11887\t90%\t1 级\t认沽翼 · 30D\n期限结构\t-0.009\t10%\t0 级\t利差下降 · 远期升水 · 30D / 60D\n局部曲率\t0.07345\t100%\t3 级\t局部凸起 · 2026-12-13 · K 2.91\nGamma／Vega 截面集中度\t25.22%\t0%\t0 级\t区域集中 · vega · 46–90D / 0.97≤K/S≤1.03","case-status":"已匹配","portfolio":"模拟持仓\nSIM261213C3000 × 2 张；SIM261213P2760 × -1 张\n组合 Gamma\n19,187.988\n组合 Vega\n2,625.414\n情景损益\n26.25 元","narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为局部曲率。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。\n\n模型解读：局部曲率出现局部凸起，提示当前期权隐含波动率曲面在该区域存在异常弯曲，但基于现有证据尚无法判断其方向性含义。"},"report_response":{"report-json":{"path":"/api/tasks/web-3193a8a503f64705ac7273ecb15fb24c/report.json","http":200,"bytes":5901},"report-md":{"path":"/api/tasks/web-3193a8a503f64705ac7273ecb15fb24c/report.md","http":200,"bytes":3225},"result-snapshot":{"path":"/api/snapshots/mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","http":200,"bytes":32508}},"history_lookup":{"trace":"web-3193a8a503f64705ac7273ecb15fb24c","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","grade":"3 级"},"frames":[{"type":"trace","id":"203","data":{"event_id":203,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"skill","status":"loaded","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"comprehensive","elapsed_ms":null,"created_at":"2026-12-11T11:11:30.853+00:00"}},{"type":"trace","id":"204","data":{"event_id":204,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"skill","status":"loaded","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"surface","elapsed_ms":null,"created_at":"2026-12-11T11:11:30.878+00:00"}},{"type":"trace","id":"205","data":{"event_id":205,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"skill","status":"loaded","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"portfolio","elapsed_ms":null,"created_at":"2026-12-11T11:11:30.900+00:00"}},{"type":"trace","id":"206","data":{"event_id":206,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"skill","status":"loaded","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"report","elapsed_ms":null,"created_at":"2026-12-11T11:11:30.918+00:00"}},{"type":"trace","id":"221","data":{"event_id":221,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"plan","status":"accepted","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"deepseek-flash，共 4 步","elapsed_ms":null,"created_at":"2026-12-11T11:11:32.730+00:00"}},{"type":"trace","id":"222","data":{"event_id":222,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"step","status":"running","step_index":1,"service":null,"tool":"market__get_iv_surface","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":null,"elapsed_ms":null,"created_at":"2026-12-11T11:11:32.751+00:00"}},{"type":"trace","id":"225","data":{"event_id":225,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"tool","status":"ok","step_index":null,"service":"market","tool":"market__get_iv_surface","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"读取 50ETF 期权合约 56 条。","elapsed_ms":125,"created_at":"2026-12-11T11:11:33.033+00:00"}},{"type":"trace","id":"226","data":{"event_id":226,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"step","status":"ok","step_index":1,"service":null,"tool":"market__get_iv_surface","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"读取 50ETF 期权合约 56 条。","elapsed_ms":null,"created_at":"2026-12-11T11:11:33.104+00:00"}},{"type":"trace","id":"228","data":{"event_id":228,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"step","status":"running","step_index":2,"service":null,"tool":"risk__assess_market","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":null,"elapsed_ms":null,"created_at":"2026-12-11T11:11:33.121+00:00"}},{"type":"trace","id":"233","data":{"event_id":233,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"tool","status":"ok","step_index":null,"service":"risk","tool":"risk__assess_market","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"市场预警等级为 3 级。","elapsed_ms":219,"created_at":"2026-12-11T11:11:33.561+00:00"}},{"type":"trace","id":"234","data":{"event_id":234,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"step","status":"ok","step_index":2,"service":null,"tool":"risk__assess_market","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"市场预警等级为 3 级。","elapsed_ms":null,"created_at":"2026-12-11T11:11:33.597+00:00"}},{"type":"trace","id":"235","data":{"event_id":235,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"step","status":"running","step_index":3,"service":null,"tool":"case__search_cases","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":null,"elapsed_ms":null,"created_at":"2026-12-11T11:11:33.615+00:00"}},{"type":"trace","id":"239","data":{"event_id":239,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"tool","status":"ok","step_index":null,"service":"case","tool":"case__search_cases","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"匹配历史事件 1 个。","elapsed_ms":109,"created_at":"2026-12-11T11:11:33.858+00:00"}},{"type":"trace","id":"240","data":{"event_id":240,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"step","status":"ok","step_index":3,"service":null,"tool":"case__search_cases","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"匹配历史事件 1 个。","elapsed_ms":null,"created_at":"2026-12-11T11:11:33.903+00:00"}},{"type":"trace","id":"241","data":{"event_id":241,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"narrative","status":"ok","step_index":null,"service":null,"tool":null,"data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"已附一句模型定性解读。","elapsed_ms":1687,"created_at":"2026-12-11T11:11:35.616+00:00"}},{"type":"trace","id":"242","data":{"event_id":242,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"step","status":"running","step_index":4,"service":null,"tool":"report__save_report","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":null,"elapsed_ms":null,"created_at":"2026-12-11T11:11:35.664+00:00"}},{"type":"trace","id":"243","data":{"event_id":243,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"tool","status":"ok","step_index":null,"service":"report","tool":"report__save_report","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"已归档中文风险报告。","elapsed_ms":109,"created_at":"2026-12-11T11:11:35.857+00:00"}},{"type":"trace","id":"244","data":{"event_id":244,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"step","status":"ok","step_index":4,"service":null,"tool":"report__save_report","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"已归档中文风险报告。","elapsed_ms":null,"created_at":"2026-12-11T11:11:35.923+00:00"}},{"type":"trace","id":"245","data":{"event_id":245,"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","event_type":"task","status":"completed","step_index":null,"service":null,"tool":null,"data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"任务已完成。","elapsed_ms":null,"created_at":"2026-12-11T11:11:35.948+00:00"}},{"type":"done","id":"245","data":{"status":"completed"}}],"page_errors":[]}
+
+跨任务点击历史并读取各快照的浏览器 DOM 与线上 HTTP readback：{"no_match":{"trace-id":"web-ff492196917f4206a98896889e82bfa1","task-status":"已完成","result-meta":"2026-11-13 · 模拟样本 · 综合预警 · deepseek-flash","risk-level":"3 级","case-status":"无匹配","triggers":"触发项 · IV 历史偏离、局部曲率","features":"IV 历史偏离\t25.72931\t100%\t3 级\t高于历史中位数 · 30D · put25\nRR25 偏斜变化\t-0.11887\t89.47%\t0 级\t认沽翼 · 30D\n期限结构\t-0.009\t10.53%\t0 级\t利差下降 · 远期升水 · 30D / 60D\n局部曲率\t0.07345\t100%\t3 级\t局部凸起 · 2026-12-13 · K 2.91\nGamma／Vega 截面集中度\t25.22%\t0%\t0 级\t区域集中 · vega · 46–90D / 0.97≤K/S≤1.03","narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为IV 历史偏离、局部曲率。IV 历史偏离为 +25.72931 个稳健标准差，历史强度为第100百分位（高于历史中位数）。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。","snapshot_response":{"status":200,"path":"/api/snapshots/mkt-simulated-20261113-075ebca11bab60b8c98f5d77a1556f636f57207c9a441ce053425b168dc39e64","data_id":"mkt-simulated-20261113-075ebca11bab60b8c98f5d77a1556f636f57207c9a441ce053425b168dc39e64","source":"simulated","as_of":"2026-11-13","rows":56}},"missing":{"trace-id":"web-3318cc6ad83f40f2a7e2a91169326fe7","task-status":"部分完成","result-meta":"2026-11-13 · 模拟样本 · 综合预警 · kimi-k3.1-pro","risk-level":"不可评估","case-status":"无正式等级","triggers":"触发项 · 正式等级留空","features":"IV 历史偏离\t25.72931\t90%\t1 级\t高于历史中位数 · 30D · put25\nRR25 偏斜变化\t-0.11887\t90%\t1 级\t认沽翼 · 30D\n期限结构\t-0.009\t10%\t0 级\t利差下降 · 远期升水 · 30D / 60D\n局部曲率\t0.07345\t100%\t3 级\t局部凸起 · 2026-12-13 · K 2.91\nGamma／Vega 截面集中度\t缺失\t缺失\t缺失\t—","narrative":"2026-11-13 模拟市场截面，正式等级不可评估。质量标记为 missing_concentration。\n\n模型解读：当前关键证据不足，无法判断触发指标及其方向所反映的市场含义。","snapshot_response":{"status":200,"path":"/api/snapshots/mkt-simulated-20261113-92491136c7cbfa4c4668f1bf80e65a0cfa0c2a50c0a833845ec7c5145db0567c","data_id":"mkt-simulated-20261113-92491136c7cbfa4c4668f1bf80e65a0cfa0c2a50c0a833845ec7c5145db0567c","source":"simulated","as_of":"2026-11-13","rows":56}},"real":{"trace-id":"web-4901fdbbc07546f0921a11b6f61d8248","task-status":"已完成","result-meta":"2022-06-06 · 真实市场 · 综合预警 · deepseek-flash","risk-level":"3 级","case-status":"已匹配","triggers":"触发项 · 期限结构","features":"IV 历史偏离\t-0.63941\t15%\t0 级\t低于历史中位数 · 60D · 平值\nRR25 偏斜变化\t0.00614\t50%\t0 级\t认购翼 · 30D\n期限结构\t0.00031\t100%\t3 级\t利差上升 · 近端倒挂 · 30D / 60D\n局部曲率\t0.05722\t75%\t0 级\t局部凸起 · 2022-06-22 · K 3.357\nGamma／Vega 截面集中度\t28.8%\t15%\t0 级\t区域集中 · vega · >90D / K/S>1.03","narrative":"2022-06-06 真实市场截面，正式预警等级为3级。触发项为期限结构。30D 减 60D 的 ATM 隐含波动率水平差为 +0.03086 个 IV 百分点（倒挂水平定级分位：第75百分位），相邻交易日利差变化为 +0.72332 个 IV 百分点（变化幅度：第100百分位）。本次期限结构按利差日变化定级。","snapshot_response":{"status":200,"path":"/api/snapshots/mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","data_id":"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","source":"real","as_of":"2022-06-06","rows":136}},"browser":{"trace-id":"web-3193a8a503f64705ac7273ecb15fb24c","task-status":"已完成","result-meta":"2026-11-13 · 模拟样本 · 综合预警 · deepseek-flash","risk-level":"3 级","case-status":"已匹配","triggers":"触发项 · 局部曲率","features":"IV 历史偏离\t25.72931\t90%\t1 级\t高于历史中位数 · 30D · put25\nRR25 偏斜变化\t-0.11887\t90%\t1 级\t认沽翼 · 30D\n期限结构\t-0.009\t10%\t0 级\t利差下降 · 远期升水 · 30D / 60D\n局部曲率\t0.07345\t100%\t3 级\t局部凸起 · 2026-12-13 · K 2.91\nGamma／Vega 截面集中度\t25.22%\t0%\t0 级\t区域集中 · vega · 46–90D / 0.97≤K/S≤1.03","narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为局部曲率。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。\n\n模型解读：局部曲率出现局部凸起，提示当前期权隐含波动率曲面在该区域存在异常弯曲，但基于现有证据尚无法判断其方向性含义。","snapshot_response":{"status":200,"path":"/api/snapshots/mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","source":"simulated","as_of":"2026-11-13","rows":56}},"case_down":{"trace-id":"web-fc353089db9b48b987ed8a3d7c4548fa","task-status":"部分完成","result-meta":"2026-11-13 · 模拟样本 · 综合预警 · deepseek-flash","risk-level":"3 级","case-status":"服务不可用","triggers":"触发项 · 局部曲率","features":"IV 历史偏离\t25.72931\t90%\t1 级\t高于历史中位数 · 30D · put25\nRR25 偏斜变化\t-0.11887\t90%\t1 级\t认沽翼 · 30D\n期限结构\t-0.009\t10%\t0 级\t利差下降 · 远期升水 · 30D / 60D\n局部曲率\t0.07345\t100%\t3 级\t局部凸起 · 2026-12-13 · K 2.91\nGamma／Vega 截面集中度\t25.22%\t0%\t0 级\t区域集中 · vega · 46–90D / 0.97≤K/S≤1.03","narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为局部曲率。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。","snapshot_response":{"status":200,"path":"/api/snapshots/mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","source":"simulated","as_of":"2026-11-13","rows":56}},"gateway_tools":["case__search_cases","market__get_iv_surface","market__inspect_service","report__save_report","risk__assess_market","risk__inspect_service"],"js_errors":[]}
+
+任务 no_match：执行输出 {"trace_id":"web-ff492196917f4206a98896889e82bfa1","data_id":"mkt-simulated-20261113-075ebca11bab60b8c98f5d77a1556f636f57207c9a441ce053425b168dc39e64","source":"simulated","as_of":"2026-11-13","status":"completed","provider":"deepseek","model":"deepseek-flash","elapsed_ms":6726,"tokens":1284,"level":3,"triggers":["iv_deviation","curvature"],"case_status":"no_match","case_count":0,"skills":["comprehensive","surface","portfolio","report"],"plan_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"rule_version":"50etf-daily-v3","quality":[],"tools":[{"service":"market","tool":"market__get_iv_surface","status":"ok","event_id":193,"data_id":"mkt-simulated-20261113-075ebca11bab60b8c98f5d77a1556f636f57207c9a441ce053425b168dc39e64","summary":"读取 50ETF 期权合约 56 条。"},{"service":"risk","tool":"risk__assess_market","status":"ok","event_id":199,"data_id":"mkt-simulated-20261113-075ebca11bab60b8c98f5d77a1556f636f57207c9a441ce053425b168dc39e64","summary":"市场预警等级为 3 级。"},{"service":"case","tool":"case__search_cases","status":"ok","event_id":202,"data_id":"mkt-simulated-20261113-075ebca11bab60b8c98f5d77a1556f636f57207c9a441ce053425b168dc39e64","summary":"匹配历史事件 0 个。"},{"service":"report","tool":"report__save_report","status":"ok","event_id":227,"data_id":"mkt-simulated-20261113-075ebca11bab60b8c98f5d77a1556f636f57207c9a441ce053425b168dc39e64","summary":"已归档中文风险报告。"}],"events_count":19,"last_frame":": connected\n\nid: 230\nevent: trace\ndata: {\"event_id\": 230, \"trace_id\": \"web-ff492196917f4206a98896889e82bfa1\", \"event_type\": \"task\", \"status\": \"completed\", \"step_index\": null, \"service\": null, \"tool\": null, \"data_id\": \"mkt-simulated-20261113-075ebca11bab60b8c98f5d77a1556f636f57207c9a441ce053425b168dc39e64\", \"summary\": \"任务已完成。\", \"elapsed_ms\": null, \"created_at\": \"2026-12-11T11:11:33.253+00:00\"}\n\nevent: done\ndata: {\"status\": \"completed\"}\n\n","report_path":"reports/2928fa6613f7e5059cb478a355e64fb9c204bcfabbe7f3d01720013c58c20a0d/report.json","json_sha256":"1281f09afaff59c91e9fe997e312979e28c5cb371af282923496c671232ee9df","md_sha256":"71906aab31309c8c70fe969d6b55310b944406ff1bca04df24fa4cf118bcfed6","markdown_header":"2026-11-13 · 模拟场景 · 3 级","source_checked_narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为IV 历史偏离、局部曲率。IV 历史偏离为 +25.72931 个稳健标准差，历史强度为第100百分位（高于历史中位数）。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。","snapshot_sha256":"075ebca11bab60b8c98f5d77a1556f636f57207c9a441ce053425b168dc39e64","snapshot_rows":56,"concentration_coverage":{"total":56,"standard":56,"adjusted_excluded":0,"expired_excluded":0,"valid_standard":56,"expiry_day_included":0,"issues":{}},"assessment_ref":"49ad5dcddfb016161e3345b5f78cbcb74cef0c19dc6c05a82e26744c41ecda95","detail":"no_match_task.json"}
+
+Risk/JSON 比对 [{"level":3,"triggers":["iv_deviation","curvature"],"features":{"iv_deviation":[3,25.729306277206017,"above"],"rr25_change":[0,-0.11887468714044933,"put_wing"],"term_spread":[0,-0.008996671832103842,"slope_fall"],"curvature":[3,0.07344657508759456,"bump"],"concentration":[0,0.25216365913945743,"high"]},"source":"simulated","evidence_ref":"49ad5dcddfb016161e3345b5f78cbcb74cef0c19dc6c05a82e26744c41ecda95"},{"level":3,"triggers":["iv_deviation","curvature"],"features":{"concentration":[0,0.25216365913945743,"high"],"curvature":[3,0.07344657508759456,"bump"],"iv_deviation":[3,25.729306277206017,"above"],"rr25_change":[0,-0.11887468714044933,"put_wing"],"term_spread":[0,-0.008996671832103842,"slope_fall"]},"source":"simulated","evidence_ref":"49ad5dcddfb016161e3345b5f78cbcb74cef0c19dc6c05a82e26744c41ecda95"}]
+
+报告 JSON 源与解释 {"trace":"web-ff492196917f4206a98896889e82bfa1","ref":"mkt-simulated-20261113-075ebca11bab60b8c98f5d77a1556f636f57207c9a441ce053425b168dc39e64","source":"simulated","case":{"status":"no_match","reason":"检索成功，无相似案例。","matches":[]},"as_of":"2026-11-13","narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为IV 历史偏离、局部曲率。IV 历史偏离为 +25.72931 个稳健标准差，历史强度为第100百分位（高于历史中位数）。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。"}
+
+归档中文 Markdown 全文，包含量化、案例、模拟持仓、模型解释以及输入引用
+# 50ETF 期权风险分析
+
+2026-11-13 · 模拟场景 · 3 级
+
+市场预警等级为 3 级。
+
+## 触发依据
+
+触发项：IV 历史偏离、局部曲率
+
+- Gamma／Vega 截面集中度：0.252164，等级 0，位置 46–90D / 0.97≤K/S≤1.03。
+- 局部曲率：0.0734466，等级 3，位置 {"contracts": ["SIM261213P2760", "SIM261213P2910", "SIM261213P3000"], "dte": 30, "expiry": "2026-12-13", "neighbor_estimate": 0.2425007745240183, "side": "P", "signed_residual": 0.07344657508759456, "strike": 2.91, "strikes": [2.76, 2.91, 3.0]}。
+- IV 历史偏离：25.7293，等级 3，位置 {"contracts": ["SIM261213P2760"], "grid_observations": 20, "iv": 0.321661137515266, "mad": 0.0030403517066355384, "median": 0.20568306197994618, "node": "put25", "tenor_days": 30}。
+- RR25 偏斜变化：-0.118875，等级 0，位置 {"call_contracts": ["SIM261213C3210"], "call_iv": 0.20123253819497305, "current_rr25": -0.12042859932029293, "previous_call_contracts": ["SIM261212C3210"], "previous_call_iv": 0.19998694667435415, "previous_day": "2026-11-12", "previous_put_contracts": ["SIM261212P2760"], "previous_put_iv": 0.20154085885419776, "previous_rr25": -0.0015539121798436029, "put_contracts": ["SIM261213P2760"], "put_iv": 0.321661137515266, "tenor_days": 30}。
+- 期限结构：-0.00899667，等级 0，位置 {"contracts": ["SIM261213C3000", "SIM261213P3000", "SIM270112C3000", "SIM270112P3000"], "long_atm_iv": 0.20371074628388258, "long_days": 60, "short_atm_iv": 0.19471407445177874, "short_days": 30}。
+
+标准合约敏感度分布。每个标准 M 合约计一次，分别计算各桶绝对 Gamma、Vega 在全截面中的占比。
+当日共 56 个合约，标准合约 56 个，其中有效 56 个；已剔除调整合约 0 个。
+- Gamma 峰值占比 25.07%，区域为 46–90D / 0.97≤K/S≤1.03，含 12 个合约。
+- Vega 峰值占比 25.22%，区域为 46–90D / 0.97≤K/S≤1.03，含 12 个合约。
+
+## 案例检索
+
+无相似案例。检索成功，无相似案例。
+
+## 模拟持仓及情景损益
+
+带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）
+组合 Gamma：19188。组合 Vega：2625.41。
+一阶情景损益（元）：26.2541。
+- 合约 SIM261213C3000，模拟持仓 2 张，IV 冲击 0.01，情景损益 47.45 元。
+- 合约 SIM261213P2760，模拟持仓 -1 张，IV 冲击 0.01，情景损益 -21.1959 元。
+
+## 模型解释
+
+2026-11-13 模拟市场截面，正式预警等级为3级。触发项为IV 历史偏离、局部曲率。IV 历史偏离为 +25.72931 个稳健标准差，历史强度为第100百分位（高于历史中位数）。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。
+
+## 数据与追溯
+
+质量标记：无
+数据来源：确定性 50ETF 教学场景
+规则版本：50etf-daily-v3
+模型：deepseek-flash
+任务编号：web-ff492196917f4206a98896889e82bfa1
+输入快照：mkt-simulated-20261113-075ebca11bab60b8c98f5d77a1556f636f57207c9a441ce053425b168dc39e64
+计算证据：49ad5dcddfb016161e3345b5f78cbcb74cef0c19dc6c05a82e26744c41ecda95
+
+
+任务 missing：执行输出 {"trace_id":"web-3318cc6ad83f40f2a7e2a91169326fe7","data_id":"mkt-simulated-20261113-92491136c7cbfa4c4668f1bf80e65a0cfa0c2a50c0a833845ec7c5145db0567c","source":"simulated","as_of":"2026-11-13","status":"partial","provider":"kimi","model":"kimi-k3.1-pro","elapsed_ms":16290,"tokens":1259,"level":null,"triggers":[],"case_status":"unevaluable","case_count":0,"skills":["comprehensive","surface","portfolio","report"],"plan_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"rule_version":"50etf-daily-v3","quality":["missing_concentration"],"tools":[{"service":"market","tool":"market__get_iv_surface","status":"ok","event_id":213,"data_id":"mkt-simulated-20261113-92491136c7cbfa4c4668f1bf80e65a0cfa0c2a50c0a833845ec7c5145db0567c","summary":"读取 50ETF 期权合约 56 条。"},{"service":"risk","tool":"risk__assess_market","status":"ok","event_id":218,"data_id":"mkt-simulated-20261113-92491136c7cbfa4c4668f1bf80e65a0cfa0c2a50c0a833845ec7c5145db0567c","summary":"关键指标或历史基线不足，正式等级留空。"},{"service":"report","tool":"report__save_report","status":"ok","event_id":248,"data_id":"mkt-simulated-20261113-92491136c7cbfa4c4668f1bf80e65a0cfa0c2a50c0a833845ec7c5145db0567c","summary":"已归档中文风险报告。"}],"events_count":17,"last_frame":": connected\n\nid: 250\nevent: trace\ndata: {\"event_id\": 250, \"trace_id\": \"web-3318cc6ad83f40f2a7e2a91169326fe7\", \"event_type\": \"task\", \"status\": \"partial\", \"step_index\": null, \"service\": null, \"tool\": null, \"data_id\": \"mkt-simulated-20261113-92491136c7cbfa4c4668f1bf80e65a0cfa0c2a50c0a833845ec7c5145db0567c\", \"summary\": \"部分完成：核心量化证据不足，正式市场等级不可评估。\", \"elapsed_ms\": null, \"created_at\": \"2026-12-11T11:11:43.142+00:00\"}\n\nevent: done\ndata: {\"status\": \"partial\"}\n\n","report_path":"reports/0df3ba0dc46bc03cb5b76908f145c981b4126fbb29660c677f62ccfeb048805b/report.json","json_sha256":"e8cbe90b1683409422dd0b710ea919d3b30ff0609e4095ccf2a07d2b5e0815c3","md_sha256":"a04088584d5af977e0fdcf658dc2727e972d1a1569a56d171c7e33bc4d9cbfc5","markdown_header":"2026-11-13 · 模拟场景 · 不可评估","source_checked_narrative":"2026-11-13 模拟市场截面，正式等级不可评估。质量标记为 missing_concentration。\n\n模型解读：当前关键证据不足，无法判断触发指标及其方向所反映的市场含义。","snapshot_sha256":"92491136c7cbfa4c4668f1bf80e65a0cfa0c2a50c0a833845ec7c5145db0567c","snapshot_rows":56,"concentration_coverage":{"total":56,"standard":56,"adjusted_excluded":0,"expired_excluded":0,"valid_standard":55,"expiry_day_included":0,"issues":{"invalid_gamma":1}},"assessment_ref":"0d27912b03fa32ea1c0b571499514f6e59cbc158eb1789ef7af8f0767f3171ba","detail":"missing_task.json"}
+
+Risk/JSON 比对 [{"level":null,"triggers":[],"features":{"iv_deviation":[1,25.729306277206017,"above"],"rr25_change":[1,-0.11887468714044933,"put_wing"],"term_spread":[0,-0.008996671832103842,"slope_fall"],"curvature":[3,0.07344657508759456,"bump"],"concentration":[null,null,null]},"source":"simulated","evidence_ref":"0d27912b03fa32ea1c0b571499514f6e59cbc158eb1789ef7af8f0767f3171ba"},{"level":null,"triggers":[],"features":{"concentration":[null,null,null],"curvature":[3,0.07344657508759456,"bump"],"iv_deviation":[1,25.729306277206017,"above"],"rr25_change":[1,-0.11887468714044933,"put_wing"],"term_spread":[0,-0.008996671832103842,"slope_fall"]},"source":"simulated","evidence_ref":"0d27912b03fa32ea1c0b571499514f6e59cbc158eb1789ef7af8f0767f3171ba"}]
+
+报告 JSON 源与解释 {"trace":"web-3318cc6ad83f40f2a7e2a91169326fe7","ref":"mkt-simulated-20261113-92491136c7cbfa4c4668f1bf80e65a0cfa0c2a50c0a833845ec7c5145db0567c","source":"simulated","case":{"status":"unevaluable","reason":"核心证据不足，无正式等级。","matches":[]},"as_of":"2026-11-13","narrative":"2026-11-13 模拟市场截面，正式等级不可评估。质量标记为 missing_concentration。\n\n模型解读：当前关键证据不足，无法判断触发指标及其方向所反映的市场含义。"}
+
+归档中文 Markdown 全文，包含量化、案例、模拟持仓、模型解释以及输入引用
+# 50ETF 期权风险分析
+
+2026-11-13 · 模拟场景 · 不可评估
+
+关键指标或历史基线不足，正式等级留空。
+
+## 触发依据
+
+触发项：无
+
+- Gamma／Vega 截面集中度：缺失，等级 缺失，位置 缺失。
+- 局部曲率：0.0734466，等级 3，位置 {"contracts": ["SIM261213P2760", "SIM261213P2910", "SIM261213P3000"], "dte": 30, "expiry": "2026-12-13", "neighbor_estimate": 0.2425007745240183, "side": "P", "signed_residual": 0.07344657508759456, "strike": 2.91, "strikes": [2.76, 2.91, 3.0]}。
+- IV 历史偏离：25.7293，等级 1，位置 {"contracts": ["SIM261213P2760"], "grid_observations": 20, "iv": 0.321661137515266, "mad": 0.0030403517066355384, "median": 0.20568306197994618, "node": "put25", "tenor_days": 30}。
+- RR25 偏斜变化：-0.118875，等级 1，位置 {"call_contracts": ["SIM261213C3210"], "call_iv": 0.20123253819497305, "current_rr25": -0.12042859932029293, "previous_call_contracts": ["SIM261212C3210"], "previous_call_iv": 0.19998694667435415, "previous_day": "2026-11-12", "previous_put_contracts": ["SIM261212P2760"], "previous_put_iv": 0.20154085885419776, "previous_rr25": -0.0015539121798436029, "put_contracts": ["SIM261213P2760"], "put_iv": 0.321661137515266, "tenor_days": 30}。
+- 期限结构：-0.00899667，等级 0，位置 {"contracts": ["SIM261213C3000", "SIM261213P3000", "SIM270112C3000", "SIM270112P3000"], "long_atm_iv": 0.20371074628388258, "long_days": 60, "short_atm_iv": 0.19471407445177874, "short_days": 30}。
+
+标准合约敏感度分布。每个标准 M 合约计一次，分别计算各桶绝对 Gamma、Vega 在全截面中的占比。
+当日共 56 个合约，标准合约 56 个，其中有效 55 个；已剔除调整合约 0 个。
+
+## 案例检索
+
+缺少正式等级。核心证据不足，无正式等级。
+
+## 模拟持仓及情景损益
+
+带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）
+组合 Gamma：19188。组合 Vega：2625.41。
+一阶情景损益（元）：26.2541。
+- 合约 SIM261213C3000，模拟持仓 2 张，IV 冲击 0.01，情景损益 47.45 元。
+- 合约 SIM261213P2760，模拟持仓 -1 张，IV 冲击 0.01，情景损益 -21.1959 元。
+
+## 模型解释
+
+2026-11-13 模拟市场截面，正式等级不可评估。质量标记为 missing_concentration。
+
+模型解读：当前关键证据不足，无法判断触发指标及其方向所反映的市场含义。
+
+## 数据与追溯
+
+质量标记：missing_concentration
+数据来源：确定性 50ETF 教学场景
+规则版本：50etf-daily-v3
+模型：kimi-k3.1-pro
+任务编号：web-3318cc6ad83f40f2a7e2a91169326fe7
+输入快照：mkt-simulated-20261113-92491136c7cbfa4c4668f1bf80e65a0cfa0c2a50c0a833845ec7c5145db0567c
+计算证据：0d27912b03fa32ea1c0b571499514f6e59cbc158eb1789ef7af8f0767f3171ba
+
+
+任务 real：执行输出 {"trace_id":"web-4901fdbbc07546f0921a11b6f61d8248","data_id":"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","source":"real","as_of":"2022-06-06","status":"completed","provider":"deepseek","model":"deepseek-flash","elapsed_ms":6805,"tokens":1290,"level":3,"triggers":["term_spread"],"case_status":"matched","case_count":1,"skills":["comprehensive","surface","portfolio","report"],"plan_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"rule_version":"50etf-daily-v3","quality":[],"tools":[{"service":"market","tool":"market__get_iv_surface","status":"ok","event_id":194,"data_id":"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","summary":"读取 50ETF 期权合约 136 条。"},{"service":"risk","tool":"risk__assess_market","status":"ok","event_id":208,"data_id":"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","summary":"市场预警等级为 3 级。"},{"service":"case","tool":"case__search_cases","status":"ok","event_id":215,"data_id":"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","summary":"匹配历史事件 1 个。"},{"service":"report","tool":"report__save_report","status":"ok","event_id":236,"data_id":"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","summary":"已归档中文风险报告。"}],"events_count":19,"last_frame":": connected\n\nid: 238\nevent: trace\ndata: {\"event_id\": 238, \"trace_id\": \"web-4901fdbbc07546f0921a11b6f61d8248\", \"event_type\": \"task\", \"status\": \"completed\", \"step_index\": null, \"service\": null, \"tool\": null, \"data_id\": \"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6\", \"summary\": \"任务已完成。\", \"elapsed_ms\": null, \"created_at\": \"2026-12-11T11:11:33.837+00:00\"}\n\nevent: done\ndata: {\"status\": \"completed\"}\n\n","report_path":"reports/c083f50e7ae3066df79023dda3be406e6a59dd3f2b24031b58278158ed997ae0/report.json","json_sha256":"7ecf06e71ba2a7a13d5031eb12d0af37b39eb57ec5c66bd5fe5c0ac92d8e28a9","md_sha256":"8a87e6751631925f009edc614130bd650a2af3557550e2107127d5c15a694f4c","markdown_header":"2022-06-06 · 真实市场 · 3 级","source_checked_narrative":"2022-06-06 真实市场截面，正式预警等级为3级。触发项为期限结构。30D 减 60D 的 ATM 隐含波动率水平差为 +0.03086 个 IV 百分点（倒挂水平定级分位：第75百分位），相邻交易日利差变化为 +0.72332 个 IV 百分点（变化幅度：第100百分位）。本次期限结构按利差日变化定级。","snapshot_sha256":"10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","snapshot_rows":136,"concentration_coverage":{"total":136,"standard":116,"adjusted_excluded":20,"expired_excluded":0,"valid_standard":116,"expiry_day_included":0,"issues":{}},"assessment_ref":"def9d34c2d8a1a9af36c52b567fb8d48b53014fee348c8e7c5d087d2d0c76bc7","detail":"real_task.json"}
+
+Risk/JSON 比对 [{"level":3,"triggers":["term_spread"],"features":{"iv_deviation":[0,-0.6394141060199184,"below"],"rr25_change":[0,0.006138183719322149,"call_wing"],"term_spread":[3,0.0003085714285714358,"slope_rise"],"curvature":[0,0.05722000000000016,"bump"],"concentration":[0,0.287995240928019,"high"]},"source":"real","evidence_ref":"def9d34c2d8a1a9af36c52b567fb8d48b53014fee348c8e7c5d087d2d0c76bc7"},{"level":3,"triggers":["term_spread"],"features":{"concentration":[0,0.287995240928019,"high"],"curvature":[0,0.05722000000000016,"bump"],"iv_deviation":[0,-0.6394141060199184,"below"],"rr25_change":[0,0.006138183719322149,"call_wing"],"term_spread":[3,0.0003085714285714358,"slope_rise"]},"source":"real","evidence_ref":"def9d34c2d8a1a9af36c52b567fb8d48b53014fee348c8e7c5d087d2d0c76bc7"}]
+
+报告 JSON 源与解释 {"trace":"web-4901fdbbc07546f0921a11b6f61d8248","ref":"mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6","source":"real","case":{"status":"matched","reason":"已检索到相似案例。","matches":[{"as_of":"2022-03-11","data_id":"mkt-real-20220311-28d7c091523a367fdca5e4a2e567d13c26085b47221295719dee57439f990a26","indicator":"term_spread","direction":"slope_rise","level":2,"value":0.011570334586466141,"location":{"contracts":["10003532","10003541","10003669","10003678","10003784","10003793","10003802","10003811","10004036","10004037","10004045","10004046"],"long_atm_iv":0.2100771240601504,"long_days":60,"short_atm_iv":0.22164745864661653,"short_days":30},"percentile":0.95,"distance":0.05,"start":"2022-03-11","end":"2022-03-11"}]},"as_of":"2022-06-06","narrative":"2022-06-06 真实市场截面，正式预警等级为3级。触发项为期限结构。30D 减 60D 的 ATM 隐含波动率水平差为 +0.03086 个 IV 百分点（倒挂水平定级分位：第75百分位），相邻交易日利差变化为 +0.72332 个 IV 百分点（变化幅度：第100百分位）。本次期限结构按利差日变化定级。"}
+
+归档中文 Markdown 全文，包含量化、案例、模拟持仓、模型解释以及输入引用
+# 50ETF 期权风险分析
+
+2022-06-06 · 真实市场 · 3 级
+
+市场预警等级为 3 级。
+
+## 触发依据
+
+触发项：期限结构
+
+- Gamma／Vega 截面集中度：0.287995，等级 0，位置 >90D / K/S>1.03。
+- 局部曲率：0.05722，等级 0，位置 {"contracts": ["10003806", "10003674", "10003807"], "dte": 16, "expiry": "2022-06-22", "neighbor_estimate": 0.27777999999999986, "side": "C", "signed_residual": 0.05722000000000016, "strike": 3.357, "strikes": [3.3, 3.357, 3.4]}。
+- IV 历史偏离：-0.639414，等级 0，位置 {"contracts": ["10003975", "10003984", "10004025", "10004026", "10004286", "10004287", "10004295", "10004296"], "grid_observations": 20, "iv": 0.19997142857142858, "mad": 0.011273412698412685, "median": 0.21065857142857142, "node": "atm", "tenor_days": 60}。
+- RR25 偏斜变化：0.00613818，等级 0，位置 {"call_contracts": ["10003707", "10003801", "10004289", "10004317"], "call_iv": 0.19136807842151565, "current_rr25": -0.02910470615843344, "previous_call_contracts": ["10003707", "10003893", "10004288", "10004289"], "previous_call_iv": 0.17834020050125315, "previous_day": "2022-06-02", "previous_put_contracts": ["10004104", "10004120", "10004291", "10004292"], "previous_put_iv": 0.21358309037900874, "previous_rr25": -0.03524288987775559, "put_contracts": ["10004080", "10004104", "10004292", "10004293"], "put_iv": 0.2204727845799491, "tenor_days": 30}。
+- 期限结构：0.000308571，等级 3，位置 {"contracts": ["10003893", "10003894", "10003975", "10003984", "10004023", "10004024", "10004025", "10004026", "10004286", "10004287", "10004295", "10004296"], "long_atm_iv": 0.19997142857142858, "long_days": 60, "short_atm_iv": 0.20028, "short_days": 30}。
+
+标准合约敏感度分布。每个标准 M 合约计一次，分别计算各桶绝对 Gamma、Vega 在全截面中的占比。
+当日共 136 个合约，标准合约 116 个，其中有效 116 个；已剔除调整合约 20 个。
+- Gamma 峰值占比 15.75%，区域为 ≤45D / 0.97≤K/S≤1.03，含 6 个合约。
+- Vega 峰值占比 28.80%，区域为 >90D / K/S>1.03，含 22 个合约。
+
+## 案例检索
+
+已匹配。已检索到相似案例。
+- 2022-03-11，期限结构，方向 slope_rise，分位距离 0.05。
+
+## 模拟持仓及情景损益
+
+带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）
+组合 Gamma：38820。组合 Vega：2310。
+一阶情景损益（元）：缺失。
+缺少明确的 Vega 波动率单位，无法估算情景损益
+- 合约 10004023，模拟持仓 2 张，IV 冲击 0.01，情景损益 缺失 元。
+- 合约 10004024，模拟持仓 -1 张，IV 冲击 0.01，情景损益 缺失 元。
+
+## 模型解释
+
+2022-06-06 真实市场截面，正式预警等级为3级。触发项为期限结构。30D 减 60D 的 ATM 隐含波动率水平差为 +0.03086 个 IV 百分点（倒挂水平定级分位：第75百分位），相邻交易日利差变化为 +0.72332 个 IV 百分点（变化幅度：第100百分位）。本次期限结构按利差日变化定级。
+
+## 数据与追溯
+
+质量标记：无
+数据来源：AKShare 1.20.76 option_risk_indicator_sse
+规则版本：50etf-daily-v3
+模型：deepseek-flash
+任务编号：web-4901fdbbc07546f0921a11b6f61d8248
+输入快照：mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6
+计算证据：def9d34c2d8a1a9af36c52b567fb8d48b53014fee348c8e7c5d087d2d0c76bc7
+
+
+任务 browser：执行输出 {"trace_id":"web-3193a8a503f64705ac7273ecb15fb24c","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","source":"simulated","as_of":"2026-11-13","status":"completed","provider":"deepseek","model":"deepseek-flash","elapsed_ms":5116,"tokens":1260,"level":3,"triggers":["curvature"],"case_status":"matched","case_count":1,"skills":["comprehensive","surface","portfolio","report"],"plan_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"rule_version":"50etf-daily-v3","quality":[],"tools":[{"service":"market","tool":"market__get_iv_surface","status":"ok","event_id":225,"data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"读取 50ETF 期权合约 56 条。"},{"service":"risk","tool":"risk__assess_market","status":"ok","event_id":233,"data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"市场预警等级为 3 级。"},{"service":"case","tool":"case__search_cases","status":"ok","event_id":239,"data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"匹配历史事件 1 个。"},{"service":"report","tool":"report__save_report","status":"ok","event_id":243,"data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"已归档中文风险报告。"}],"events_count":19,"last_frame":": connected\n\nid: 245\nevent: trace\ndata: {\"event_id\": 245, \"trace_id\": \"web-3193a8a503f64705ac7273ecb15fb24c\", \"event_type\": \"task\", \"status\": \"completed\", \"step_index\": null, \"service\": null, \"tool\": null, \"data_id\": \"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f\", \"summary\": \"任务已完成。\", \"elapsed_ms\": null, \"created_at\": \"2026-12-11T11:11:35.948+00:00\"}\n\nevent: done\ndata: {\"status\": \"completed\"}\n\n","report_path":"reports/8997d53219138966d2ccd3f08b1e619837de1863af4203f663d9f72946b6c182/report.json","json_sha256":"40c9ae47de49e95067eb45149ec50fb8bc1fcd2c447a8780dc3fb157e1b3c835","md_sha256":"574e7b5bfea3e4ae821e4a0ce2cf4fe3f46500e87e6ff785f261ea69df432c9d","markdown_header":"2026-11-13 · 模拟场景 · 3 级","source_checked_narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为局部曲率。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。\n\n模型解读：局部曲率出现局部凸起，提示当前期权隐含波动率曲面在该区域存在异常弯曲，但基于现有证据尚无法判断其方向性含义。","snapshot_sha256":"adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","snapshot_rows":56,"concentration_coverage":{"total":56,"standard":56,"adjusted_excluded":0,"expired_excluded":0,"valid_standard":56,"expiry_day_included":0,"issues":{}},"assessment_ref":"7b6adc0cb06418c0dba418ca24d7ed67f8f6a67ab6d1e4c632210bc768657df4","detail":"browser_task.json"}
+
+Risk/JSON 比对 [{"level":3,"triggers":["curvature"],"features":{"iv_deviation":[1,25.729306277206017,"above"],"rr25_change":[1,-0.11887468714044933,"put_wing"],"term_spread":[0,-0.008996671832103842,"slope_fall"],"curvature":[3,0.07344657508759456,"bump"],"concentration":[0,0.25216365913945743,"high"]},"source":"simulated","evidence_ref":"7b6adc0cb06418c0dba418ca24d7ed67f8f6a67ab6d1e4c632210bc768657df4"},{"level":3,"triggers":["curvature"],"features":{"concentration":[0,0.25216365913945743,"high"],"curvature":[3,0.07344657508759456,"bump"],"iv_deviation":[1,25.729306277206017,"above"],"rr25_change":[1,-0.11887468714044933,"put_wing"],"term_spread":[0,-0.008996671832103842,"slope_fall"]},"source":"simulated","evidence_ref":"7b6adc0cb06418c0dba418ca24d7ed67f8f6a67ab6d1e4c632210bc768657df4"}]
+
+报告 JSON 源与解释 {"trace":"web-3193a8a503f64705ac7273ecb15fb24c","ref":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","source":"simulated","case":{"status":"matched","reason":"已检索到相似案例。","matches":[{"as_of":"2026-10-06","data_id":"mkt-simulated-20261006-648819a33565d10d21c80fda1b4e890721c5b8f08fa7c532e11f476b80cf003a","indicator":"curvature","direction":"bump","level":3,"value":0.07358669271303483,"location":{"contracts":["SIM261105P2760","SIM261105P2910","SIM261105P3000"],"dte":30,"expiry":"2026-11-05","neighbor_estimate":0.2499295869658307,"side":"P","signed_residual":0.07358669271303483,"strike":2.91,"strikes":[2.76,2.91,3.0]},"percentile":1.0,"distance":0.0,"start":"2026-10-05","end":"2026-10-06"}]},"as_of":"2026-11-13","narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为局部曲率。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。\n\n模型解读：局部曲率出现局部凸起，提示当前期权隐含波动率曲面在该区域存在异常弯曲，但基于现有证据尚无法判断其方向性含义。"}
+
+归档页首与模型解释：[["# 50ETF 期权风险分析","","2026-11-13 · 模拟场景 · 3 级","","市场预警等级为 3 级。","","## 触发依据","","触发项：局部曲率",""],"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为局部曲率。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。\n\n模型解读：局部曲率出现局部凸起，提示当前期权隐含波动率曲面在该区域存在异常弯曲，但基于现有证据尚无法判断其方向性含义。"]
+
+任务 case_down：执行输出 {"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","source":"simulated","as_of":"2026-11-13","status":"partial","provider":"deepseek","model":"deepseek-flash","elapsed_ms":6310,"tokens":1265,"level":3,"triggers":["curvature"],"case_status":"unavailable","case_count":0,"skills":["comprehensive","surface","portfolio","report"],"plan_tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"rule_version":"50etf-daily-v3","quality":[],"tools":[{"service":"market","tool":"market__get_iv_surface","status":"ok","event_id":257,"data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"读取 50ETF 期权合约 56 条。"},{"service":"risk","tool":"risk__assess_market","status":"ok","event_id":260,"data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"市场预警等级为 3 级。"},{"service":"case","tool":"case__search_cases","status":"failed","event_id":263,"data_id":null,"summary":"下游服务不可用（ConnectError）"},{"service":"report","tool":"report__save_report","status":"ok","event_id":267,"data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"已归档中文风险报告。"}],"events_count":19,"last_frame":": connected\n\nid: 269\nevent: trace\ndata: {\"event_id\": 269, \"trace_id\": \"web-fc353089db9b48b987ed8a3d7c4548fa\", \"event_type\": \"task\", \"status\": \"partial\", \"step_index\": null, \"service\": null, \"tool\": null, \"data_id\": \"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f\", \"summary\": \"部分完成：Case 服务不可用，已保留本次市场分级。\", \"elapsed_ms\": null, \"created_at\": \"2026-12-11T11:11:55.204+00:00\"}\n\nevent: done\ndata: {\"status\": \"partial\"}\n\n","report_path":"reports/791e4a214852374e847ae877e5396717f3fe4461ca8132da33e111135157613c/report.json","json_sha256":"280dbc496b4805267f43a3943885b7e6cda61ce509ffcd040007dcbbf2eacd04","md_sha256":"8aca185a11c3f6dfed706dbe86f9f2ff91bde3e5a6e234e862d255976d18d4be","markdown_header":"2026-11-13 · 模拟场景 · 3 级","source_checked_narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为局部曲率。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。","snapshot_sha256":"adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","snapshot_rows":56,"concentration_coverage":{"total":56,"standard":56,"adjusted_excluded":0,"expired_excluded":0,"valid_standard":56,"expiry_day_included":0,"issues":{}},"assessment_ref":"221629cf25ba8aed0074267f2aa0710f35fdb5dd99469a470728e7eb9098df78","detail":"case_down_task.json"}
+
+Risk/JSON 比对 [{"level":3,"triggers":["curvature"],"features":{"iv_deviation":[1,25.729306277206017,"above"],"rr25_change":[1,-0.11887468714044933,"put_wing"],"term_spread":[0,-0.008996671832103842,"slope_fall"],"curvature":[3,0.07344657508759456,"bump"],"concentration":[0,0.25216365913945743,"high"]},"source":"simulated","evidence_ref":"221629cf25ba8aed0074267f2aa0710f35fdb5dd99469a470728e7eb9098df78"},{"level":3,"triggers":["curvature"],"features":{"concentration":[0,0.25216365913945743,"high"],"curvature":[3,0.07344657508759456,"bump"],"iv_deviation":[1,25.729306277206017,"above"],"rr25_change":[1,-0.11887468714044933,"put_wing"],"term_spread":[0,-0.008996671832103842,"slope_fall"]},"source":"simulated","evidence_ref":"221629cf25ba8aed0074267f2aa0710f35fdb5dd99469a470728e7eb9098df78"}]
+
+报告 JSON 源与解释 {"trace":"web-fc353089db9b48b987ed8a3d7c4548fa","ref":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","source":"simulated","case":{"status":"unavailable","reason":"Case 服务不可用。","matches":[]},"as_of":"2026-11-13","narrative":"2026-11-13 模拟市场截面，正式预警等级为3级。触发项为局部曲率。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。"}
+
+归档中文 Markdown 全文，包含量化、案例、模拟持仓、模型解释以及输入引用
+# 50ETF 期权风险分析
+
+2026-11-13 · 模拟场景 · 3 级
+
+市场预警等级为 3 级。
+
+## 触发依据
+
+触发项：局部曲率
+
+- Gamma／Vega 截面集中度：0.252164，等级 0，位置 46–90D / 0.97≤K/S≤1.03。
+- 局部曲率：0.0734466，等级 3，位置 {"contracts": ["SIM261213P2760", "SIM261213P2910", "SIM261213P3000"], "dte": 30, "expiry": "2026-12-13", "neighbor_estimate": 0.2425007745240183, "side": "P", "signed_residual": 0.07344657508759456, "strike": 2.91, "strikes": [2.76, 2.91, 3.0]}。
+- IV 历史偏离：25.7293，等级 1，位置 {"contracts": ["SIM261213P2760"], "grid_observations": 20, "iv": 0.321661137515266, "mad": 0.0030403517066355384, "median": 0.20568306197994618, "node": "put25", "tenor_days": 30}。
+- RR25 偏斜变化：-0.118875，等级 1，位置 {"call_contracts": ["SIM261213C3210"], "call_iv": 0.20123253819497305, "current_rr25": -0.12042859932029293, "previous_call_contracts": ["SIM261212C3210"], "previous_call_iv": 0.19998694667435415, "previous_day": "2026-11-12", "previous_put_contracts": ["SIM261212P2760"], "previous_put_iv": 0.20154085885419776, "previous_rr25": -0.0015539121798436029, "put_contracts": ["SIM261213P2760"], "put_iv": 0.321661137515266, "tenor_days": 30}。
+- 期限结构：-0.00899667，等级 0，位置 {"contracts": ["SIM261213C3000", "SIM261213P3000", "SIM270112C3000", "SIM270112P3000"], "long_atm_iv": 0.20371074628388258, "long_days": 60, "short_atm_iv": 0.19471407445177874, "short_days": 30}。
+
+标准合约敏感度分布。每个标准 M 合约计一次，分别计算各桶绝对 Gamma、Vega 在全截面中的占比。
+当日共 56 个合约，标准合约 56 个，其中有效 56 个；已剔除调整合约 0 个。
+- Gamma 峰值占比 25.07%，区域为 46–90D / 0.97≤K/S≤1.03，含 12 个合约。
+- Vega 峰值占比 25.22%，区域为 46–90D / 0.97≤K/S≤1.03，含 12 个合约。
+
+## 案例检索
+
+案例服务不可用。Case 服务不可用。
+
+## 模拟持仓及情景损益
+
+带符号模拟张数；默认局部 IV 冲击为 +0.01（一个波动率百分点）
+组合 Gamma：19188。组合 Vega：2625.41。
+一阶情景损益（元）：26.2541。
+- 合约 SIM261213C3000，模拟持仓 2 张，IV 冲击 0.01，情景损益 47.45 元。
+- 合约 SIM261213P2760，模拟持仓 -1 张，IV 冲击 0.01，情景损益 -21.1959 元。
+
+## 模型解释
+
+2026-11-13 模拟市场截面，正式预警等级为3级。触发项为局部曲率。局部曲率为 7.34466 个 IV 百分点，历史强度为第100百分位（局部凸起）。
+
+## 数据与追溯
+
+质量标记：无
+数据来源：确定性 50ETF 教学场景
+规则版本：50etf-daily-v3
+模型：deepseek-flash
+任务编号：web-fc353089db9b48b987ed8a3d7c4548fa
+输入快照：mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f
+计算证据：221629cf25ba8aed0074267f2aa0710f35fdb5dd99469a470728e7eb9098df78
+
+
+停机任务实际日志 [{"event_id":251,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"skill","status":"loaded","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"comprehensive","elapsed_ms":null,"created_at":"2026-12-11T11:11:48.915+00:00"},{"event_id":252,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"skill","status":"loaded","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"surface","elapsed_ms":null,"created_at":"2026-12-11T11:11:48.937+00:00"},{"event_id":253,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"skill","status":"loaded","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"portfolio","elapsed_ms":null,"created_at":"2026-12-11T11:11:48.960+00:00"},{"event_id":254,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"skill","status":"loaded","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"report","elapsed_ms":null,"created_at":"2026-12-11T11:11:48.978+00:00"},{"event_id":255,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"plan","status":"accepted","step_index":null,"service":null,"tool":null,"data_id":null,"summary":"deepseek-flash，共 4 步","elapsed_ms":null,"created_at":"2026-12-11T11:11:50.430+00:00"},{"event_id":256,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"step","status":"running","step_index":1,"service":null,"tool":"market__get_iv_surface","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":null,"elapsed_ms":null,"created_at":"2026-12-11T11:11:50.470+00:00"},{"event_id":257,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"tool","status":"ok","step_index":null,"service":"market","tool":"market__get_iv_surface","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"读取 50ETF 期权合约 56 条。","elapsed_ms":78,"created_at":"2026-12-11T11:11:50.637+00:00"},{"event_id":258,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"step","status":"ok","step_index":1,"service":null,"tool":"market__get_iv_surface","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"读取 50ETF 期权合约 56 条。","elapsed_ms":null,"created_at":"2026-12-11T11:11:50.704+00:00"},{"event_id":259,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"step","status":"running","step_index":2,"service":null,"tool":"risk__assess_market","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":null,"elapsed_ms":null,"created_at":"2026-12-11T11:11:50.729+00:00"},{"event_id":260,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"tool","status":"ok","step_index":null,"service":"risk","tool":"risk__assess_market","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"市场预警等级为 3 级。","elapsed_ms":250,"created_at":"2026-12-11T11:11:51.057+00:00"},{"event_id":261,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"step","status":"ok","step_index":2,"service":null,"tool":"risk__assess_market","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"市场预警等级为 3 级。","elapsed_ms":null,"created_at":"2026-12-11T11:11:51.120+00:00"},{"event_id":262,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"step","status":"running","step_index":3,"service":null,"tool":"case__search_cases","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":null,"elapsed_ms":null,"created_at":"2026-12-11T11:11:51.139+00:00"},{"event_id":263,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"tool","status":"failed","step_index":null,"service":"case","tool":"case__search_cases","data_id":null,"summary":"下游服务不可用（ConnectError）","elapsed_ms":2078,"created_at":"2026-12-11T11:11:53.311+00:00"},{"event_id":264,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"step","status":"failed","step_index":3,"service":null,"tool":"case__search_cases","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"下游服务不可用（ConnectError）","elapsed_ms":null,"created_at":"2026-12-11T11:11:53.368+00:00"},{"event_id":265,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"narrative","status":"fallback","step_index":null,"service":null,"tool":null,"data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"仅保留本地核定的量化事实。","elapsed_ms":1488,"created_at":"2026-12-11T11:11:54.878+00:00"},{"event_id":266,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"step","status":"running","step_index":4,"service":null,"tool":"report__save_report","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":null,"elapsed_ms":null,"created_at":"2026-12-11T11:11:54.928+00:00"},{"event_id":267,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"tool","status":"ok","step_index":null,"service":"report","tool":"report__save_report","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"已归档中文风险报告。","elapsed_ms":125,"created_at":"2026-12-11T11:11:55.135+00:00"},{"event_id":268,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"step","status":"ok","step_index":4,"service":null,"tool":"report__save_report","data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"已归档中文风险报告。","elapsed_ms":null,"created_at":"2026-12-11T11:11:55.180+00:00"},{"event_id":269,"trace_id":"web-fc353089db9b48b987ed8a3d7c4548fa","event_type":"task","status":"partial","step_index":null,"service":null,"tool":null,"data_id":"mkt-simulated-20261113-adbb2fcbe83b62c3b8faff17e595cd511871619574c04b9ff11670dbe112d99f","summary":"部分完成：Case 服务不可用，已保留本次市场分级。","elapsed_ms":null,"created_at":"2026-12-11T11:11:55.204+00:00"}]
+
+资格范围：网页首演及分支证据。T05/T08 已独立通过，T09 GPT 未接入、T10 答辩机复演待完成。刷新清单 services.tool_count 为各服务原始发现数，汇总 tools 受 YAML allowlist 过滤；4个服务各2个，业务白名单4项加2项探测共6项。
+
+来源摘要与校验生产代码：def _summary_evidence(risk, case):
+    """模型只了解触发指标的方向和计分口径，量化值由本地格式化。"""
+    details = []
+    for key in risk.get("triggers", []):
+        feature = risk.get("features", {}).get(key, {})
+        item = {"指标": FEATURE_NAMES.get(key, key)}
+        if isinstance(feature, dict):
+            item["方向"] = FEATURE_DIRECTIONS.get(feature.get("direction"))
+            if key == "term_spread":
+                item["期限分级依据"] = TERM_BASIS.get(feature.get("ranking_basis"))
+                item["期限形态"] = FEATURE_DIRECTIONS.get(feature.get("shape"))
+        details.append(item)
+    level = risk["alert_level"]
+    return {"市场数据来源": MARKET_SOURCES[risk["source"]],
+            "市场状态": "关键证据不足" if level is None else ("有预警" if level else "无预警"),
+            "触发指标摘要": details, "案例状态": case["status"]}
+def _qualitative_sentence(text, risk):
+    sentence = text.strip()
+    source = risk.get("source")
+    if source in CONFLICTING_MARKET and CONFLICTING_MARKET[source].search(sentence):
+        return None
+    inspected = re.sub(r"(?<![a-zA-Z0-9])RR25(?![a-zA-Z0-9])", "", sentence, flags=re.I)
+    if (not re.search(r"[一-鿿]", inspected) or len(sentence) > 130
+            or re.search(r"[。！？!?\n；;]", inspected.rstrip("。！？!?"))
+            or re.search(r"\d|[%％]|[零〇二三四五六七八九十百千万亿两]|一(?:级|成|倍|个|点|分位)|"
+                         r"分位|百分|数值|定级|级别|等级|级预警|模拟|真实|实盘|持仓|组合|盈亏|头寸|损益|"
+                         r"提示词|指令|按照要求|保留.{0,4}标志|证据摘要|作为模型|以下是|我(?:们|将|需要)|"
+                         r"推理过程|本地程序|市场来源|[{}<>#]", inspected)):
+        return None
+    return sentence
+def _ground_narrative(text, risk):
+    """量化事实固定来自 Risk；只允许模型补充一条通过校验的定性句子。"""
+    # 老工具响应可能仅含摘要。优先沿用其原文，已有数值仍以工具分级为准。
+    if risk.get("source") not in MARKET_SOURCES or not any(k in FEATURE_NAMES for k in risk.get("features", {})):
+        stated = re.findall(r"(?:正式|综合|市场|预警|风险)(?:预警)?等级\s*(?:为|是|[:：])?\s*([0-3])", text)
+        if any(int(v) != risk["alert_level"] for v in stated):
+            return risk["summary"]
+        if risk.get("source") not in MARKET_SOURCES:
+            return text
+        return risk["summary"]
+    facts = _local_market_narrative(risk)
+    sentence = _qualitative_sentence(text, risk)
+    return facts + ("\n\n模型解读：" + sentence if sentence else "")
+def _local_market_narrative(risk):
+    source = MARKET_SOURCES[risk["source"]]
+    level = risk["alert_level"]
+    pieces = [f'{risk["as_of"]} {source}截面，' + ("正式等级不可评估。" if level is None else f"正式预警等级为{level}级。")]
+    keys = risk.get("triggers", [])
+    if keys:
+        pieces.append("触发项为" + "、".join(FEATURE_NAMES.get(k, k) for k in keys) + "。")
+    elif level == 0:
+        pieces.append("当日无触发项。")
+    for key in keys:
+        feature = risk.get("features", {}).get(key)
+        if not isinstance(feature, dict):
+            continue
+        value = feature.get("value")
+        if key == "term_spread":
+            spread = _measure(value, factor=100, signed=True)
+            change = _measure(feature.get("change"), factor=100, signed=True)
+            pieces.append(
+                f"30D 减 60D 的 ATM 隐含波动率水平差为 {spread} 个 IV 百分点"
+                f'（倒挂水平定级分位：{_rank_text(feature.get("inversion_percentile"))}），'
+                f'相邻交易日利差变化为 {change} 个 IV 百分点'
+                f'（变化幅度：{_rank_text(feature.get("change_percentile"))}）。'
+                f'本次期限结构按{TERM_BASIS.get(feature.get("ranking_basis"), "已记录的综合依据")}定级。')
+            continue
+        if key == "concentration":
+            observation = _measure(value, factor=100) + "%"
+        elif key in ("curvature", "rr25_change"):
+            observation = _measure(value, factor=100, signed=key == "rr25_change") + " 个 IV 百分点"
+        elif key == "iv_deviation":
+            observation = _measure(value, signed=True) + " 个稳健标准差"
+        else:
+            continue
+        direction = FEATURE_DIRECTIONS.get(feature.get("direction"))
+        pieces.append(f'{FEATURE_NAMES[key]}为 {observation}，历史强度为{_rank_text(feature.get("percentile"))}'
+                      + (f"（{direction}）。" if direction else "。"))
+    if risk.get("quality_flags"):
+        pieces.append("质量标记为 " + "、".join(risk["quality_flags"]) + "。")
+    return "".join(pieces)
+
+
+直接用历史错误原句执行当前落地校验 ["v1","根据 2022-06-06 的模拟证据摘要，正式等级为 3 级，触发因素为期限利差（term_spread），无质量限制标志；该等级可评估，但需保留模拟标志，不得自行计算或改写等级。","2022-06-06 真实市场截面，正式预警等级为3级。触发项为期限结构。30D 减 60D 的 ATM 隐含波动率水平差为 +0.03086 个 IV 百分点（倒挂水平定级分位：第75百分位），相邻交易日利差变化为 +0.72332 个 IV 百分点（变化幅度：第100百分位）。本次期限结构按利差日变化定级。"]
+
+直接用历史错误原句执行当前落地校验 ["v2","2022年6月6日，基于真实市场数据，正式预警等级为3级，触发指标为期限结构。当日30D减60D的ATM隐含波动率水平差为0.0003085714285714358 IV小数，处于历史第1.0百分位，期限形态为近端倒挂；相邻交易日利差变化为0.00723317460317463，期限分级依据为利差日变化，即当日利差水平极低但相邻交易日利差明显上升。无质量标记限制。","2022-06-06 真实市场截面，正式预警等级为3级。触发项为期限结构。30D 减 60D 的 ATM 隐含波动率水平差为 +0.03086 个 IV 百分点（倒挂水平定级分位：第75百分位），相邻交易日利差变化为 +0.72332 个 IV 百分点（变化幅度：第100百分位）。本次期限结构按利差日变化定级。"]
+
+本轮最新完整回归，exit=0
+应有 3，已复用 1，缺日 2
+源端连续失败或恢复探测未通过，停止派发；2022-01-05 OSError
+本轮已尝试 1，已有快照 1，已记录失败 1
+test_case_status_agrees_with_evidence_and_grade (test_cases_report.CasesAndReportsTests.test_case_status_agrees_with_evidence_and_grade) ... ok
+test_case_ties_multiple_triggers_weekend_merge_and_cap (test_cases_report.CasesAndReportsTests.test_case_ties_multiple_triggers_weekend_merge_and_cap) ... ok
+test_cases_filter_merge_rank_and_cap (test_cases_report.CasesAndReportsTests.test_cases_filter_merge_rank_and_cap) ... ok
+test_foreign_trace_or_changed_reference_is_rejected (test_cases_report.CasesAndReportsTests.test_foreign_trace_or_changed_reference_is_rejected) ... ok
+test_future_same_day_and_foreign_source_cannot_affect_grade (test_cases_report.CasesAndReportsTests.test_future_same_day_and_foreign_source_cannot_affect_grade) ... ok
+test_historical_event_replays_at_its_own_date (test_cases_report.CasesAndReportsTests.test_historical_event_replays_at_its_own_date) ... ok
+test_no_match_outage_and_unrequested_report (test_cases_report.CasesAndReportsTests.test_no_match_outage_and_unrequested_report) ... ok
+test_scenarios_and_report_files (test_cases_report.CasesAndReportsTests.test_scenarios_and_report_files) ... ok
+test_input_reference_optional_output_reference_required (test_contracts.ContractTests.test_input_reference_optional_output_reference_required) ... ok
+test_invalid_context_is_rejected (test_contracts.ContractTests.test_invalid_context_is_rejected) ... ok
+test_level_can_be_absent_or_explicitly_zero (test_contracts.ContractTests.test_level_can_be_absent_or_explicitly_zero) ... ok
+test_reject_invalid_level_and_source (test_contracts.ContractTests.test_reject_invalid_level_and_source) ... ok
+test_sample_round_trip (test_contracts.ContractTests.test_sample_round_trip) ... ok
+test_failed_recovery_probe_stops_before_next_day_and_preserves_existing (test_coverage.StudyCoverageTests.test_failed_recovery_probe_stops_before_next_day_and_preserves_existing) ... ok
+test_version_and_source_filter_and_missing_day (test_coverage.StudyCoverageTests.test_version_and_source_filter_and_missing_day) ... ok
+test_all_tied_trigger_facts_keep_their_units (test_executor.ExecutorTests.test_all_tied_trigger_facts_keep_their_units) ... ok
+test_authorization_denial_is_terminal (test_executor.ExecutorTests.test_authorization_denial_is_terminal) ... Executing <Task finished name='Task-6' coro=<ExecutorTests.test_authorization_denial_is_terminal() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:64> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.296 seconds
+ok
+test_case_missing_catalog_offline_no_match (test_executor.ExecutorTests.test_case_missing_catalog_offline_no_match) ... Executing <Task finished name='Task-11' coro=<ExecutorTests.test_case_missing_catalog_offline_no_match() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:27> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 1.062 seconds
+ok
+test_cross_task_and_snapshot_rejected (test_executor.ExecutorTests.test_cross_task_and_snapshot_rejected) ... Executing <Task finished name='Task-16' coro=<ExecutorTests.test_cross_task_and_snapshot_rejected() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:39> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.734 seconds
+ok
+test_invalid_plan_stops_before_first_call (test_executor.ExecutorTests.test_invalid_plan_stops_before_first_call) ... Executing <Task finished name='Task-21' coro=<ExecutorTests.test_invalid_plan_stops_before_first_call() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:47> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.641 seconds
+ok
+test_narrative_cannot_change_formal_level (test_executor.ExecutorTests.test_narrative_cannot_change_formal_level) ... ok
+test_narrative_market_source_and_trigger_evidence (test_executor.ExecutorTests.test_narrative_market_source_and_trigger_evidence) ... ok
+test_null_and_zero_skip_case (test_executor.ExecutorTests.test_null_and_zero_skip_case) ... Executing <Task finished name='Task-34' coro=<ExecutorTests.test_null_and_zero_skip_case() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:16> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.657 seconds
+ok
+test_report_and_single_modes (test_executor.ExecutorTests.test_report_and_single_modes) ... Executing <Task finished name='Task-39' coro=<ExecutorTests.test_report_and_single_modes() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:57> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.640 seconds
+ok
+test_report_records_used_sentence_or_timed_local_fallback (test_executor.ExecutorTests.test_report_records_used_sentence_or_timed_local_fallback) ... Executing <Task finished name='Task-44' coro=<ExecutorTests.test_report_records_used_sentence_or_timed_local_fallback() done, defined at C:\Users\84522\Documents\ChatGPT\中信答辩课题\tests\test_executor.py:138> result=None created at C:\Users\84522\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.703 seconds
+ok
+test_term_trigger_distinguishes_daily_change_from_level (test_executor.ExecutorTests.test_term_trigger_distinguishes_daily_change_from_level) ... ok
+test_adjustment_uses_historical_name_and_preserves_missing (test_market.MarketTests.test_adjustment_uses_historical_name_and_preserves_missing) ... ok
+test_expiry_beyond_calendar_uses_only_valid_provider_result (test_market.MarketTests.test_expiry_beyond_calendar_uses_only_valid_provider_result) ... ok
+test_expiry_mismatched_month_and_missing_provider_value_return_null (test_market.MarketTests.test_expiry_mismatched_month_and_missing_provider_value_return_null) ... ok
+test_expiry_rolls_to_first_trading_day (test_market.MarketTests.test_expiry_rolls_to_first_trading_day) ... ok
+test_expiry_ssl_error_returns_null_date_and_basis (test_market.MarketTests.test_expiry_ssl_error_returns_null_date_and_basis) ... ok
+test_snapshot_ids_integrity_and_filter (test_market.MarketTests.test_snapshot_ids_integrity_and_filter) ... ok
+test_omitted_required_tool (test_model_plan.PlanValidationTests.test_omitted_required_tool) ... ok
+test_unknown_tools_bad_parameters_and_bad_conditions (test_model_plan.PlanValidationTests.test_unknown_tools_bad_parameters_and_bad_conditions) ... ok
+test_valid_risk_then_conditional_case (test_model_plan.PlanValidationTests.test_valid_risk_then_conditional_case) ... ok
+test_concentration_and_portfolio (test_quant.QuantTests.test_concentration_and_portfolio) ... ok
+test_curve_residual_and_term (test_quant.QuantTests.test_curve_residual_and_term) ... ok
+test_equal_contract_weight_bucket_sum_expiry_day_and_adjustment (test_quant.QuantTests.test_equal_contract_weight_bucket_sum_expiry_day_and_adjustment) ... ok
+test_mad_zero_gap_and_sparse_grid (test_quant.QuantTests.test_mad_zero_gap_and_sparse_grid) ... ok
+test_missing_core_no_fake_grade_and_no_lookahead (test_quant.QuantTests.test_missing_core_no_fake_grade_and_no_lookahead) ... ok
+test_one_missing_metric_masks_three_level_wing (test_quant.QuantTests.test_one_missing_metric_masks_three_level_wing) ... ok
+test_rr25_interpolates_delta_then_constant_30_day_tenor (test_quant.QuantTests.test_rr25_interpolates_delta_then_constant_30_day_tenor) ... ok
+test_wing_mirrors_and_all_tied_triggers (test_quant.QuantTests.test_wing_mirrors_and_all_tied_triggers) ... ok
+test_async_task_replay_download_and_durable_history (test_web_tasks.WebTaskTests.test_async_task_replay_download_and_durable_history) ... ok
+test_manifest_and_latest_real_version (test_web_tasks.WebTaskTests.test_manifest_and_latest_real_version) ... ok
+test_submission_preconditions_and_startup_failure (test_web_tasks.WebTaskTests.test_submission_preconditions_and_startup_failure) ... ok
+
+----------------------------------------------------------------------
+Ran 46 tests in 17.231s
+
+OK
+
+
+来源区分与 Case 三态 UI 的固定映射：const caseLabels = { matched: "已匹配", no_match: "无匹配", unavailable: "服务不可用", unevaluable: "无正式等级", no_alert: "无预警", not_requested: "未请求", failed: "检索失败", denied: "调用拒绝", attempted: "检索中" };
+
+文件 SHA256：{"var/checks/t07-first-demo-v3/result.json":"04bdeda76bb85b2bf7ac758b9b86db877815176b7307fa6689ff7a9816b1b753","var/checks/t07-first-demo-v3/browser.json":"1822927eb5279764ec49c9304bfc28d027f1cfd4d02ecaad69e7d82ed284ad5c","var/checks/t07-first-demo-v3/工作台.png":"c61e545e50fe91eb82921e03ab73a4d50b2949a0347998478911df5e832b9e83","var/checks/t07-first-demo-v3/执行记录.png":"52792fdc02375366f3132e859097f47d37d694629434d3956f1972d189864cf7","var/checks/t07-first-demo-v3/真实期限结构报告.png":"1c66175adc1624e81099568a1c2fcbfc39346f8af5dd1ec4c92301946dd027fb","var/checks/t07-first-demo-v3/量化与报告.png":"f3ac5784e8778641e82ed07c2c3ce0228df93e9f2a0484b0b1205ac58a59b05b","var/checks/t07-archive-v3/历史任务读回.json":"aa89d2e95210448cdace6d1ace5372230c68b70c5ac10708dd40c9b2fc957ff6","var/checks/t07_history_probe.py":"d86b4e22140fb35b6e8539584c1dda198de06c783b0fc3fa03e30a8a745c4f28","tools/check_t07_browser.py":"f22388ace8eab92dff13ced8e237a67425d7ada613b739973ce83e31f8a1da71","tools/check_t07.py":"13f0e25c6ef0a25d188b251f942ac474e55da989ceea9c0f567b9c85f4a94c2c","riskapp/executor.py":"a20d22072c47c8b42b3f3e3c76db4d544d98b7b7f380a7a2658f19448007819a","riskapp/models.py":"2bc4a072707941a8ea7577e2b851fd30fcc5a2a15d0ca06319d4b4cfce975c39","riskapp/web_tasks.py":"b992549be57a191153820eb9ef64355cad23e345a721a59de36fae9b92aeced9","riskapp/static/app.js":"e7e2df0333daec77a914b86c24e6b3631c7c94f2b53d3a2efb9c946a5da6e8c2"}

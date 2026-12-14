@@ -1,0 +1,164 @@
+"""网页任务接口。SQLite 保存任务与事件，报告和输入按已有本地引用读取。"""
+import asyncio
+import json
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal
+from uuid import uuid4
+
+from fastapi import APIRouter, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from riskapp.executor import execute_task
+from riskapp.market import list_snapshots, load_snapshot
+from riskapp.models import provider_status
+from riskapp.risk_archive import data_root, report_directory
+from riskapp.scenarios import SCENARIOS
+from riskapp.tracing import TraceStore
+
+
+router = APIRouter(prefix="/api")
+TERMINAL = {"completed", "partial", "failed"}
+MAX_EVENT_ID = 2**63 - 1
+
+
+class TaskInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    data_id: str = Field(min_length=1, max_length=200)
+    provider: Literal["deepseek", "kimi", "gpt"]
+    mode: Literal["comprehensive", "surface", "portfolio", "report", "auto"] = "comprehensive"
+    goal: str = Field(min_length=1, max_length=2000)
+
+
+def require_local_action(request: Request):
+    origin = request.headers.get("origin")
+    if origin is not None and origin != str(request.base_url).rstrip("/"):
+        raise HTTPException(403, "请从当前本地页面发起操作")
+
+
+@asynccontextmanager
+async def lifespan(app):
+    app.state.traces = TraceStore()
+    app.state.workers = set()
+    try:
+        yield
+    finally:
+        workers = list(app.state.workers)
+        for worker in workers:
+            worker.cancel()
+        await asyncio.gather(*workers, return_exceptions=True)
+
+
+def read_task(store, trace_id):
+    row = store.get_task(trace_id)
+    if row is None:
+        raise HTTPException(404, "未找到此任务")
+    return row
+
+
+@router.get("/samples")
+def samples():
+    selected = []
+    manifest = data_root() / "scenarios.json"
+    if manifest.is_file():
+        refs = json.loads(manifest.read_bytes())
+        for scenario, label in SCENARIOS.items():
+            if scenario in refs:
+                doc = load_snapshot(refs[scenario])
+                selected.append({"data_id": doc["data_id"], "as_of": doc["as_of"], "source": doc["source"],
+                                 "label": label, "scenario": scenario})
+    # 索引已按日期和保存时间升序排列。同日选最新版本，界面按日期倒序展示。
+    by_date = {row["as_of"]: row for row in list_snapshots(source="real")}
+    for day, info in reversed(by_date.items()):
+        selected.append({"data_id": info["data_id"], "as_of": day, "source": "real", "label": f"{day} 真实市场"})
+    return selected
+
+
+async def run_submitted(store, trace_id, inputs, provider):
+    try:
+        await execute_task(store=store, trace_id=trace_id, provider=provider, **inputs)
+    except (Exception, asyncio.CancelledError) as exc:
+        # execute_task 会保存工具和模型错误；也要处理启动前异常、服务正常关闭造成的取消。
+        if store.status(trace_id) not in TERMINAL:
+            reason = "网页服务已关闭，任务中断。" if isinstance(exc, asyncio.CancelledError) else "任务执行器启动失败。"
+            store.event(trace_id, "task", "failed", data_id=inputs["data_id"], summary=reason)
+            store.finish_task(trace_id, "failed", result={"error": reason, "data_id": inputs["data_id"]})
+        if isinstance(exc, asyncio.CancelledError):
+            raise
+
+
+@router.post("/tasks", status_code=202)
+async def create_task(body: TaskInput, request: Request):
+    require_local_action(request)
+    if not provider_status(body.provider)["configured"]:
+        raise HTTPException(503, f"{body.provider} 尚未配置 API Key，请选择已配置的模型。")
+    try:
+        snap = await asyncio.to_thread(load_snapshot, body.data_id)
+    except (FileNotFoundError, ValueError):
+        raise HTTPException(404, "找不到对应的数据快照") from None
+    trace_id = "web-" + uuid4().hex
+    inputs = {"as_of": snap["as_of"], "source": snap["source"], "data_id": body.data_id,
+              "mode": body.mode, "goal": body.goal}
+    store = request.app.state.traces
+    store.queue_task(trace_id, inputs, body.provider)
+    worker = asyncio.create_task(run_submitted(store, trace_id, inputs, body.provider))
+    workers = request.app.state.workers
+    workers.add(worker)
+    worker.add_done_callback(workers.discard)
+    return {"trace_id": trace_id}
+
+
+@router.get("/tasks")
+def recent_tasks(request: Request, limit: Annotated[int, Query(ge=1, le=500)] = 50):
+    return request.app.state.traces.recent(limit)
+
+
+@router.get("/tasks/{trace_id}")
+def task(trace_id: str, request: Request):
+    return read_task(request.app.state.traces, trace_id)
+
+
+@router.get("/tasks/{trace_id}/timeline")
+def timeline(trace_id: str, request: Request):
+    store = request.app.state.traces
+    if store.status(trace_id) is None:
+        raise HTTPException(404, "未找到此任务")
+    return store.events(trace_id)
+
+
+@router.get("/tasks/{trace_id}/events")
+async def events(trace_id: str, request: Request, after: Annotated[int, Query(ge=0, le=MAX_EVENT_ID)] = 0,
+                 last_event_id: Annotated[int | None, Header(ge=0, le=MAX_EVENT_ID, alias="Last-Event-ID")] = None):
+    store = request.app.state.traces
+    if store.status(trace_id) is None:
+        raise HTTPException(404, "未找到此任务")
+
+    async def stream():
+        cursor = max(after, last_event_id or 0)
+        yield ": connected\n\n"
+        while True:
+            # 先读状态，再读事件，避免在末条事件提交后、读取终态前出现漏帧。
+            status = store.status(trace_id)
+            rows = store.events(trace_id, cursor)
+            for row in rows:
+                cursor = row["event_id"]
+                yield f"id: {cursor}\nevent: trace\ndata: {json.dumps(row, ensure_ascii=False)}\n\n"
+            if status in TERMINAL:
+                yield f"event: done\ndata: {json.dumps({'status': status})}\n\n"
+                return
+            await asyncio.sleep(0.25)
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/tasks/{trace_id}/report.{fmt}")
+def report(trace_id: str, fmt: Literal["json", "md"], request: Request):
+    row = read_task(request.app.state.traces, trace_id)
+    directory = report_directory(trace_id)
+    stored = (directory / "report.json").relative_to(data_root()).as_posix()
+    path = directory / f"report.{fmt}"
+    if row["report_path"] != stored or not path.is_file():
+        raise HTTPException(404, "此任务尚无可读取的归档报告")
+    return FileResponse(path, media_type="application/json" if fmt == "json" else "text/markdown")

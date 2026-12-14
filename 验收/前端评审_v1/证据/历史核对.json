@@ -1,0 +1,1300 @@
+{
+  "历史条数": 17,
+  "原引用全部可查": true,
+  "任务内部引用均一致": true,
+  "未在下拉候选中的历史条数": 3,
+  "缺少解读事件的条数": 10,
+  "历史": [
+    {
+      "任务前缀": "web-0f3832",
+      "日期": "2026-11-25",
+      "来源": "real",
+      "模式": "comprehensive",
+      "厂商": "kimi",
+      "任务状态": "completed",
+      "快照尾缀": "c1db8738",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 74
+      },
+      "任务内部引用一致": true,
+      "等级": 0,
+      "触发项": [],
+      "案例": "no_alert",
+      "损益限制": "缺少明确的 Vega 波动率单位，无法估算情景损益",
+      "解读事件": [
+        "ok"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": 1.432650420616371,
+          "unit": "稳健标准差",
+          "level": 0,
+          "percentile": 0.4,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": -0.00571076264745278,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.3333333333333333,
+          "baseline_count": 18
+        },
+        "term_spread": {
+          "value": -0.0010615384615384749,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.7222222222222222,
+          "baseline_count": 18,
+          "change": 0.002439560439560423,
+          "change_percentile": 0.7222222222222222,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-24",
+          "change_baseline_count": 18
+        },
+        "curvature": {
+          "value": 0.013999999999999874,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.25,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.45965892091353344,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.75,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 74,
+            "standard": 74,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 74,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-a6d926",
+      "日期": "2022-05-06",
+      "来源": "real",
+      "模式": "comprehensive",
+      "厂商": "kimi",
+      "任务状态": "completed",
+      "快照尾缀": "af9ee2ef",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 144
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "rr25_change",
+        "concentration"
+      ],
+      "案例": "matched",
+      "损益限制": "缺少明确的 Vega 波动率单位，无法估算情景损益",
+      "解读事件": [
+        "ok"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": 1.6918076605611057,
+          "unit": "稳健标准差",
+          "level": 0,
+          "percentile": 0.65,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": -0.028252806589832036,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 18
+        },
+        "term_spread": {
+          "value": 0.0022131632653061284,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.8,
+          "baseline_count": 20,
+          "change": 0.006009081632653068,
+          "change_percentile": 0.5,
+          "inversion_percentile": 0.8,
+          "ranking_basis": "spread",
+          "previous_day": "2022-05-05",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.027848484848484734,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.4,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.37648848767623494,
+          "unit": "比例",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 144,
+            "standard": 124,
+            "adjusted_excluded": 20,
+            "expired_excluded": 0,
+            "valid_standard": 124,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-fc3530",
+      "日期": "2026-11-13",
+      "来源": "simulated",
+      "模式": "comprehensive",
+      "厂商": "deepseek",
+      "任务状态": "partial",
+      "快照尾缀": "e112d99f",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 56
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "curvature"
+      ],
+      "案例": "unavailable",
+      "损益限制": null,
+      "解读事件": [
+        "fallback"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": 25.729306277206017,
+          "unit": "稳健标准差",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": -0.11887468714044933,
+          "unit": "IV 小数",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.1,
+          "baseline_count": 20,
+          "change": -7.441692097229224e-05,
+          "change_percentile": 0.1,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-12",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.07344657508759456,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.25216365913945743,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.0,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 56,
+            "standard": 56,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 56,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-3193a8",
+      "日期": "2026-11-13",
+      "来源": "simulated",
+      "模式": "comprehensive",
+      "厂商": "deepseek",
+      "任务状态": "completed",
+      "快照尾缀": "e112d99f",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 56
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "curvature"
+      ],
+      "案例": "matched",
+      "损益限制": null,
+      "解读事件": [
+        "ok"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": 25.729306277206017,
+          "unit": "稳健标准差",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": -0.11887468714044933,
+          "unit": "IV 小数",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.1,
+          "baseline_count": 20,
+          "change": -7.441692097229224e-05,
+          "change_percentile": 0.1,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-12",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.07344657508759456,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.25216365913945743,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.0,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 56,
+            "standard": 56,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 56,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-4901fd",
+      "日期": "2022-06-06",
+      "来源": "real",
+      "模式": "comprehensive",
+      "厂商": "deepseek",
+      "任务状态": "completed",
+      "快照尾缀": "2a1cb8f6",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 136
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "term_spread"
+      ],
+      "案例": "matched",
+      "损益限制": "缺少明确的 Vega 波动率单位，无法估算情景损益",
+      "解读事件": [
+        "fallback"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": -0.6394141060199184,
+          "unit": "稳健标准差",
+          "level": 0,
+          "percentile": 0.15,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": 0.006138183719322149,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.5,
+          "baseline_count": 20
+        },
+        "term_spread": {
+          "value": 0.0003085714285714358,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20,
+          "change": 0.00723317460317463,
+          "change_percentile": 1.0,
+          "inversion_percentile": 0.75,
+          "ranking_basis": "change",
+          "previous_day": "2022-06-02",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.05722000000000016,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.75,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.287995240928019,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.15,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 136,
+            "standard": 116,
+            "adjusted_excluded": 20,
+            "expired_excluded": 0,
+            "valid_standard": 116,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-3318cc",
+      "日期": "2026-11-13",
+      "来源": "simulated",
+      "模式": "comprehensive",
+      "厂商": "kimi",
+      "任务状态": "partial",
+      "快照尾缀": "5db0567c",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 56
+      },
+      "任务内部引用一致": true,
+      "等级": null,
+      "触发项": [],
+      "案例": "unevaluable",
+      "损益限制": null,
+      "解读事件": [
+        "ok"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": 25.729306277206017,
+          "unit": "稳健标准差",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": -0.11887468714044933,
+          "unit": "IV 小数",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.1,
+          "baseline_count": 20,
+          "change": -7.441692097229224e-05,
+          "change_percentile": 0.1,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-12",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.07344657508759456,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": null,
+          "unit": "比例",
+          "level": null,
+          "percentile": null,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 56,
+            "standard": 56,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 55,
+            "expiry_day_included": 0,
+            "issues": {
+              "invalid_gamma": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-ff4921",
+      "日期": "2026-11-13",
+      "来源": "simulated",
+      "模式": "comprehensive",
+      "厂商": "deepseek",
+      "任务状态": "completed",
+      "快照尾缀": "8dc39e64",
+      "在当前下拉候选中": false,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 56
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "iv_deviation",
+        "curvature"
+      ],
+      "案例": "no_match",
+      "损益限制": null,
+      "解读事件": [
+        "fallback"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": 25.729306277206017,
+          "unit": "稳健标准差",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 10
+        },
+        "rr25_change": {
+          "value": -0.11887468714044933,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.8947368421052632,
+          "baseline_count": 19
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.10526315789473684,
+          "baseline_count": 19,
+          "change": -7.441692097229224e-05,
+          "change_percentile": 0.10526315789473684,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-12",
+          "change_baseline_count": 19
+        },
+        "curvature": {
+          "value": 0.07344657508759456,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.25216365913945743,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.0,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 56,
+            "standard": 56,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 56,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-11aa2b",
+      "日期": "2026-11-13",
+      "来源": "simulated",
+      "模式": "comprehensive",
+      "厂商": "deepseek",
+      "任务状态": "partial",
+      "快照尾缀": "e112d99f",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 56
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "curvature"
+      ],
+      "案例": "unavailable",
+      "损益限制": null,
+      "解读事件": [],
+      "指标": {
+        "iv_deviation": {
+          "value": 25.729306277206017,
+          "unit": "稳健标准差",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": -0.11887468714044933,
+          "unit": "IV 小数",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.1,
+          "baseline_count": 20,
+          "change": -7.441692097229224e-05,
+          "change_percentile": 0.1,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-12",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.07344657508759456,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.25216365913945743,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.0,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 56,
+            "standard": 56,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 56,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-28bfb7",
+      "日期": "2026-11-13",
+      "来源": "simulated",
+      "模式": "comprehensive",
+      "厂商": "deepseek",
+      "任务状态": "completed",
+      "快照尾缀": "e112d99f",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 56
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "curvature"
+      ],
+      "案例": "matched",
+      "损益限制": null,
+      "解读事件": [],
+      "指标": {
+        "iv_deviation": {
+          "value": 25.729306277206017,
+          "unit": "稳健标准差",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": -0.11887468714044933,
+          "unit": "IV 小数",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.1,
+          "baseline_count": 20,
+          "change": -7.441692097229224e-05,
+          "change_percentile": 0.1,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-12",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.07344657508759456,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.25216365913945743,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.0,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 56,
+            "standard": 56,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 56,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-e2eade",
+      "日期": "2022-06-06",
+      "来源": "real",
+      "模式": "comprehensive",
+      "厂商": "deepseek",
+      "任务状态": "completed",
+      "快照尾缀": "2a1cb8f6",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 136
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "term_spread"
+      ],
+      "案例": "matched",
+      "损益限制": "缺少明确的 Vega 波动率单位，无法估算情景损益",
+      "解读事件": [],
+      "指标": {
+        "iv_deviation": {
+          "value": -0.6394141060199184,
+          "unit": "稳健标准差",
+          "level": 0,
+          "percentile": 0.15,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": 0.006138183719322149,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.5,
+          "baseline_count": 20
+        },
+        "term_spread": {
+          "value": 0.0003085714285714358,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20,
+          "change": 0.00723317460317463,
+          "change_percentile": 1.0,
+          "inversion_percentile": 0.75,
+          "ranking_basis": "change",
+          "previous_day": "2022-06-02",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.05722000000000016,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.75,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.287995240928019,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.15,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 136,
+            "standard": 116,
+            "adjusted_excluded": 20,
+            "expired_excluded": 0,
+            "valid_standard": 116,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-9fbb9c",
+      "日期": "2026-11-13",
+      "来源": "simulated",
+      "模式": "comprehensive",
+      "厂商": "kimi",
+      "任务状态": "partial",
+      "快照尾缀": "5db0567c",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 56
+      },
+      "任务内部引用一致": true,
+      "等级": null,
+      "触发项": [],
+      "案例": "unevaluable",
+      "损益限制": null,
+      "解读事件": [],
+      "指标": {
+        "iv_deviation": {
+          "value": 25.729306277206017,
+          "unit": "稳健标准差",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": -0.11887468714044933,
+          "unit": "IV 小数",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.1,
+          "baseline_count": 20,
+          "change": -7.441692097229224e-05,
+          "change_percentile": 0.1,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-12",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.07344657508759456,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": null,
+          "unit": "比例",
+          "level": null,
+          "percentile": null,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 56,
+            "standard": 56,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 55,
+            "expiry_day_included": 0,
+            "issues": {
+              "invalid_gamma": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-004e4e",
+      "日期": "2026-11-13",
+      "来源": "simulated",
+      "模式": "comprehensive",
+      "厂商": "deepseek",
+      "任务状态": "completed",
+      "快照尾缀": "8dc39e64",
+      "在当前下拉候选中": false,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 56
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "iv_deviation",
+        "curvature"
+      ],
+      "案例": "no_match",
+      "损益限制": null,
+      "解读事件": [],
+      "指标": {
+        "iv_deviation": {
+          "value": 25.729306277206017,
+          "unit": "稳健标准差",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 10
+        },
+        "rr25_change": {
+          "value": -0.11887468714044933,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.8947368421052632,
+          "baseline_count": 19
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.10526315789473684,
+          "baseline_count": 19,
+          "change": -7.441692097229224e-05,
+          "change_percentile": 0.10526315789473684,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-12",
+          "change_baseline_count": 19
+        },
+        "curvature": {
+          "value": 0.07344657508759456,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.25216365913945743,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.0,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 56,
+            "standard": 56,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 56,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-121e27",
+      "日期": "2026-11-13",
+      "来源": "simulated",
+      "模式": "comprehensive",
+      "厂商": "deepseek",
+      "任务状态": "partial",
+      "快照尾缀": "e112d99f",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 56
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "curvature"
+      ],
+      "案例": "unavailable",
+      "损益限制": null,
+      "解读事件": [],
+      "指标": {
+        "iv_deviation": {
+          "value": 25.729306277206017,
+          "unit": "稳健标准差",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": -0.11887468714044933,
+          "unit": "IV 小数",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.1,
+          "baseline_count": 20,
+          "change": -7.441692097229224e-05,
+          "change_percentile": 0.1,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-12",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.07344657508759456,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.25216365913945743,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.0,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 56,
+            "standard": 56,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 56,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-ab793c",
+      "日期": "2026-11-13",
+      "来源": "simulated",
+      "模式": "comprehensive",
+      "厂商": "deepseek",
+      "任务状态": "completed",
+      "快照尾缀": "e112d99f",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 56
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "curvature"
+      ],
+      "案例": "matched",
+      "损益限制": null,
+      "解读事件": [],
+      "指标": {
+        "iv_deviation": {
+          "value": 25.729306277206017,
+          "unit": "稳健标准差",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": -0.11887468714044933,
+          "unit": "IV 小数",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.1,
+          "baseline_count": 20,
+          "change": -7.441692097229224e-05,
+          "change_percentile": 0.1,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-12",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.07344657508759456,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.25216365913945743,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.0,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 56,
+            "standard": 56,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 56,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-888aa3",
+      "日期": "2022-06-06",
+      "来源": "real",
+      "模式": "comprehensive",
+      "厂商": "deepseek",
+      "任务状态": "completed",
+      "快照尾缀": "2a1cb8f6",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 136
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "term_spread"
+      ],
+      "案例": "matched",
+      "损益限制": "缺少明确的 Vega 波动率单位，无法估算情景损益",
+      "解读事件": [],
+      "指标": {
+        "iv_deviation": {
+          "value": -0.6394141060199184,
+          "unit": "稳健标准差",
+          "level": 0,
+          "percentile": 0.15,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": 0.006138183719322149,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.5,
+          "baseline_count": 20
+        },
+        "term_spread": {
+          "value": 0.0003085714285714358,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20,
+          "change": 0.00723317460317463,
+          "change_percentile": 1.0,
+          "inversion_percentile": 0.75,
+          "ranking_basis": "change",
+          "previous_day": "2022-06-02",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.05722000000000016,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.75,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.287995240928019,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.15,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 136,
+            "standard": 116,
+            "adjusted_excluded": 20,
+            "expired_excluded": 0,
+            "valid_standard": 116,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-22694c",
+      "日期": "2026-11-13",
+      "来源": "simulated",
+      "模式": "comprehensive",
+      "厂商": "kimi",
+      "任务状态": "partial",
+      "快照尾缀": "5db0567c",
+      "在当前下拉候选中": true,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 56
+      },
+      "任务内部引用一致": true,
+      "等级": null,
+      "触发项": [],
+      "案例": "unevaluable",
+      "损益限制": null,
+      "解读事件": [],
+      "指标": {
+        "iv_deviation": {
+          "value": 25.729306277206017,
+          "unit": "稳健标准差",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "rr25_change": {
+          "value": -0.11887468714044933,
+          "unit": "IV 小数",
+          "level": 1,
+          "percentile": 0.9,
+          "baseline_count": 20
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.1,
+          "baseline_count": 20,
+          "change": -7.441692097229224e-05,
+          "change_percentile": 0.1,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-12",
+          "change_baseline_count": 20
+        },
+        "curvature": {
+          "value": 0.07344657508759456,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": null,
+          "unit": "比例",
+          "level": null,
+          "percentile": null,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 56,
+            "standard": 56,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 55,
+            "expiry_day_included": 0,
+            "issues": {
+              "invalid_gamma": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "任务前缀": "web-516b97",
+      "日期": "2026-11-13",
+      "来源": "simulated",
+      "模式": "comprehensive",
+      "厂商": "deepseek",
+      "任务状态": "completed",
+      "快照尾缀": "8dc39e64",
+      "在当前下拉候选中": false,
+      "按原标识读取": {
+        "HTTP": 200,
+        "同一快照": true,
+        "行数": 56
+      },
+      "任务内部引用一致": true,
+      "等级": 3,
+      "触发项": [
+        "iv_deviation",
+        "curvature"
+      ],
+      "案例": "no_match",
+      "损益限制": null,
+      "解读事件": [],
+      "指标": {
+        "iv_deviation": {
+          "value": 25.729306277206017,
+          "unit": "稳健标准差",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 10
+        },
+        "rr25_change": {
+          "value": -0.11887468714044933,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.8947368421052632,
+          "baseline_count": 19
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "unit": "IV 小数",
+          "level": 0,
+          "percentile": 0.10526315789473684,
+          "baseline_count": 19,
+          "change": -7.441692097229224e-05,
+          "change_percentile": 0.10526315789473684,
+          "inversion_percentile": 0.0,
+          "ranking_basis": "change",
+          "previous_day": "2026-11-12",
+          "change_baseline_count": 19
+        },
+        "curvature": {
+          "value": 0.07344657508759456,
+          "unit": "IV 小数",
+          "level": 3,
+          "percentile": 1.0,
+          "baseline_count": 20
+        },
+        "concentration": {
+          "value": 0.25216365913945743,
+          "unit": "比例",
+          "level": 0,
+          "percentile": 0.0,
+          "baseline_count": 20,
+          "coverage": {
+            "total": 56,
+            "standard": 56,
+            "adjusted_excluded": 0,
+            "expired_excluded": 0,
+            "valid_standard": 56,
+            "expiry_day_included": 0,
+            "issues": {}
+          }
+        }
+      }
+    }
+  ]
+}

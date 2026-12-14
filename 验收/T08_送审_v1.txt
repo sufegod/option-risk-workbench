@@ -1,0 +1,207 @@
+T08 全期数据覆盖与两例真实事件。请依据原标准分项裁决“通过／须整改／待补证”，分别列阻断、可选优化与可复现的补证条件。请单列 T08 整体结论；只有两例真实正式等级均成立才可整体通过。
+判据：对 2022 年 1 月至 2026 年 11 月按应有交易日及关键字段统计覆盖、缺失和影响，保留真实空缺。以两个不同触发原因真实事件，用分析日当时可见历史基线复现触发项、等级和相关合约；提交覆盖统计、两个 data_id、基线日期、规则版本、结果及待补项。全期核验看覆盖与缺失是否交代清楚，两例真实复现均为整体通过必要条件。
+已获 T02 v3 原评审通过。输入限定 AKShare，按日单次 option_risk_indicator_sse，标的代码 510050，当日去重的期权合约；IV 和五项 Greeks 为供应商原值，IV 非正留空。期权标的价来自同日 AKShare stock_zh_a_hist_tx 未复权收盘；期限根据已验交易日历及提供商可核实到期日，标准 M 合约 10,000 份/张，调整版乘数未经核实留空。所有输入和基线只允许 source=real，每个日历交易日选取最新完整格式真实版本，与 T02 的可重复快照可共存。
+1. 全期逐日覆盖。现场采集命令 .venv/Scripts/python.exe -u tools/check_t08.py --collect；可中断续采，只取缺日。以下统计以已保存不可变快照重算。字段合约分母是有截面交易日的真实合约观察值；日期覆盖分母是应有交易日。缺日没有合约行数，不计入逐合约字段分母，也不作零值。
+$ .venv/Scripts/python.exe tools/check_t08.py --audit
+{
+  "start": "2022-01-01",
+  "end": "2026-11-30",
+  "calendar_source": "AKShare calendar_trade_date_hist_sina",
+  "expected_days": 1188,
+  "covered_days": 1188,
+  "missing_day_causes": {},
+  "contracts": 154334,
+  "by_year": {
+    "2022": {
+      "expected": 242,
+      "covered": 242,
+      "contracts": 33626,
+      "iv_valid": 33125,
+      "delta_valid": 33626,
+      "gamma_valid": 33626,
+      "vega_valid": 33626,
+      "theta_valid": 33626,
+      "rho_valid": 33626,
+      "expiry_valid": 33626,
+      "strike_valid": 33626,
+      "multiplier_valid": 27060,
+      "open_interest_valid": 0
+    },
+    "2023": {
+      "expected": 242,
+      "covered": 242,
+      "contracts": 32730,
+      "iv_valid": 32261,
+      "delta_valid": 32730,
+      "gamma_valid": 32730,
+      "vega_valid": 32730,
+      "theta_valid": 32730,
+      "rho_valid": 32730,
+      "expiry_valid": 32730,
+      "strike_valid": 32730,
+      "multiplier_valid": 24574,
+      "open_interest_valid": 0
+    },
+    "2024": {
+      "expected": 242,
+      "covered": 242,
+      "contracts": 33070,
+      "iv_valid": 31316,
+      "delta_valid": 33070,
+      "gamma_valid": 33070,
+      "vega_valid": 33070,
+      "theta_valid": 33070,
+      "rho_valid": 33070,
+      "expiry_valid": 33070,
+      "strike_valid": 33070,
+      "multiplier_valid": 25742,
+      "open_interest_valid": 0
+    },
+    "2025": {
+      "expected": 243,
+      "covered": 243,
+      "contracts": 30628,
+      "iv_valid": 27549,
+      "delta_valid": 30628,
+      "gamma_valid": 30628,
+      "vega_valid": 30628,
+      "theta_valid": 30628,
+      "rho_valid": 30628,
+      "expiry_valid": 30628,
+      "strike_valid": 30628,
+      "multiplier_valid": 23850,
+      "open_interest_valid": 0
+    },
+    "2026": {
+      "expected": 219,
+      "covered": 219,
+      "contracts": 24280,
+      "iv_valid": 22220,
+      "delta_valid": 24280,
+      "gamma_valid": 24280,
+      "vega_valid": 24280,
+      "theta_valid": 24280,
+      "rho_valid": 24280,
+      "expiry_valid": 24280,
+      "strike_valid": 24280,
+      "multiplier_valid": 20394,
+      "open_interest_valid": 0
+    }
+  },
+  "spot_available_days": 1188,
+  "spot_missing_days": 0,
+  "invalid_nonpositive_iv": 7863,
+  "fields": {
+    "iv": {
+      "valid": 146471,
+      "missing": 7863
+    },
+    "delta": {
+      "valid": 154334,
+      "missing": 0
+    },
+    "gamma": {
+      "valid": 154334,
+      "missing": 0
+    },
+    "vega": {
+      "valid": 154334,
+      "missing": 0
+    },
+    "theta": {
+      "valid": 154334,
+      "missing": 0
+    },
+    "rho": {
+      "valid": 154334,
+      "missing": 0
+    },
+    "expiry": {
+      "valid": 154334,
+      "missing": 0
+    },
+    "strike": {
+      "valid": 154334,
+      "missing": 0
+    },
+    "multiplier": {
+      "valid": 121620,
+      "missing": 32714
+    },
+    "open_interest": {
+      "valid": 0,
+      "missing": 154334
+    }
+  }
+}
+
+
+exit_code=0
+收盘价期间 1188/1188 个日期与有截面日同时具备；完整的 510050 收盘价表 1188 个有价交易日，已逐日核对。可执行 .venv/Scripts/python.exe -m riskapp.underlying 通过同一 AKShare 数据源重采。
+{"缺失日期": []}
+{"交易日历样例": ["2022-01-04", "2022-01-05", "2022-01-06", "2022-01-07", "2022-01-10", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-30"], "唯一": 1188, "来源": "AKShare calendar_trade_date_hist_sina"}
+{"day": "2022-01-04", "data_id": "mkt-real-20220104-a7ea09eb8b6cdfe7ee05eb1bf168a1b59e82c8bf1879e08ba427004ba2dd554b", "status": "covered", "error": "", "contracts": "148", "spot": "3.247", "iv_nonpositive": "0", "iv_valid": "148", "delta_valid": "148", "gamma_valid": "148", "vega_valid": "148", "theta_valid": "148", "rho_valid": "148", "expiry_valid": "148", "strike_valid": "148", "multiplier_valid": "86", "open_interest_valid": "0"}
+{"day": "2022-05-06", "data_id": "mkt-real-20220506-1a580b6de52bdb83a5156bd6a924af6727f1216224be7b13ef78c5ceaf9ee2ef", "status": "covered", "error": "", "contracts": "144", "spot": "2.703", "iv_nonpositive": "1", "iv_valid": "143", "delta_valid": "144", "gamma_valid": "144", "vega_valid": "144", "theta_valid": "144", "rho_valid": "144", "expiry_valid": "144", "strike_valid": "144", "multiplier_valid": "124", "open_interest_valid": "0"}
+{"day": "2022-06-06", "data_id": "mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6", "status": "covered", "error": "", "contracts": "136", "spot": "2.81", "iv_nonpositive": "4", "iv_valid": "132", "delta_valid": "136", "gamma_valid": "136", "vega_valid": "136", "theta_valid": "136", "rho_valid": "136", "expiry_valid": "136", "strike_valid": "136", "multiplier_valid": "116", "open_interest_valid": "0"}
+{"day": "2024-06-26", "data_id": "mkt-real-20240626-c628b49bfa8012c839ff765fe2e86d341c6130be44bfd333e7137abb9ec75442", "status": "covered", "error": "", "contracts": "74", "spot": "2.441", "iv_nonpositive": "0", "iv_valid": "74", "delta_valid": "74", "gamma_valid": "74", "vega_valid": "74", "theta_valid": "74", "rho_valid": "74", "expiry_valid": "74", "strike_valid": "74", "multiplier_valid": "74", "open_interest_valid": "0"}
+{"day": "2026-11-13", "data_id": "mkt-real-20261113-3857b248710be658bb32ddca5905e3cc27bb1206fa0d03d9a9410cfa902231fa", "status": "covered", "error": "", "contracts": "98", "spot": "2.889", "iv_nonpositive": "16", "iv_valid": "82", "delta_valid": "98", "gamma_valid": "98", "vega_valid": "98", "theta_valid": "98", "rho_valid": "98", "expiry_valid": "98", "strike_valid": "98", "multiplier_valid": "98", "open_interest_valid": "0"}
+{"day": "2026-11-30", "data_id": "mkt-real-20261130-eba35abb53a21b72bcf0743d97b58e838523c053835d28b951449d10aa98ad0d", "status": "covered", "error": "", "contracts": "96", "spot": "2.971", "iv_nonpositive": "21", "iv_valid": "75", "delta_valid": "96", "gamma_valid": "96", "vega_valid": "96", "theta_valid": "96", "rho_valid": "96", "expiry_valid": "96", "strike_valid": "96", "multiplier_valid": "96", "open_interest_valid": "0"}
+完整实检发现四个除息日的调整合约当日简称冠 XD，已支持该前缀。用保存的 AKShare 当日合约简称、代码及原值按相同归一化重放，唯有行权价与其出处发生变化；保留旧引用。覆盖采用每个日期的正式新版本，新采集也直接识别此形态。
+[{"day": "2022-12-01", "rows_recovered": 136, "old": "mkt-real-20221201-b775d50860cf44ddf5b3155b4e97a2f8f2307f774ab093829834a13a55b26393", "new": "mkt-real-20221201-c9e41adf5cfa9be2e2a82187661fe29bde4b544ffb831c5699c1622446046c26", "examples": [{"contract_id": "10004237", "trading_code": "510050C2212A02500", "name": "XD50ETF购12月2465A", "strike": 2.465, "strike_basis": "as_of_contract_name", "multiplier": null}, {"contract_id": "10004238", "trading_code": "510050C2212A02550", "name": "XD50ETF购12月2514A", "strike": 2.514, "strike_basis": "as_of_contract_name", "multiplier": null}]}, {"day": "2023-11-27", "rows_recovered": 102, "old": "mkt-real-20231127-2552f833cd5fed5143b42521a47a6d1e1cef6188da96d4bb1075576ecb89fd1b", "new": "mkt-real-20231127-7f0b336d65852e9948233bad8a4df5bfb6409adb458ced47f87ad8434b2eaf13", "examples": [{"contract_id": "10005329", "trading_code": "510050C2312A02400", "name": "XD50ETF购12月2362A", "strike": 2.362, "strike_basis": "as_of_contract_name", "multiplier": null}, {"contract_id": "10005330", "trading_code": "510050C2312A02450", "name": "XD50ETF购12月2411A", "strike": 2.411, "strike_basis": "as_of_contract_name", "multiplier": null}]}, {"day": "2024-12-02", "rows_recovered": 140, "old": "mkt-real-20241202-34219e9844b4c58d763e82e1c8f09b47c05ea46721dbf02d472f857db5e30c44", "new": "mkt-real-20241202-abf2aa81a84aec266b6c9295f3495714f6f53bdcf1c80ee8f2758e86e1d880b9", "examples": [{"contract_id": "10007139", "trading_code": "510050C2412A02250", "name": "XD50ETF购12月2205A", "strike": 2.205, "strike_basis": "as_of_contract_name", "multiplier": null}, {"contract_id": "10007140", "trading_code": "510050C2412A02300", "name": "XD50ETF购12月2254A", "strike": 2.254, "strike_basis": "as_of_contract_name", "multiplier": null}]}, {"day": "2025-12-17", "rows_recovered": 100, "old": "mkt-real-20251217-3a5db1e644c188b0522368caddfd03f90b9dc190612a53e58e97ef7beaa8ab81", "new": "mkt-real-20251217-dd5ac7e6fbb05fdd407e26fc9437b19d83d464f5936fb43b4ad68d7d7182be7c", "examples": [{"contract_id": "10009217", "trading_code": "510050C2512A02500", "name": "XD50ETF购12月2435A", "strike": 2.435, "strike_basis": "as_of_contract_name", "multiplier": null}, {"contract_id": "10009218", "trading_code": "510050C2512A02550", "name": "XD50ETF购12月2484A", "strike": 2.484, "strike_basis": "as_of_contract_name", "multiplier": null}]}]
+覆盖影响：无截面的交易日无法作为该日行情或基线；IV 无效的合约无法参加插值；缺到期日、行权价限制期限和曲率定位；缺调整合约乘数或合约持仓不能把该合约用于合约单位加权的 Gamma/Vega 集中度。即使其余四个指标可算，按本次输出内标明的规则版本，缺集中度时正式等级留空，正式触发列表为空。
+2. 历史合约级 OI 数据粒度探测。来自本次同一 AKShare 环境的调用摘要；总持仓不能还原各合约权重，日线成交量不是持仓。数据全部保留真实空值。
+{"option_sse_daily_sina": {"params": {"symbol": "10003709"}, "columns": ["日期", "开盘", "最高", "最低", "收盘", "成交量"], "rows": 44, "first_two": [{"日期": "2021-11-25T00:00:00.000", "开盘": 0.3417, "最高": 0.3417, "最低": 0.3255, "收盘": 0.3266, "成交量": 34714}, {"日期": "2021-11-26T00:00:00.000", "开盘": 0.3205, "最高": 0.3205, "最低": 0.2929, "收盘": 0.2946, "成交量": 563019}]}, "option_daily_stats_sse": {"params": {"date": "20220506"}, "columns": ["合约标的代码", "合约标的名称", "合约数量", "总成交额", "总成交量", "认购成交量", "认沽成交量", "认沽/认购", "未平仓合约总数", "未平仓认购合约数", "未平仓认沽合约数", "交易日"], "rows": 2, "first_two": [{"合约标的代码": "510050", "合约标的名称": "50ETF", "合约数量": null, "总成交额": null, "总成交量": 2457966, "认购成交量": 1194696, "认沽成交量": 1263270, "认沽/认购": 105.74, "未平仓合约总数": 2718027, "未平仓认购合约数": 1641519, "未平仓认沽合约数": 1076508, "交易日": "2022-05-06T00:00:00.000"}, {"合约标的代码": "510300", "合约标的名称": "300ETF", "合约数量": null, "总成交额": null, "总成交量": 1922002, "认购成交量": 930210, "认沽成交量": 991792, "认沽/认购": 106.62, "未平仓合约总数": 2107711, "未平仓认购合约数": 1148241, "未平仓认沽合约数": 959470, "交易日": "2022-05-06T00:00:00.000"}]}, "option_sse_min_sina": {"params": {"symbol": "10003709"}, "columns": ["日期", "时间", "价格", "成交", "持仓", "均价"], "rows": 0, "first_two": []}, "option_realtime_em": {"signature": "() -> pandas.DataFrame", "description": "东方财富网-行情中心-期权市场"}, "option_sse_realtime_sina": {"signature": "(symbol: str = '10003720') -> pandas.DataFrame", "description": "新浪财经-期权-期权实时数据"}, "option_current_day_sse": {"signature": "() -> pandas.DataFrame", "description": "上海证券交易所-产品-股票期权-信息披露-当日合约"}, "option_finance_board": {"signature": "(symbol: str = '嘉实沪深300ETF期权', end_month: str = '2306') -> pandas.DataFrame", "description": "期权当前交易日的行情数据"}}
+3. 不同触发因素的两个真实候选日期。选取分析日四项可计算指标中单项历史分位最强且指向不同因素的两日，不能算已完成两个有正式等级的预警。每份冻结 history_inputs 只有 510050 真实在先日期，包含长于 20 日的预热序列；最近 20 交易日为表列基线，各指标缺值按同一规则排除。历史只使用分析日前的数据，与分析当日及未来隔离。RR25 为 30 日固定期限 Call25 IV 减 Put25 IV 的日变化，期限指标为近 30 日 ATM IV 减远 60 日 ATM IV，并评估倒挂及斜率变动；概率为严格低于当期强度的历史有效值占比。
+这是 2026 年 12 月从供应商重取历史截面的日期截断回放，未取得逐交易日原始发布版本，无法单独证实供应商历来有无更正；实际滚动分位只访问所列截至前一交易日的数据。
+{"as_of": "2022-05-06", "data_id": "mkt-real-20220506-1a580b6de52bdb83a5156bd6a924af6727f1216224be7b13ef78c5ceaf9ee2ef", "source": "real", "rule_version": "50etf-daily-v2", "indicator": "rr25_change", "indicator_detail": {"value": -0.028252806589832036, "direction": "put_wing", "location": {"tenor_days": 30, "current_rr25": -0.06009241961741962, "previous_rr25": -0.03183961302758759, "previous_day": "2022-05-05", "call_iv": 0.20776637159137157, "put_iv": 0.2678587912087912, "call_contracts": ["10003707", "10003801", "10004164", "10004165"], "put_contracts": ["10004139", "10004140", "10004206"], "previous_call_iv": 0.20337807881773398, "previous_put_iv": 0.23521769184532157, "previous_call_contracts": ["10003669", "10003802", "10004166", "10004167"], "previous_put_contracts": ["10004120", "10004140", "10004172", "10004202"]}, "percentile": 1.0, "level": 3, "baseline_count": 18, "unit": "IV 小数"}, "previous_observation": {"as_of": "2022-05-05", "data_id": "mkt-real-20220505-cf52ff82ef9e79270bc2b55b010ca6fcdc5a8bc669474963889d304144c68c7a", "feature": {"value": 0.007817373073971734, "direction": "call_wing", "location": {"tenor_days": 30, "current_rr25": -0.03183961302758759, "previous_rr25": -0.03965698610155932, "previous_day": "2022-04-29", "call_iv": 0.20337807881773398, "put_iv": 0.23521769184532157, "call_contracts": ["10003669", "10003802", "10004166", "10004167"], "put_contracts": ["10004120", "10004140", "10004172", "10004202"], "previous_call_iv": 0.19599644618044443, "previous_put_iv": 0.23565343228200375, "previous_call_contracts": ["10003670", "10003803", "10004167", "10004168"], "previous_put_contracts": ["10004120", "10004140", "10004172", "10004202"]}, "percentile": 0.5555555555555556, "level": 0, "baseline_count": 18, "unit": "IV 小数"}}, "alert_level": null, "formal_event": false, "triggers": [], "quality_flags": ["missing_concentration"], "open_interest_valid": 0, "contracts_total": 144, "baseline": {"start": "2022-04-01", "end": "2022-05-05", "count": 20}, "missing_history_days": [], "calibration": {"window": 20, "min_observations": 10, "percentiles": [0.9, 0.95, 0.99], "tenors_days": [30, 60], "mad_scale": 1.4826, "concentration_bins": "≤45D / 46–90D / >90D，按 K/S 以 0.97、1.03 分桶"}, "related_contracts": [{"contract_id": "10003707", "trading_code": "510050C2206A02900", "side": "C", "expiry": "2022-06-22", "strike": 2.863, "iv": 0.212, "delta": 0.252, "open_interest": null}, {"contract_id": "10003801", "trading_code": "510050C2206M02900", "side": "C", "expiry": "2022-06-22", "strike": 2.9, "iv": 0.211, "delta": 0.2, "open_interest": null}, {"contract_id": "10004139", "trading_code": "510050P2206M02550", "side": "P", "expiry": "2022-06-22", "strike": 2.55, "iv": 0.257, "delta": -0.236, "open_interest": null}, {"contract_id": "10004140", "trading_code": "510050P2206M02600", "side": "P", "expiry": "2022-06-22", "strike": 2.6, "iv": 0.249, "delta": -0.301, "open_interest": null}, {"contract_id": "10004164", "trading_code": "510050C2205M02750", "side": "C", "expiry": "2022-05-25", "strike": 2.75, "iv": 0.206, "delta": 0.378, "open_interest": null}, {"contract_id": "10004165", "trading_code": "510050C2205M02800", "side": "C", "expiry": "2022-05-25", "strike": 2.8, "iv": 0.205, "delta": 0.243, "open_interest": null}, {"contract_id": "10004206", "trading_code": "510050P2205M02600", "side": "P", "expiry": "2022-05-25", "strike": 2.6, "iv": 0.276, "delta": -0.25, "open_interest": null}]}
+{"其他项与选定项": {"iv_deviation": {"value": 1.6918076605611057, "percentile": 0.65, "level": 0, "baseline_count": 20}, "rr25_change": {"value": -0.028252806589832036, "percentile": 1.0, "level": 3, "baseline_count": 18}, "term_spread": {"value": 0.0022131632653061284, "percentile": 0.8, "level": 0, "baseline_count": 20}, "curvature": {"value": 0.027848484848484734, "percentile": 0.4, "level": 0, "baseline_count": 20}, "concentration": {"value": null, "percentile": null, "level": null, "baseline_count": 0}}}
+{"冻结预热历史长度": 78, "首份与末份": [{"as_of": "2022-01-04", "data_id": "mkt-real-20220104-a7ea09eb8b6cdfe7ee05eb1bf168a1b59e82c8bf1879e08ba427004ba2dd554b"}, {"as_of": "2022-05-05", "data_id": "mkt-real-20220505-cf52ff82ef9e79270bc2b55b010ca6fcdc5a8bc669474963889d304144c68c7a"}], "最近20日及对应特征值": [{"as_of": "2022-04-01", "data_id": "mkt-real-20220401-fcaf64f40c782db58dc7c68f2e5f0da316fef356999825b37a19b174f00eeac8", "value": -0.006334534032499728, "change": null}, {"as_of": "2022-04-06", "data_id": "mkt-real-20220406-709a6b2739f0993faa62d25e45661aaa4c55dbfc06dea5f9ceea1b9cfb43b7f3", "value": -0.0038479362890230517, "change": null}, {"as_of": "2022-04-07", "data_id": "mkt-real-20220407-123705adabd356323f5e228cd158d3f82ff9a4b3c55dfc5c10ef7517514270c7", "value": 0.0004240724475446378, "change": null}, {"as_of": "2022-04-08", "data_id": "mkt-real-20220408-540e8449f483e7d5b443b43f58ef5b4cbb91eebad8f9dc3d19bf5b8f1efb5c16", "value": 0.0014394735628665833, "change": null}, {"as_of": "2022-04-11", "data_id": "mkt-real-20220411-46547d364918037d302272cb8111edfe207e8d0172eb20c78afbc6b436b34cb4", "value": -0.010870587181716962, "change": null}, {"as_of": "2022-04-12", "data_id": "mkt-real-20220412-41849e607e7e7b9e338ba171801d26320935af0125412ce939c3b509182d40c6", "value": 0.002622963523258942, "change": null}, {"as_of": "2022-04-13", "data_id": "mkt-real-20220413-319cfb844eb1ab77c5083f8b834cf367249b65812f4c82993099a348682636dd", "value": 0.010952847722762948, "change": null}, {"as_of": "2022-04-14", "data_id": "mkt-real-20220414-5a644266f500e391c3eab0da97a1de11480324d4155e5839660b832717126022", "value": 0.0009495508736833136, "change": null}, {"as_of": "2022-04-15", "data_id": "mkt-real-20220415-e0444a547d086ed2e46cc9a9c93e713e67e83cc04788b181d976e76d4a0b5ef0", "value": 0.011326427165032849, "change": null}, {"as_of": "2022-04-18", "data_id": "mkt-real-20220418-3c3d0072888aeb0c94815e4e1c1793c4bca742022dbe1f732c49639916dc2806", "value": -0.016900059553204116, "change": null}, {"as_of": "2022-04-19", "data_id": "mkt-real-20220419-9216aaa70c38abe2ee4642672b3781508a20a4a296e9185b404c4b3bfcbe8071", "value": 0.00754155720606986, "change": null}, {"as_of": "2022-04-20", "data_id": "mkt-real-20220420-e334ff23ccf366ba56fd774f8e649b4247b7a2f2cb4041ad7daaa1889d86fcc7", "value": 0.007397166924621779, "change": null}, {"as_of": "2022-04-21", "data_id": "mkt-real-20220421-e78aed407b76ba1e0298c89f7a67e4fac88199b8758e14f1f447538bc6ee1f2d", "value": -0.01166677101463856, "change": null}, {"as_of": "2022-04-22", "data_id": "mkt-real-20220422-066386949e089b87eba0229ce30b0fabcfeb75556fc81b1e23b9f9fbc4aae148", "value": -0.014814090538587565, "change": null}, {"as_of": "2022-04-25", "data_id": "mkt-real-20220425-cf5399a564ac8fb8a8b2ba1c47d6ad496f576a85f182daf10bd50aaee770f207", "value": null, "change": null}, {"as_of": "2022-04-26", "data_id": "mkt-real-20220426-38574073fcaec208e7888c2934127c628e5f502aa7dc6c0efd31ce7f25b35fdd", "value": null, "change": null}, {"as_of": "2022-04-27", "data_id": "mkt-real-20220427-15c7f635945e1fddc2eb8c5c7c213c2ae93c918507a8bf6bcf7ebbc418250d10", "value": 0.008051388706888152, "change": null}, {"as_of": "2022-04-28", "data_id": "mkt-real-20220428-006871ba391eff63a3b4bfe0b4151ce6e7112d745619ebf63f320cf2b75af233", "value": 0.008261131801725413, "change": null}, {"as_of": "2022-04-29", "data_id": "mkt-real-20220429-79345c412fe928b6244ddbc5f328e04235cf59f38c59914129e4dedfe95f4d7a", "value": 0.004471720097901616, "change": null}, {"as_of": "2022-05-05", "data_id": "mkt-real-20220505-cf52ff82ef9e79270bc2b55b010ca6fcdc5a8bc669474963889d304144c68c7a", "value": 0.007817373073971734, "change": null}]}
+{"as_of": "2022-06-06", "data_id": "mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6", "source": "real", "rule_version": "50etf-daily-v2", "indicator": "term_spread", "indicator_detail": {"value": 0.0003085714285714358, "direction": "slope_rise", "location": {"short_days": 30, "long_days": 60, "short_atm_iv": 0.20028, "long_atm_iv": 0.19997142857142858, "contracts": ["10003893", "10003894", "10003975", "10003984", "10004023", "10004024", "10004025", "10004026", "10004286", "10004287", "10004295", "10004296"]}, "percentile": 1.0, "level": 3, "baseline_count": 20, "shape": "inverted", "change": 0.00723317460317463, "previous_spread": -0.006924603174603194, "previous_day": "2022-06-02", "inversion_percentile": 0.75, "change_percentile": 1.0, "change_baseline_count": 20, "ranking_basis": "change", "unit": "IV 小数"}, "previous_observation": {"as_of": "2022-06-02", "data_id": "mkt-real-20220602-e6aec47dfd47485fdebca93f3495f71155a5fc22bcb29b612b2d15bb5149cc9a", "feature": {"value": -0.006924603174603194, "direction": "slope_fall", "location": {"short_days": 30, "long_days": 60, "short_atm_iv": 0.19228, "long_atm_iv": 0.1992046031746032, "contracts": ["10004023", "10004024", "10004025", "10004026", "10004079", "10004080", "10004081", "10004082", "10004285", "10004286", "10004294", "10004295"]}, "percentile": 0.25, "level": 0, "baseline_count": 20, "shape": "upward_term", "change": -0.0014028253968254023, "previous_spread": -0.005521777777777792, "previous_day": "2022-06-01", "inversion_percentile": 0.0, "change_percentile": 0.25, "change_baseline_count": 20, "ranking_basis": "change", "unit": "IV 小数"}}, "alert_level": null, "formal_event": false, "triggers": [], "quality_flags": ["missing_concentration"], "open_interest_valid": 0, "contracts_total": 136, "baseline": {"start": "2022-05-06", "end": "2022-06-02", "count": 20}, "missing_history_days": [], "calibration": {"window": 20, "min_observations": 10, "percentiles": [0.9, 0.95, 0.99], "tenors_days": [30, 60], "mad_scale": 1.4826, "concentration_bins": "≤45D / 46–90D / >90D，按 K/S 以 0.97、1.03 分桶"}, "related_contracts": [{"contract_id": "10003893", "trading_code": "510050C2206M02850", "side": "C", "expiry": "2022-06-22", "strike": 2.85, "iv": 0.191, "delta": 0.381, "open_interest": null}, {"contract_id": "10003894", "trading_code": "510050P2206M02850", "side": "P", "expiry": "2022-06-22", "strike": 2.85, "iv": 0.209, "delta": -0.607, "open_interest": null}, {"contract_id": "10003975", "trading_code": "510050C2209M02850", "side": "C", "expiry": "2022-09-28", "strike": 2.85, "iv": 0.196, "delta": 0.504, "open_interest": null}, {"contract_id": "10003984", "trading_code": "510050P2209M02850", "side": "P", "expiry": "2022-09-28", "strike": 2.85, "iv": 0.224, "delta": -0.491, "open_interest": null}, {"contract_id": "10004023", "trading_code": "510050C2206M02800", "side": "C", "expiry": "2022-06-22", "strike": 2.8, "iv": 0.191, "delta": 0.556, "open_interest": null}, {"contract_id": "10004024", "trading_code": "510050P2206M02800", "side": "P", "expiry": "2022-06-22", "strike": 2.8, "iv": 0.213, "delta": -0.448, "open_interest": null}, {"contract_id": "10004025", "trading_code": "510050C2209M02800", "side": "C", "expiry": "2022-09-28", "strike": 2.8, "iv": 0.195, "delta": 0.568, "open_interest": null}, {"contract_id": "10004026", "trading_code": "510050P2209M02800", "side": "P", "expiry": "2022-09-28", "strike": 2.8, "iv": 0.225, "delta": -0.435, "open_interest": null}, {"contract_id": "10004286", "trading_code": "510050C2207M02800", "side": "C", "expiry": "2022-07-27", "strike": 2.8, "iv": 0.186, "delta": 0.558, "open_interest": null}, {"contract_id": "10004287", "trading_code": "510050C2207M02850", "side": "C", "expiry": "2022-07-27", "strike": 2.85, "iv": 0.187, "delta": 0.457, "open_interest": null}, {"contract_id": "10004295", "trading_code": "510050P2207M02800", "side": "P", "expiry": "2022-07-27", "strike": 2.8, "iv": 0.21, "delta": -0.446, "open_interest": null}, {"contract_id": "10004296", "trading_code": "510050P2207M02850", "side": "P", "expiry": "2022-07-27", "strike": 2.85, "iv": 0.212, "delta": -0.535, "open_interest": null}]}
+{"其他项与选定项": {"iv_deviation": {"value": -0.6394141060199184, "percentile": 0.15, "level": 0, "baseline_count": 20}, "rr25_change": {"value": 0.006138183719322149, "percentile": 0.5, "level": 0, "baseline_count": 20}, "term_spread": {"value": 0.0003085714285714358, "percentile": 1.0, "level": 3, "baseline_count": 20}, "curvature": {"value": 0.05722000000000016, "percentile": 0.75, "level": 0, "baseline_count": 20}, "concentration": {"value": null, "percentile": null, "level": null, "baseline_count": 0}}}
+{"冻结预热历史长度": 98, "首份与末份": [{"as_of": "2022-01-04", "data_id": "mkt-real-20220104-a7ea09eb8b6cdfe7ee05eb1bf168a1b59e82c8bf1879e08ba427004ba2dd554b"}, {"as_of": "2022-06-02", "data_id": "mkt-real-20220602-e6aec47dfd47485fdebca93f3495f71155a5fc22bcb29b612b2d15bb5149cc9a"}], "最近20日及对应特征值": [{"as_of": "2022-05-06", "data_id": "mkt-real-20220506-1a580b6de52bdb83a5156bd6a924af6727f1216224be7b13ef78c5ceaf9ee2ef", "value": 0.0022131632653061284, "change": 0.006009081632653068}, {"as_of": "2022-05-09", "data_id": "mkt-real-20220509-b6a3e63f82c10e7d93b67461ea070faac510af34ef393dc461719051ae1fa78d", "value": 0.005118265306122416, "change": 0.0029051020408162875}, {"as_of": "2022-05-10", "data_id": "mkt-real-20220510-5d77d3e1178235421bfd6689a9585be677d0857cf050474819a68e0a4af41197", "value": 0.0027590816326530654, "change": -0.0023591836734693505}, {"as_of": "2022-05-11", "data_id": "mkt-real-20220511-ce48495f18bf7f28ff54ef4d152c9c4c4b00dd01950bb3c1dd6d1f2164f556bb", "value": -0.002243265306122455, "change": -0.00500234693877552}, {"as_of": "2022-05-12", "data_id": "mkt-real-20220512-0be27e415bdea62b345cfec7db98cc8aecd753be0b6f674d232deca54ed7a41f", "value": 0.0021237755102040956, "change": 0.004367040816326551}, {"as_of": "2022-05-13", "data_id": "mkt-real-20220513-29162c05bdfea91b5ba7910e32f78218f21e9fc0fac75f3286e87f9ffc5dd0b6", "value": -0.0017428571428571293, "change": -0.003866632653061225}, {"as_of": "2022-05-16", "data_id": "mkt-real-20220516-fefa8c38ec154b17edcec569af923b937c71c847d46590e2d0f3cb5429e5cc72", "value": 0.0020793877551020246, "change": 0.003822244897959154}, {"as_of": "2022-05-17", "data_id": "mkt-real-20220517-6d2b55a56e8f7e2e7830e22f653be8fa382515fd342a863b2d538aedc14416ce", "value": 7.04081632654785e-06, "change": -0.0020723469387754767}, {"as_of": "2022-05-18", "data_id": "mkt-real-20220518-307162cd1c500cfae859557fa6ed8ab765ad8d572a12b1e8b86a05f1d83b770b", "value": -0.0018265306122449143, "change": -0.0018335714285714622}, {"as_of": "2022-05-19", "data_id": "mkt-real-20220519-8bf2d5fb420397a3772bbae38f7a20e275c271f849609689c74344fcd011738e", "value": -0.001975510204081571, "change": -0.00014897959183665654}, {"as_of": "2022-05-20", "data_id": "mkt-real-20220520-5d9cc03869b30b16af8ec44196490db4b2161cbaab23786d038567d17eaae79e", "value": -0.0035998469387755194, "change": -0.0016243367346939486}, {"as_of": "2022-05-23", "data_id": "mkt-real-20220523-4acd22b73d9c47e3809b690772e360aac874056ed94b352c7bf0e986a9563051", "value": -0.0038938775510204138, "change": -0.00029403061224489435}, {"as_of": "2022-05-24", "data_id": "mkt-real-20220524-df3bdf8c418513836e6a2d05cdff3dbbee3232d716b97304daafdbeae38aaf4a", "value": -0.0028163265306122565, "change": 0.0010775510204081573}, {"as_of": "2022-05-25", "data_id": "mkt-real-20220525-5045cf0acdabbae0699ecee7b68636d8e4091feceabbd5a37f0bb62a1a663d3d", "value": -0.003137755102040868, "change": -0.00032142857142861136}, {"as_of": "2022-05-26", "data_id": "mkt-real-20220526-a1acd9347cfa91cc97d1035cc48c2d50290f2dcc10a276a08e821ccf20196171", "value": -0.009857142857142842, "change": -0.006719387755101974}, {"as_of": "2022-05-27", "data_id": "mkt-real-20220527-25a57f188380e3fc594b8c77ba5ae2495d25162bcbfb570810b89da3eec38a39", "value": -0.01035428571428576, "change": -0.0004971428571429182}, {"as_of": "2022-05-30", "data_id": "mkt-real-20220530-24d20578ea397d3a3ebabd5fd759af9328f135a60f46e6d1138962be1c501c7b", "value": -0.0036269206349206495, "change": 0.006727365079365111}, {"as_of": "2022-05-31", "data_id": "mkt-real-20220531-f826efae353be8447644afebd7c018e4e2814537647fad225d7397d8582e9f1c", "value": -0.002107428571428538, "change": 0.0015194920634921116}, {"as_of": "2022-06-01", "data_id": "mkt-real-20220601-327197f9e3b17c75963ee7958f6122356879cbb13793ce79dabbba88d822277a", "value": -0.005521777777777792, "change": -0.003414349206349254}, {"as_of": "2022-06-02", "data_id": "mkt-real-20220602-e6aec47dfd47485fdebca93f3495f71155a5fc22bcb29b612b2d15bb5149cc9a", "value": -0.006924603174603194, "change": -0.0014028253968254023}]}
+复现候选生成：.venv/Scripts/python.exe tools/check_t08.py --cases。下列验证独立从所存两个候选的 data_id 与冻结预热引用重读全部快照、核对哈希、调用相同的 quant.assess，将全部字段与所存结果做精确相等检查，无需联网。
+$ .venv/Scripts/python.exe tools/check_t08.py --verify-cases
+2022-05-06 mkt-real-20220506-1a580b6de52bdb83a5156bd6a924af6727f1216224be7b13ef78c5ceaf9ee2ef 逐字段相符，正式等级=None
+2022-06-06 mkt-real-20220606-10ac3e674b338da4793455da85704c34903ece23d3a317dbbd9fdd812a1cb8f6 逐字段相符，正式等级=None
+
+
+exit_code=0
+$ .venv/Scripts/python.exe -m unittest discover -s tests -p test_coverage.py -v
+应有 3，已复用 1，缺日 2
+源端连续失败或恢复探测未通过，停止派发；2022-01-05 OSError
+本轮已尝试 1，已有快照 1，已记录失败 1
+
+test_failed_recovery_probe_stops_before_next_day_and_preserves_existing (test_coverage.StudyCoverageTests.test_failed_recovery_probe_stops_before_next_day_and_preserves_existing) ... ok
+test_version_and_source_filter_and_missing_day (test_coverage.StudyCoverageTests.test_version_and_source_filter_and_missing_day) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 2.381s
+
+OK
+
+exit_code=0
+$ .venv/Scripts/python.exe -m unittest discover -s tests -p test_market.py -v
+
+test_adjustment_uses_historical_name_and_preserves_missing (test_market.MarketTests.test_adjustment_uses_historical_name_and_preserves_missing) ... ok
+test_expiry_beyond_calendar_uses_only_valid_provider_result (test_market.MarketTests.test_expiry_beyond_calendar_uses_only_valid_provider_result) ... ok
+test_expiry_mismatched_month_and_missing_provider_value_return_null (test_market.MarketTests.test_expiry_mismatched_month_and_missing_provider_value_return_null) ... ok
+test_expiry_rolls_to_first_trading_day (test_market.MarketTests.test_expiry_rolls_to_first_trading_day) ... ok
+test_expiry_ssl_error_returns_null_date_and_basis (test_market.MarketTests.test_expiry_ssl_error_returns_null_date_and_basis) ... ok
+test_snapshot_ids_integrity_and_filter (test_market.MarketTests.test_snapshot_ids_integrity_and_filter) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.378s
+
+OK
+
+exit_code=0
+路径及本次 SHA256：
+var\study\calendar.json 43bb146ade5a8b8dbfb7588137443bc7799628637b1527547945ce997ab68c51
+var\study\coverage.csv 18c5726e09f68860ffa8de57cc963c7dd02aecc52fb8f3a8891fe3c17d61c826
+var\study\coverage.json 988ff5aadeb499aa814e2fefef30a0d734c7a4dc3a6a9b8a7fc5953560d1e317
+var\study\oi_probe.json 1252eb5b4e462719575b8413a701553edf4abdebc161be7c0e4bd714f70311d3
+var\study\cases.json 25982ef760b5abe234ddc506477f471d2bad77012f6859c8f6afd063f78cf83e
+riskapp\quant.py 56e99199ad2a575d8e3b02cc6b9c61058a124f5ee25ee6e4d54f80783fce3947
+riskapp\coverage.py f9a01ffd6ff7e8043cbe9ec968c8c9517fe630aa64464c3fcedcdccca2d84764
+tools\check_t08.py 67b1e2b7a58d46928fde15d36f42dfa6b89149f1f85867a0f5f3a4160d81c9d2
+待补：需在用户指定 AKShare 范围内取得可核验的历史逐合约未平仓量及必要调整合约乘数，覆盖候选日和相应历史基线并处理缺失后按既定规则重算；若其它关键指标、到期日或有效历史观测不足仍照实留空。届时再判断整体真实预警等级以及是否触发。若指定来源持续无法提供上述输入，现有两个案例只保留为真实候选，不能用模拟升级为正式事件。

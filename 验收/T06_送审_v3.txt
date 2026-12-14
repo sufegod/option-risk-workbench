@@ -1,0 +1,220 @@
+T06 第三次复核。请就前轮点明的两组阻断项复核实际补件，并明确通过／须整改／待补证及是否可放行 T06。既有任务判据为：Planner、执行器、四 Skill，正常／预警／空等级和异常计划，引用核对。首轮及第二轮全部材料、回执在项目保留。本次实际云端使用 Kimi；Gateway/Report 是固定响应，T07 承担网页与实际业务服务。
+
+前轮 Gemini 原评语（本机保存的真实 JSON，模型 gemini-4-neon-xhigh、状态 SUCCESS）：
+
+### 总体复审结论：**暂不放行（待补证）**
+
+基于随附脱敏材料，v2 对 v1 的 6 项阻断项做了实质性收口：四份运行期 `SKILL.md` 原文、35 组落库回读的固定工具轨迹、7 项单元测试真实 stdout、跨上下文与归档六字段防串改、叙事等级防篡改、只读/写重试边界、权限拒绝终止以及 `plan rejected` 事件和 1 级边界均已有有效证据支撑，**未发现已证实的 T06 功能硬缺陷（无“须整改”阻断项）**。
+
+但仍存在 **2 项阻断级“待补证”缺口**（v2 基线缺少重新运行的 Kimi 真实模型实测；`case="failed"` 分支与首步 `Market` 返回空 `data_id` 的防守边界缺少代码/轨迹实证），补齐后即可放行 T06，进入 T07 端到端验收。
+
+
+
+
+1. **补跑 v2 基线下的真实模型（Kimi）实测**：基于当前 SHA256 基线的 `executor.py` 与四份 `SKILL.md` 重跑（含固定网关替身、`mode="auto"` 或显式综合路径、计划校验通过、脱敏 `narrator` 摘要与完整 v2 落库轨迹），更新产物清单与哈希。
+2. **补齐两处边界实证与少量未披露源码**：
+   - 补一条“非鉴权、非不可用的 Case 失败 -> `case="failed"`、任务终止且不归档”的固定轨迹与断言；
+   - 补交 `Market` 首步返回后锁定 `state["data_id"]` 的源码片段，并验证 `data_id=None` 入参且 `Market` 返回空 `data_id` 时不会被后续 `_call` 放行；
+   - 一并附 `validate_plan` 关键片段（确认非 JSON、Risk `mode` 枚举违例、非 Case 步骤 `run_if` 校验）及网关目录缺失 `CASE` 时的状态处理片段，以消除核验盲区。
+
+
+
+变更范围：生产 executor.py、四份 Skill 完全沿用 v2。新建可重复验证脚本 tools/check_t06_live.py。复现：uv run --frozen python tools/check_t06_live.py，需要已配置的 Kimi 密钥。每条测试均先执行断言再输出。实际退出码 0。
+
+三条新边界的固定输入构造、断言与实跑（来源为 fixed；真实 SQLite 逐步写入、读回）。Case 业务故障须失败终止；首步未传入 data_id 且 Market 返回 None 或空白时拦截，实际只调用首步、未获得报告。
+
+class BrokenResult(FixedGateway):
+    def __init__(self, tool, invalid_ref=None):
+        super().__init__()
+        self.tool, self.invalid_ref = tool, invalid_ref
+
+    async def call(self, req):
+        if req.tool == self.tool:
+            if self.tool == CASE:
+                self.calls.append(req.model_dump(mode="json"))
+                raise GatewayError("案例计算返回内部业务错误")
+            reply = await super().call(req)
+            return {**reply.model_dump(mode="json"), "data_id": self.invalid_ref}
+        return await super().call(req)
+
+
+async def main():
+    with TemporaryDirectory() as folder:
+        store = TraceStore(Path(folder) / "trace.sqlite3")
+        for tool, invalid, name in [(CASE,None,"case-failed"), (MARKET,None,"market-null"),
+                                    (MARKET,"   ","market-blank")]:
+            run = await scenario(store, name, gateway=BrokenResult(tool, invalid), data_id=None)
+            assert run["status"] == "failed" and not run["reported"]
+            if tool == CASE:
+                assert run["case"] == "failed" and run["calls"][-1]["tool"] == CASE
+            else:
+                assert run["calls"][0]["data_id"] is None and len(run["calls"]) == 1
+                assert "data_id" in run["error"]
+            print(json.dumps(run, ensure_ascii=False))
+
+
+
+{"trace_id": "t06-case-failed", "status": "failed", "skills": ["comprehensive", "surface", "portfolio", "report"], "input": {"as_of": "2026-11-13", "source": "simulated", "data_id": null, "mode": "comprehensive", "goal": "核验模拟任务"}, "plan": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "proposed": [{"steps": [{"tool": "market__get_iv_surface", "arguments": {}, "run_if": "always"}, {"tool": "risk__assess_market", "arguments": {"mode": "comprehensive"}, "run_if": "always"}, {"tool": "case__search_cases", "arguments": {}, "run_if": "on_alert"}, {"tool": "report__save_report", "arguments": {}, "run_if": "always"}]}], "calls": [{"trace_id": "t06-case-failed", "tool": "market__get_iv_surface", "as_of": "2026-11-13", "source": "simulated", "data_id": null, "arguments": {}}, {"trace_id": "t06-case-failed", "tool": "risk__assess_market", "as_of": "2026-11-13", "source": "simulated", "data_id": "market-snapshot-t06-case-failed", "arguments": {"mode": "comprehensive"}}, {"trace_id": "t06-case-failed", "tool": "case__search_cases", "as_of": "2026-11-13", "source": "simulated", "data_id": "market-snapshot-t06-case-failed", "arguments": {"risk": {"source": "simulated", "as_of": "2026-11-13", "alert_level": 2, "triggers": ["RR25"], "features": {"rr25": 0.02}, "portfolio": {"source": "simulated"}, "data_id": "market-snapshot-t06-case-failed", "trace_id": "t06-case-failed", "summary": "固定模拟工具响应。", "quality_flags": []}}}], "narrator_inputs": [], "level": 2, "case": "failed", "reported": false, "error": "案例计算返回内部业务错误", "events": [["skill", "loaded", null, "comprehensive"], ["skill", "loaded", null, "surface"], ["skill", "loaded", null, "portfolio"], ["skill", "loaded", null, "report"], ["plan", "accepted", null, "fixture，共 4 步"], ["step", "running", "market__get_iv_surface", null], ["step", "ok", "market__get_iv_surface", "固定模拟工具响应。"], ["step", "running", "risk__assess_market", null], ["step", "ok", "risk__assess_market", "固定模拟工具响应。"], ["step", "running", "case__search_cases", null], ["step", "failed", "case__search_cases", "案例计算返回内部业务错误"], ["task", "failed", null, "案例计算返回内部业务错误"]]}
+
+{"trace_id": "t06-market-null", "status": "failed", "skills": ["comprehensive", "surface", "portfolio", "report"], "input": {"as_of": "2026-11-13", "source": "simulated", "data_id": null, "mode": "comprehensive", "goal": "核验模拟任务"}, "plan": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "proposed": [{"steps": [{"tool": "market__get_iv_surface", "arguments": {}, "run_if": "always"}, {"tool": "risk__assess_market", "arguments": {"mode": "comprehensive"}, "run_if": "always"}, {"tool": "case__search_cases", "arguments": {}, "run_if": "on_alert"}, {"tool": "report__save_report", "arguments": {}, "run_if": "always"}]}], "calls": [{"trace_id": "t06-market-null", "tool": "market__get_iv_surface", "as_of": "2026-11-13", "source": "simulated", "data_id": null, "arguments": {}}], "narrator_inputs": [], "level": null, "case": "not_requested", "reported": false, "error": "1 validation error for GatewayResult\ndata_id\n  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_type", "events": [["skill", "loaded", null, "comprehensive"], ["skill", "loaded", null, "surface"], ["skill", "loaded", null, "portfolio"], ["skill", "loaded", null, "report"], ["plan", "accepted", null, "fixture，共 4 步"], ["step", "running", "market__get_iv_surface", null], ["step", "failed", "market__get_iv_surface", "1 validation error for GatewayResult\ndata_id\n  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_type"], ["task", "failed", null, "1 validation error for GatewayResult\ndata_id\n  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_type"]]}
+
+{"trace_id": "t06-market-blank", "status": "failed", "skills": ["comprehensive", "surface", "portfolio", "report"], "input": {"as_of": "2026-11-13", "source": "simulated", "data_id": null, "mode": "comprehensive", "goal": "核验模拟任务"}, "plan": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "proposed": [{"steps": [{"tool": "market__get_iv_surface", "arguments": {}, "run_if": "always"}, {"tool": "risk__assess_market", "arguments": {"mode": "comprehensive"}, "run_if": "always"}, {"tool": "case__search_cases", "arguments": {}, "run_if": "on_alert"}, {"tool": "report__save_report", "arguments": {}, "run_if": "always"}]}], "calls": [{"trace_id": "t06-market-blank", "tool": "market__get_iv_surface", "as_of": "2026-11-13", "source": "simulated", "data_id": null, "arguments": {}}], "narrator_inputs": [], "level": null, "case": "not_requested", "reported": false, "error": "1 validation error for GatewayResult\ndata_id\n  String should have at least 1 character [type=string_too_short, input_value='   ', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_too_short", "events": [["skill", "loaded", null, "comprehensive"], ["skill", "loaded", null, "surface"], ["skill", "loaded", null, "portfolio"], ["skill", "loaded", null, "report"], ["plan", "accepted", null, "fixture，共 4 步"], ["step", "running", "market__get_iv_surface", null], ["step", "failed", "market__get_iv_surface", "1 validation error for GatewayResult\ndata_id\n  String should have at least 1 character [type=string_too_short, input_value='   ', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_too_short"], ["task", "failed", null, "1 validation error for GatewayResult\ndata_id\n  String should have at least 1 character [type=string_too_short, input_value='   ', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_too_short"]]}
+
+首步锁定 Market 引用、在网关目录缺失 CASE 时处理状态的生产源码：
+
+
+                state["data_id"] = result.data_id
+            elif name == RISK:
+                state["risk"] = _risk_output(result)
+                if mode == "comprehensive" and CASE not in required:
+                    level = state["risk"]["alert_level"]
+                    if level is None:
+                        state["case"] = _case("unevaluable", "核心证据不足，无正式等级。")
+                    elif level == 0:
+                        state["case"] = _case("no_alert", "无预警。")
+                    else:
+                        state["case"] = _case("unavailable", "网关目录未提供 Case 工具。")
+                    store.event(trace_id, "case", "skipped", tool=CASE, summary=state["case"]["reason"])
+
+
+外层锁定与类型约定：
+
+async def _call(gateway, request):
+    result = GatewayResult.model_validate(await gateway.call(request))
+    for field in ("trace_id", "tool", "as_of", "source"):
+        if getattr(result, field) != getattr(request, field):
+            raise ExecutionError(f"工具响应的 {field} 与本次任务不匹配。")
+    if request.data_id is not None and result.data_id != request.data_id:
+        raise ExecutionError("工具响应引用了不同的输入快照。")
+    return result
+
+
+class ToolResult(ToolContext):
+    """用引用和摘要交接证据。只有得到有效分级时才填入 0 至 3。"""
+
+    data_id: Identifier
+    summary: Identifier
+    alert_level: AlertLevel | None = None
+    quality_flags: list[Identifier] = Field(default_factory=list)
+
+
+Identifier 为 Annotated[str, StringConstraints(strip_whitespace=True,min_length=1)]，输出 data_id 必填，ToolRequest 首步可空。
+
+原始 JSON／Risk mode schema／run_if 校验及目录投影源码：
+
+def validate_plan(raw: str, catalog: list[dict], required_tools=()) -> Plan:
+    """核对完整 JSON、目录和业务参数。执行过程中的上下文校验交给执行器。"""
+    try:
+        plan = Plan.model_validate_json(raw)
+    except ValidationError:
+        raise ValueError("模型计划不符合有序步骤 JSON 格式。") from None
+    by_name = {item["name"]: item for item in catalog}
+    invoked = []
+    for step in plan.steps:
+        definition = by_name.get(step.tool)
+        if definition is None:
+            raise ValueError(f"模型计划引用了目录外工具：{step.tool}")
+        validator = Draft202012Validator(definition["inputSchema"], format_checker=FormatChecker())
+        if not validator.is_valid(step.arguments):
+            raise ValueError(f"工具业务参数不符合定义：{step.tool}")
+        if step.tool.startswith("case__"):
+            if step.run_if != "on_alert" or not any(tool.startswith("risk__") for tool in invoked):
+                raise ValueError("案例检索需要有前序风险计算，且执行条件为 on_alert。")
+        elif step.run_if != "always":
+            raise ValueError("仅案例步骤支持 on_alert 条件。")
+        invoked.append(step.tool)
+    missing = [name for name in required_tools if name not in invoked]
+    if missing:
+        raise ValueError("模型计划遗漏必要工具：" + "、".join(missing))
+    return plan
+
+
+def _catalog(discovered, mode):
+    available = {entry["name"]: entry for entry in discovered}
+    required = [MARKET, RISK]
+    if mode == "comprehensive" and CASE in available:
+        required.append(CASE)
+    if mode in ("comprehensive", "report"):
+        required.append(REPORT)
+    risk_mode = "comprehensive" if mode == "report" else mode
+    catalog = []
+    for name in required:
+        if name not in available:
+            raise ExecutionError(f"网关目录缺少必需工具：{name}")
+        schema = {"type": "object", "properties": {}, "additionalProperties": False}
+        if name == RISK:
+            schema.update(properties={"mode": {"type": "string", "enum": [risk_mode]}}, required=["mode"])
+        catalog.append({"name": name, "description": available[name].get("description", ""),
+                        "inputSchema": schema})
+    return catalog, required
+
+
+实测非法例（此处直接调用生产 validate_plan）：
+
+markdown: ```json
+{"steps":[]}
+``` => 拦截 模型计划不符合有序步骤 JSON 格式。
+
+mode: {"steps": [{"tool": "market__get_iv_surface", "run_if": "always", "arguments": {}}, {"tool": "risk__assess_market", "run_if": "always", "arguments": {"mode": "portfolio"}}]} => 拦截 工具业务参数不符合定义：risk__assess_market
+
+run_if: {"steps": [{"tool": "market__get_iv_surface", "run_if": "on_alert", "arguments": {}}, {"tool": "risk__assess_market", "run_if": "always", "arguments": {"mode": "surface"}}]} => 拦截 仅案例步骤支持 on_alert 条件。
+
+真实 Kimi，当前 v2 相同 SHA 基线，重新发起三次真实云端对话（auto 技能选择、业务规划、摘要解释）。完整任务、每步输入和 SQLite 落库回读及各调用的响应均在下方，字段 baseline_sha256 为当次现场计算。未向云端传入原始行情。
+
+现场脚本真实模型包装与断言原文：
+
+
+        recorded = {}
+
+        async def record_selector(p, **params):
+            reply = await select_mode(p, **params)
+            recorded["selected"] = reply.model_dump()
+            return reply
+
+        async def record_planner(p, **params):
+            reply = await generate_plan(p, **params)
+            recorded["planner"] = reply.model_dump()
+            return reply
+
+        async def record_narrator(p, **params):
+            recorded["narrator_input"] = params["evidence"]
+            reply = await generate_report_text(p, **params)
+            recorded["narrator"] = reply.model_dump()
+            return reply
+
+        trace_id = "t06-v3-kimi-current"
+        row = await execute_task(trace_id=trace_id, as_of="2026-11-13", source="simulated",
+                                 data_id="fixed-snapshot-001", provider="kimi",
+                                 goal="请综合分析50ETF期权的市场风险、持仓模拟和历史案例并生成中文报告。",
+                                 mode="auto", gateway=gw, store=store, selector=record_selector,
+                                 planner=record_planner, narrator=record_narrator)
+        assert row["status"] == "completed" and row["result"]["mode"] == "comprehensive"
+        assert [s["tool"] for s in row["plan"]] == [c["tool"] for c in gw.calls]
+        assert row["result"]["report"]["alert_level"] == 2 and row["result"]["case"]["status"] == "matched"
+        hashes = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                  for p in [ROOT/"riskapp/executor.py", *sorted((ROOT/"skills").glob("*/SKILL.md"))]}
+        print(json.dumps({"baseline_sha256":hashes,"cloud":recorded,"task":row,
+                          "events":store.events(trace_id),"calls":gw.calls}, ensure_ascii=False))
+
+
+{"baseline_sha256": {"riskapp/executor.py": "c39029ee4ee496d5fed4ed0b63665a92b1326acf84cd3ef705f692d2d3a9400c", "skills/comprehensive/SKILL.md": "ee1ec993271977802a2d8bdd9a7f9b40d038e9aaedbd55e5978f00f8d600c51e", "skills/portfolio/SKILL.md": "5d7dbd165f37a4fbf3a878b980e2c34c514ec41628f8eb60e81cd40d68fc6ff6", "skills/report/SKILL.md": "0fa7b6d225de636df1c7a7e2eabe4859cf3d4685ce6377e52d3a1c4a2c1c6eb7", "skills/surface/SKILL.md": "90ec6b8158ce27ff4245a8a860929a4b8223a929f7a2d5ae540e8145b23a2113"}, "cloud": {"selected": {"provider": "kimi", "model": "kimi-k3.1-pro", "latency_ms": 3423, "input_tokens": 238, "output_tokens": 17, "total_tokens": 255, "text": "{\"mode\":\"comprehensive\"}"}, "planner": {"provider": "kimi", "model": "kimi-k3.1-pro", "latency_ms": 5777, "input_tokens": 933, "output_tokens": 83, "total_tokens": 1016, "text": "{\"steps\":[{\"tool\":\"market__get_iv_surface\",\"arguments\":{},\"run_if\":\"always\"},{\"tool\":\"risk__assess_market\",\"arguments\":{\"mode\":\"comprehensive\"},\"run_if\":\"always\"},{\"tool\":\"case__search_cases\",\"arguments\":{},\"run_if\":\"on_alert\"},{\"tool\":\"report__save_report\",\"arguments\":{},\"run_if\":\"always\"}]}", "steps": [{"tool": "market__get_iv_surface", "arguments": {}, "run_if": "always"}, {"tool": "risk__assess_market", "arguments": {"mode": "comprehensive"}, "run_if": "always"}, {"tool": "case__search_cases", "arguments": {}, "run_if": "on_alert"}, {"tool": "report__save_report", "arguments": {}, "run_if": "always"}]}, "narrator_input": {"as_of": "2026-11-13", "source": "simulated", "alert_level": 2, "triggers": ["RR25"], "quality_flags": [], "风险摘要": "固定模拟工具响应。", "案例状态": "matched", "案例数": 1}, "narrator": {"provider": "kimi", "model": "kimi-k3.1-pro", "latency_ms": 9502, "input_tokens": 138, "output_tokens": 53, "total_tokens": 191, "text": "本次结果为模拟数据（截至2026-11-13），正式等级为2级，触发因素为RR25；质量标记为空，未报告额外限制，案例状态为matched、案例数1。"}}, "task": {"trace_id": "t06-v3-kimi-current", "inputs": {"as_of": "2026-11-13", "source": "simulated", "data_id": "fixed-snapshot-001", "mode": "auto", "goal": "请综合分析50ETF期权的市场风险、持仓模拟和历史案例并生成中文报告。"}, "model": "kimi", "plan": [{"tool": "market__get_iv_surface", "arguments": {}, "run_if": "always"}, {"tool": "risk__assess_market", "arguments": {"mode": "comprehensive"}, "run_if": "always"}, {"tool": "case__search_cases", "arguments": {}, "run_if": "on_alert"}, {"tool": "report__save_report", "arguments": {}, "run_if": "always"}], "status": "completed", "result": {"data_id": "fixed-snapshot-001", "skills": ["comprehensive", "surface", "portfolio", "report"], "risk": {"source": "simulated", "as_of": "2026-11-13", "alert_level": 2, "triggers": ["RR25"], "features": {"rr25": 0.02}, "portfolio": {"source": "simulated"}, "data_id": "fixed-snapshot-001", "trace_id": "t06-v3-kimi-current", "summary": "固定模拟工具响应。", "quality_flags": []}, "case": {"status": "matched", "reason": "已检索到相似案例。", "matches": [{"as_of": "2025-12-10"}]}, "report": {"trace_id": "t06-v3-kimi-current", "data_id": "fixed-snapshot-001", "source": "simulated", "as_of": "2026-11-13", "alert_level": 2, "triggers": ["RR25"], "case": {"status": "matched", "reason": "已检索到相似案例。", "matches": [{"as_of": "2025-12-10"}]}}, "mode": "comprehensive", "model": "kimi-k3.1-pro"}, "report_path": "var/reports/t06-v3-kimi-current.json", "elapsed_ms": 19334, "tokens": 1462, "created_at": "2026-12-11T10:16:38.418+00:00", "updated_at": "2026-12-11T10:16:57.771+00:00"}, "events": [{"event_id": 29, "trace_id": "t06-v3-kimi-current", "event_type": "skill", "status": "loaded", "step_index": null, "service": null, "tool": null, "data_id": null, "summary": "comprehensive", "elapsed_ms": null, "created_at": "2026-12-11T10:16:42.074+00:00"}, {"event_id": 30, "trace_id": "t06-v3-kimi-current", "event_type": "skill", "status": "loaded", "step_index": null, "service": null, "tool": null, "data_id": null, "summary": "surface", "elapsed_ms": null, "created_at": "2026-12-11T10:16:42.127+00:00"}, {"event_id": 31, "trace_id": "t06-v3-kimi-current", "event_type": "skill", "status": "loaded", "step_index": null, "service": null, "tool": null, "data_id": null, "summary": "portfolio", "elapsed_ms": null, "created_at": "2026-12-11T10:16:42.159+00:00"}, {"event_id": 32, "trace_id": "t06-v3-kimi-current", "event_type": "skill", "status": "loaded", "step_index": null, "service": null, "tool": null, "data_id": null, "summary": "report", "elapsed_ms": null, "created_at": "2026-12-11T10:16:42.184+00:00"}, {"event_id": 33, "trace_id": "t06-v3-kimi-current", "event_type": "plan", "status": "accepted", "step_index": null, "service": null, "tool": null, "data_id": null, "summary": "kimi-k3.1-pro，共 4 步", "elapsed_ms": null, "created_at": "2026-12-11T10:16:48.041+00:00"}, {"event_id": 34, "trace_id": "t06-v3-kimi-current", "event_type": "step", "status": "running", "step_index": 1, "service": null, "tool": "market__get_iv_surface", "data_id": "fixed-snapshot-001", "summary": null, "elapsed_ms": null, "created_at": "2026-12-11T10:16:48.062+00:00"}, {"event_id": 35, "trace_id": "t06-v3-kimi-current", "event_type": "step", "status": "ok", "step_index": 1, "service": null, "tool": "market__get_iv_surface", "data_id": "fixed-snapshot-001", "summary": "固定模拟工具响应。", "elapsed_ms": null, "created_at": "2026-12-11T10:16:48.083+00:00"}, {"event_id": 36, "trace_id": "t06-v3-kimi-current", "event_type": "step", "status": "running", "step_index": 2, "service": null, "tool": "risk__assess_market", "data_id": "fixed-snapshot-001", "summary": null, "elapsed_ms": null, "created_at": "2026-12-11T10:16:48.104+00:00"}, {"event_id": 37, "trace_id": "t06-v3-kimi-current", "event_type": "step", "status": "ok", "step_index": 2, "service": null, "tool": "risk__assess_market", "data_id": "fixed-snapshot-001", "summary": "固定模拟工具响应。", "elapsed_ms": null, "created_at": "2026-12-11T10:16:48.124+00:00"}, {"event_id": 38, "trace_id": "t06-v3-kimi-current", "event_type": "step", "status": "running", "step_index": 3, "service": null, "tool": "case__search_cases", "data_id": "fixed-snapshot-001", "summary": null, "elapsed_ms": null, "created_at": "2026-12-11T10:16:48.140+00:00"}, {"event_id": 39, "trace_id": "t06-v3-kimi-current", "event_type": "step", "status": "ok", "step_index": 3, "service": null, "tool": "case__search_cases", "data_id": "fixed-snapshot-001", "summary": "固定模拟工具响应。", "elapsed_ms": null, "created_at": "2026-12-11T10:16:48.158+00:00"}, {"event_id": 40, "trace_id": "t06-v3-kimi-current", "event_type": "step", "status": "running", "step_index": 4, "service": null, "tool": "report__save_report", "data_id": "fixed-snapshot-001", "summary": null, "elapsed_ms": null, "created_at": "2026-12-11T10:16:57.686+00:00"}, {"event_id": 41, "trace_id": "t06-v3-kimi-current", "event_type": "step", "status": "ok", "step_index": 4, "service": null, "tool": "report__save_report", "data_id": "fixed-snapshot-001", "summary": "固定模拟工具响应。", "elapsed_ms": null, "created_at": "2026-12-11T10:16:57.719+00:00"}, {"event_id": 42, "trace_id": "t06-v3-kimi-current", "event_type": "task", "status": "completed", "step_index": null, "service": null, "tool": null, "data_id": "fixed-snapshot-001", "summary": "任务已完成。", "elapsed_ms": null, "created_at": "2026-12-11T10:16:57.744+00:00"}], "calls": [{"trace_id": "t06-v3-kimi-current", "tool": "market__get_iv_surface", "as_of": "2026-11-13", "source": "simulated", "data_id": "fixed-snapshot-001", "arguments": {}}, {"trace_id": "t06-v3-kimi-current", "tool": "risk__assess_market", "as_of": "2026-11-13", "source": "simulated", "data_id": "fixed-snapshot-001", "arguments": {"mode": "comprehensive"}}, {"trace_id": "t06-v3-kimi-current", "tool": "case__search_cases", "as_of": "2026-11-13", "source": "simulated", "data_id": "fixed-snapshot-001", "arguments": {"risk": {"source": "simulated", "as_of": "2026-11-13", "alert_level": 2, "triggers": ["RR25"], "features": {"rr25": 0.02}, "portfolio": {"source": "simulated"}, "data_id": "fixed-snapshot-001", "trace_id": "t06-v3-kimi-current", "summary": "固定模拟工具响应。", "quality_flags": []}}}, {"trace_id": "t06-v3-kimi-current", "tool": "report__save_report", "as_of": "2026-11-13", "source": "simulated", "data_id": "fixed-snapshot-001", "arguments": {"risk": {"source": "simulated", "as_of": "2026-11-13", "alert_level": 2, "triggers": ["RR25"], "features": {"rr25": 0.02}, "portfolio": {"source": "simulated"}, "data_id": "fixed-snapshot-001", "trace_id": "t06-v3-kimi-current", "summary": "固定模拟工具响应。", "quality_flags": []}, "case": {"status": "matched", "reason": "已检索到相似案例。", "matches": [{"as_of": "2025-12-10"}]}, "narrative": "本次结果为模拟数据（截至2026-11-13），正式等级为2级，触发因素为RR25；质量标记为空，未报告额外限制，案例状态为matched、案例数1。", "model": "kimi-k3.1-pro"}}]}
+
+v2 其余场景已有明确通过意见，本次沿用对应基线。版本摘要：
+
+验收/T06_回执_v2.json a288f4d3f5ab3a543f7ff843bcd573978d59b358a4b2809697e3a479a82c8b87
+
+验收/T06_送审_v2.txt 7a8cb597cece44c74529a873667a5f1e589e246ff2f15ef10b316869e2552ec3
+
+tools/check_t06_live.py 9df5e071e3ef2500fc9df4909097ed6e29da7db521cd98ee3f8499b1d20e4d9d
+
+var/T06_复核轨迹_v3.jsonl 8b21c6a036cd43474973125b405702cb48b2f5b41693590d46eaf6de501cfcd1
+
+riskapp/executor.py c39029ee4ee496d5fed4ed0b63665a92b1326acf84cd3ef705f692d2d3a9400c
+
+skills/comprehensive/SKILL.md ee1ec993271977802a2d8bdd9a7f9b40d038e9aaedbd55e5978f00f8d600c51e
+
+skills/portfolio/SKILL.md 5d7dbd165f37a4fbf3a878b980e2c34c514ec41628f8eb60e81cd40d68fc6ff6
+
+skills/report/SKILL.md 0fa7b6d225de636df1c7a7e2eabe4859cf3d4685ce6377e52d3a1c4a2c1c6eb7
+
+skills/surface/SKILL.md 90ec6b8158ce27ff4245a8a860929a4b8223a929f7a2d5ae540e8145b23a2113
