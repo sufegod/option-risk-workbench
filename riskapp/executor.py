@@ -18,6 +18,7 @@ from riskapp.tracing import TraceStore
 
 from riskapp.skill_catalog import (MARKET, RISK, CASE, REPORT, DEFAULT_GOAL, ROOT as SKILLS, load_catalog)
 from riskapp.analysis_focus import highlights, intent_choices, requested_skills, specialist_keys
+from riskapp.reading import prepare_reading, assemble
 
 
 class ExecutionError(RuntimeError):
@@ -146,7 +147,7 @@ def _qualitative_sentence(text, risk):
     if source in CONFLICTING_MARKET and CONFLICTING_MARKET[source].search(sentence):
         return None
     inspected = re.sub(r"(?<![a-zA-Z0-9])RR25(?![a-zA-Z0-9])", "", sentence, flags=re.I)
-    if (not re.search(r"[一-鿿]", inspected) or len(sentence) > 130
+    if (not re.search(r"[一-鿿]", inspected)
             or re.search(r"[。！？!?\n；;]", inspected.rstrip("。！？!?"))
             or re.search(r"\d|[%％]|[零〇二三四五六七八九十百千万亿两]|一(?:级|成|倍|个|点|分位)|"
                          r"分位|百分|数值|定级|级别|等级|级预警|模拟|真实|实盘|持仓|组合|盈亏|头寸|损益|"
@@ -197,14 +198,17 @@ def _validate_report(report, risk, trace_id, data_id, *, analysis, case, narrati
         raise ExecutionError("Report 未返回结构化报告。")
     expected = {"trace_id": trace_id, "data_id": data_id, "source": risk["source"], "as_of": risk["as_of"],
                 "alert_level": risk["alert_level"], "triggers": risk.get("triggers", []),
-                "analysis": analysis, "case": case, "narrative": narrative}
+                "analysis": dict(analysis), "case": case, "narrative": narrative}
+    if "reading" in analysis:
+        expected["reading"] = expected["analysis"].pop("reading")
     # 所有归档路径都必须保留原始风险证据，包含空值及模拟/情景标记。
     expected.update({k:risk[k] for k in ("simulation", "portfolio", "features", "quality_flags",
-                                          "workbench", "scenario", "rule_version", "evidence_ref") if k in risk})
+                                          "workbench", "scenario", "rule_version", "evidence_ref",
+                                          "provider", "baseline", "calibration") if k in risk})
     for field, value in expected.items():
         if field not in report or canonical(report[field]) != canonical(value):
             raise ExecutionError(f"归档报告字段与量化证据不一致：{field}")
-    if any(k in report and k not in risk for k in ("simulation", "scenario", "workbench")):
+    if any(k in report and k not in risk for k in ("simulation", "scenario", "workbench", "portfolio")):
         raise ExecutionError("归档报告含有当前任务未提供的情景或工作台信息。")
     if report["alert_level"] is not None:
         TypeAdapter(AlertLevel).validate_python(report["alert_level"])
@@ -264,6 +268,7 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
     seed = ToolRequest(trace_id=trace_id, as_of=as_of, source=source, data_id=data_id, tool=MARKET)
     stamp = seed.as_of.isoformat()
     info = {"simulation": simulation} if source == "simulated" and simulation else {}
+    simulated_desk = bool(simulation and simulation.get("version") == "SIM-DESK-V2")
     if workbench is not None:
         info["workbench"] = workbench
     store.start_task(trace_id, {"as_of": stamp, "source": source, "data_id": data_id, "mode": mode,
@@ -298,6 +303,8 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
 
     try:
         specs = load_catalog(SKILLS)
+        if simulated_desk and (source != "simulated" or mode != "comprehensive" or workbench):
+            raise ExecutionError("独立模拟市场只允许使用已锁定的模拟数据进行综合评估。")
         if workbench is not None and (source != "real" or mode != "comprehensive" or simulation):
             raise ExecutionError("工作台任务必须使用真实行情和综合评估。")
         if mode == "auto":
@@ -319,7 +326,12 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
         load_skill(mode, "默认综合评估" if mode == "comprehensive" else "独立专业任务")
         for name in main.defaults:
             load_skill(name, "默认报告归档" if name == "report" else "技能配置要求")
-        if "simulation" in info and mode == "comprehensive":
+        if simulated_desk:
+            if simulation.get("portfolio"):
+                load_skill("portfolio", "独立模拟市场 · 模拟持仓与教学预算")
+            sid = simulation["scenario"]
+            load_skill("greeks" if sid == "S06" else "surface", "独立模拟市场 · " + sid)
+        elif "simulation" in info and mode == "comprehensive":
             load_skill("portfolio", "模拟预警测试 · 逐腿损益与风险预算")
         if workbench:
             if workbench["portfolio"]:
@@ -338,23 +350,31 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
             if target is None:
                 store.event(trace_id, "intent", "fallback", summary="无法解析专业方向，采用已配置的关键词识别。")
         wanted = requested_skills(specs, goal, target) if mode == "comprehensive" else []
+        if simulated_desk:
+            wanted = [name for name in wanted if name != "case_review"]
         for name in wanted:
             load_skill(name, "用户分析目标")
         state["intent"] = ("、".join(specs[k].title for k in wanted)
-                           or ("模拟市场与持仓联动测试" if "simulation" in info else
+                           or ("独立模拟市场风险研判" if simulated_desk else
+                               "模拟市场与持仓联动测试" if "simulation" in info else
                                "当日市场与模拟情景对照" if workbench and workbench["scenario"] else
                                "当日市场与模拟持仓联动" if workbench and workbench["portfolio"] else
                                "默认综合分析" if not goal else main.title))
         store.event(trace_id, "intent", "accepted", summary=state["intent"])
-        catalog, required = _catalog(await gateway.list_tools(), mode, main)
+        discovered = await gateway.list_tools()
+        if simulated_desk:
+            discovered = [t for t in discovered if t["name"] != CASE]
+        catalog, required = _catalog(discovered, mode, main)
         # 在综合任务中说明单项技能只提供解释，不能以单项参数缩减量化范围。
         instructions = "\n\n".join(prompts.values()) + "\n本次计划必须遵守工具目录的参数约束，按以下顺序各调用一次：" + " → ".join(required)
         if mode == "comprehensive":
             instructions += "。无论用户的关注点如何，Risk 始终使用 comprehensive。Case 只在目录可用时列入计划。"
-        if "simulation" in info:
+        if simulated_desk:
+            instructions += " 当前为独立模拟市场，不调用 Case，不使用真实行情，教学预算不参与市场分级。"
+        elif "simulation" in info:
             instructions += " 当前为模拟预警测试，市场与持仓使用同一模拟快照。教学预算状态不参与正式分级。"
         if workbench:
-            instructions += " 工作台固定真实市场为正式基准，持仓与叠加仅作模拟分析。只有真实基准的正式等级可触发案例检索。"
+            instructions += " 当前为真实市场。只对已导入的模拟持仓分析敞口，只有真实市场正式预警可触发案例检索。"
         plan_reply = await planner(provider, goal=goal or DEFAULT_GOAL, catalog=catalog, skills=instructions,
                                    required_tools=required, **options)
         record_call("规划", plan_reply)
@@ -388,16 +408,45 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                     store.event(trace_id, "focus", "ok", data_id=state["data_id"],
                                 summary=section["title"] + " · " + section["text"].splitlines()[0])
                 narration_start = perf_counter()
-                evidence = _summary_evidence(risk, state["case"])
-                evidence["解读重点"] = state["intent"]
-                evidence["专业口径"] = [prompts[k] for k in prompts if k != "comprehensive"]
-                explanation = await narrator(provider, evidence=evidence, **options)
-                record_call("报告解读", explanation)
-                narrative = _ground_narrative(explanation.text, risk)
-                model_sentence_used = "\n\n模型解读：" in narrative
-                store.event(trace_id, "narrative", "ok" if model_sentence_used else "fallback",
-                            data_id=state["data_id"], summary=("已附一句模型定性解读。" if model_sentence_used
-                            else "仅保留本地核定的量化事实。"),
+                reading = None
+                rich = simulated_desk or (risk.get("rule_version") == "50etf-daily-v4"
+                                          and source == "real" and not risk.get("scenario"))
+                expertise = [specs[k].explanation() for k in prompts]
+                if rich:
+                    body, evidence = prepare_reading(risk, state["case"], state["intent"], expertise)
+                else:  # 兼容早期仅有摘要的工具与离线回归
+                    evidence = _summary_evidence(risk, state["case"])
+                    evidence.update(解读重点=state["intent"], 专业口径=expertise)
+                failure = None
+                try:
+                    explanation = await narrator(provider, evidence=evidence, **options)
+                    record_call("报告解读", explanation)
+                    raw_text = explanation.text
+                except (ModelAccessError, TimeoutError) as exc:
+                    denied = (getattr(exc,"status_code",None) in (401,403)
+                              or re.search(r"401|403|unauthori[sz]ed|api[\s_-]*key|forbidden|authenticat|"
+                                           r"invalid[\s_-]*token|permission denied|access denied|鉴权|认证|授权|权限|凭证|拒绝",
+                                           str(exc), re.I))
+                    if not rich or denied:
+                        raise
+                    timeout = isinstance(exc,TimeoutError) or re.search("超时|time[ -]?out|timed out",str(exc),re.I)
+                    failure = ("报告解读超时" if timeout else "报告解读调用未完成") + "，全部使用本地核验结果"
+                    raw_text = ""
+                    usage.append(None)
+                    state["model_calls"].append(dict(stage="报告解读", model=model, provider=provider,
+                        status="fallback", reasoning_effort=reasoning_effort, actual_model=None,
+                        total_tokens=None, latency_ms=round((perf_counter()-narration_start)*1000)))
+                if rich:
+                    reading = assemble(risk, state["case"], body, evidence, raw_text, failure)
+                    narrative = reading["summary"]
+                    used = reading["generation"] == "model"
+                    note = reading["fallback_reason"] or "已核验并生成分段风险解读。"
+                else:
+                    narrative = _ground_narrative(raw_text, risk)
+                    used = "\n\n模型解读：" in narrative
+                    note = "已核对补充说明。" if used else "仅保留本地核定的量化事实。"
+                store.event(trace_id, "narrative", "ok" if used else "fallback",
+                            data_id=state["data_id"], summary=note,
                             elapsed_ms=round((perf_counter() - narration_start) * 1000))
                 metadata = {key: state[key] for key in ("intent", "skills", "skill_reasons", "highlights",
                                                           "model_calls", "provider")}
@@ -405,6 +454,8 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                                 tokens=sum(usage) if all(v is not None for v in usage) else None,
                                 latency_ms=sum(c["latency_ms"] for c in state["model_calls"])
                                 if all(c["latency_ms"] is not None for c in state["model_calls"]) else None)
+                if reading:
+                    metadata["reading"] = reading
                 arguments.update(risk=risk, case=state["case"], narrative=narrative, model=plan_reply.model,
                                  analysis=metadata)
             request = seed.model_copy(update={"tool": name, "arguments": arguments, "data_id": state["data_id"]})
@@ -432,6 +483,9 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                 state["data_id"] = result.data_id
             elif name == RISK:
                 state["risk"] = evaluated = _risk_output(result)
+                if simulated_desk and any(evaluated.get("simulation",{}).get(k) != simulation.get(k)
+                                          for k in ("version","quantities","scenario","portfolio","strength","custom")):
+                    raise ExecutionError("模拟输入与量化响应不一致。")
                 if "simulation" in info and any(evaluated.get("simulation", {}).get(k) != simulation[k]
                                 for k in ("scenario", "strength", "portfolio", "custom")):
                     raise ExecutionError("模拟测试场景或组合与任务输入不符。")
@@ -447,11 +501,13 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                                       or (result_set.get("features", {}).get(k, {}).get("level") or 0) > 0]
                             if alarms:
                                 load_skill(key, context + " · " + "、".join(FEATURE_NAMES[k] for k in alarms))
-                    if evaluated["alert_level"]:
+                    if evaluated["alert_level"] and not simulated_desk:
                         load_skill("case_review", "正式市场预警 · 核对同源历史事件")
                 if CASE in main.tools and CASE not in required:
                     level = state["risk"]["alert_level"]
-                    if level is None:
+                    if simulated_desk:
+                        state["case"] = _case("not_requested", "独立模拟市场不启动真实案例回溯。")
+                    elif level is None:
                         state["case"] = _case("unevaluable", "核心证据不足，无正式等级。")
                     elif level == 0:
                         state["case"] = _case("no_alert", "无预警。")

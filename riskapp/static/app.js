@@ -215,7 +215,8 @@ function taskInfo(task) {
   const legacy = !i.model && !i.provider;
   const simulation = r.risk?.simulation || i.simulation;
   const book = r.risk?.workbench || i.workbench;
-  const source = simulation ? [i.as_of, "【模拟测试】", desk.legacyName(simulation),
+  const independent = simulation?.version === "SIM-DESK-V2";
+  const source = simulation ? [independent ? "【模拟市场】" : i.as_of + " · 【模拟测试】", desk.legacyName(simulation),
     (simulation.degraded || task.degraded) && "【降级数据】"] :
     [i.as_of, i.source && kind(i.source), legacy && modes[r.mode || i.mode], book && desk.describe(book),
       (r.risk?.quality_flags?.length > 0 || r.risk?.portfolio?.degraded || r.risk?.scenario?.degraded || task.degraded) && "【降级数据】"];
@@ -241,8 +242,20 @@ function renderResult(task) {
   const result = task.result || {}, risk = result.risk, report = result.report;
   const inputs = task.inputs || {}, info = taskInfo(task);
   const snapshotId = inputs.data_id || result.data_id;
-  $("report-block").hidden = !risk && !result.error;
-  $("archived").hidden = !task.report_path;
+  $("report-block").hidden = active?.dismissed || (!risk && !result.error);
+  const doc = report?.reading;
+  const reading = doc?.version === "reading-v1" && typeof doc.summary==="string" &&
+    Array.isArray(doc.sections) && doc.sections.length &&
+    doc.sections.every(s=>typeof s?.text==="string" && typeof s?.title==="string") ? doc : null;
+  const generation = {local:"本地解读",mixed:"模型与本地联合解读",model:"模型解读"};
+  $("focus").hidden = true;
+  $("focus").open = false;
+  $("highlights").replaceChildren();
+  $("narrative").replaceChildren();
+  $("watch-reading").hidden = true;
+  $("watch-reading").replaceChildren();
+  $("report-json").hidden = $("report-md").hidden = $("archived").hidden = !risk || !task.report_path;
+  for (const id of ["report-json","report-md","result-snapshot"]) $(id).removeAttribute("href");
   $("result-snapshot").hidden = !snapshotId;
   if (snapshotId) $("result-snapshot").href = snapURL(snapshotId);
   $("report-json").removeAttribute("href");
@@ -250,10 +263,15 @@ function renderResult(task) {
   $("risk-level").dataset.grade = risk?.alert_level ?? "unknown";
   $("risk-level").textContent = risk ? (risk.alert_level == null ? "不可评估" : risk.alert_level + " 级") : "待分析";
   $("result-meta").textContent = task.inputs ? [info.source, info.model, statuses[task.status],
-    task.report_path && "报告已归档"].filter(Boolean).join(" · ") : "等待量化结果。";
+    generation[reading?.generation], task.report_path && "报告已归档"].filter(Boolean).join(" · ") : "等待量化结果。";
   message("result-error", result.error);
   if (!risk) return;
-  const highlights = result.highlights || [];
+  const highlights = reading?.sections?.filter(s=>s.id!=="watch") || result.highlights || [];
+  const watch = reading?.sections?.find(s=>s.id==="watch");
+  if (watch) {
+    $("watch-reading").append(node("strong",watch.title),node("p",watch.text));
+    $("watch-reading").hidden = false;
+  }
   $("focus").hidden = !highlights.length;
   $("highlights").replaceChildren(...highlights.map((item) => {
     const article = node("article");
@@ -263,13 +281,13 @@ function renderResult(task) {
   if (task.report_path) {
     const base = "/api/tasks/" + encodeURIComponent(task.trace_id) + "/report.";
     $("report-json").href = base + "json"; $("report-md").href = base + "md";
-    const narrative = report?.narrative || "报告已归档。";
+    const narrative = reading?.summary || report?.narrative || "报告已归档。";
     const oldSourceMismatch = report?.source === "real" && /模拟(?:证据|市场数据|市场快照)/.test(narrative);
     const term = risk.features?.term_spread;
     let explanation = narrative;
-    if (oldSourceMismatch && !risk.workbench) {
-      explanation = "归档勘误：这份早期报告的模型文字误标了市场来源。输入快照为 AKShare 真实市场数据。正式等级和触发依据见上表。下载文件保留原始记录。";
-    } else if (term?.ranking_basis === "change" && term.change_percentile === 1 && narrative.includes("第1.0百分位")) {
+    if (!reading && oldSourceMismatch && !risk.workbench) {
+      explanation = "归档勘误：这份早期报告的模型文字误标了市场来源。输入快照为 AKShare 真实市场数据。请在市场风险分析中核对等级和触发依据。下载文件保留原始记录。";
+    } else if (!reading && term?.ranking_basis === "change" && term.change_percentile === 1 && narrative.includes("第1.0百分位")) {
       explanation = "归档勘误：这份早期报告混淆了期限利差水平和日变化的历史分位。水平分位为 " + percent(term.inversion_percentile)
         + "，日变化分位为 " + percent(term.change_percentile) + "。分级依据为日变化。下载文件保留原始记录。";
     }

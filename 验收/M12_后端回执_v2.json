@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "2911efb2-a2d5-449e-b590-d4f3535a1717",
+  "status": "SUCCESS",
+  "response": "总评：M12后端专项通过（B1/B2/B3均通过，B2无回退），无阻断。\n一、B1：通过\ndesk改strength默认None，真实日禁情景/强度，模拟含S01/S06必传合法强度；test_m12_markets测真实传standard等13组冲突双口422未调线程，验真实预览strength为空；desk_quant仅低层兼容旧值。补desk::preview及web_tasks/tracing/desk_report源码；合test_web_tasks测旧叠加重提、预热/模拟传真实口均422及旧档【模拟叠加】回放下载；默认张数不标调整。\n二、B2：通过\nM12_后端专项_v2 46单测(含M08 21项)全过；M12_市场核验_v2 160组(80组同M08)过且清单哈希不变；quant/desk_sim澄清650日=90案例+500分位+60预热；M12_相邻交易日映射_v2验10日80组(540腿)前日同合约IV及无前值留空。\n三、B3：通过\n1）单测逐字节核market/reports与任务数证只读。2）market/sim_market禁SIM-DESK-V2与无清单基线入索引；business_tools/risk_archive限模拟全指标、禁查案例、校分段解读并拒异常case/非空matches，单测验调仓/无持仓拒单与JSON/MD落盘。3）desk_api/case_index与test_m11_workspace验手动案例仅真实源、分页筛选及6组422。\n四、阻断/可选与复测\n阻断：无，可结项。可选/复测：1）联调补验新模拟报告下载及文件名，复跑三项命令；2）补真实日冻结强度为空断言；3）旧叠加兼容按需清理。\n",
+  "usage": {
+    "input_tokens": 36927,
+    "output_tokens": 54941,
+    "thinking_tokens": 54459,
+    "cache_read_tokens": 0,
+    "total_tokens": 91868
+  },
+  "duration_seconds": 366.8112072,
+  "num_turns": 1,
+  "input_sha256": "adde2d75598aade7bea64d7ba0c95d5168e9cd8f853014ce49c95f0620a30899",
+  "received_at": "2026-12-14T09:26:08.074846+00:00"
+}

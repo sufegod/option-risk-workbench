@@ -4,7 +4,7 @@ from hashlib import sha256
 from threading import Lock
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from riskapp.case_index import real_refs
 from riskapp.coverage import FIRST, LAST
@@ -18,26 +18,34 @@ _preparing = Lock()
 
 class Selection(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+    market: Literal["real", "simulated"] = "real"
     portfolio: str | None = Field(default=None, pattern=r"^P0[1-8]$")
-    scenario: str | None = Field(default=None, pattern=r"^S0[2-8]$")
-    strength: Literal["standard", "light", "medium", "strong"] = "standard"
+    scenario: str | None = Field(default=None, pattern=r"^S0[1-8]$")
+    strength: Literal["standard", "light", "medium", "strong"] | None = None
     quantities: list[Annotated[int, Field(ge=-10000, le=10000)]] | None = Field(
         default=None, min_length=1, max_length=12)
 
+    @model_validator(mode="after")
+    def validate_selection(self):
+        from riskapp.desk_sim import strengths
+        from riskapp.sim_positions import _PRESETS, _validate_quantities
+        if self.market == "real":
+            if self.scenario is not None or self.strength is not None:
+                raise ValueError("真实交易日不能同时选择模拟场景或强度。")
+        elif self.scenario is None or self.strength not in strengths(self.scenario):
+            raise ValueError("请指定独立模拟场景与对应强度。")
+        if self.quantities is not None:
+            if not self.portfolio:
+                raise ValueError("调整张数前须选择模拟组合。")
+            legs = _PRESETS[self.portfolio][2]
+            _validate_quantities(self.quantities, len(legs))
+            if self.quantities == [leg[3] for leg in legs]:
+                self.quantities = None
+        return self
+
     def normalize(self, base_data_id):
-        from riskapp.desk_quant import catalog
-        options = catalog()
-        book = next((p for p in options["portfolios"] if p["id"] == self.portfolio), None)
-        scene = next((s for s in options["scenarios"] if s["id"] == self.scenario), None)
-        if self.portfolio and not book:
-            raise ValueError("模拟组合不在当前目录内。")
-        if self.scenario and not scene:
-            raise ValueError("模拟场景不在当前目录内。")
-        if self.strength not in (scene["strengths"] if scene else ["standard"]):
-            raise ValueError("请选择与场景对应的冲击强度。")
-        if self.quantities is not None and (not book or len(self.quantities) != len(book["quantities"])
-                                            or not any(self.quantities)):
-            raise ValueError("持仓张数必须对应当前模板，并至少保留一笔非零持仓。")
+        if self.market != "real" or self.scenario is not None:
+            raise ValueError("请选择真实交易日或独立模拟市场。")
         return {**self.model_dump(include={"portfolio", "scenario", "strength", "quantities"}),
                 "base_data_id": base_data_id, "version": VERSION}
 

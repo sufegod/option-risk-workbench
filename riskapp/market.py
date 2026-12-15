@@ -68,7 +68,7 @@ def _write_once(path: Path, data: bytes) -> None:
         temp.unlink(missing_ok=True)
 
 
-def save_snapshot(document: dict) -> str:
+def save_snapshot(document: dict, *, index: bool = True) -> str:
     """将业务数据写入 var/market。相同数据生成相同引用。"""
     source = document["source"]
     as_of = date.fromisoformat(document["as_of"])
@@ -85,7 +85,7 @@ def save_snapshot(document: dict) -> str:
     directory = _storage()
     _write_once(directory / (data_id + ".json"), raw)
     # 工作台输入只供当前任务、回放及证据下载，不得进入真实行情日期和滚动基线。
-    if "workbench" in document:
+    if not index or "workbench" in document or document.get("simulation", {}).get("version") == "SIM-DESK-V2":
         return data_id
     info = {"data_id": data_id, "source": source, "as_of": as_of.isoformat(),
             "underlying": "510050", "row_count": len(document["rows"]),

@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from riskapp.executor import execute_task
 from riskapp.desk import Selection, freeze
+from riskapp.desk_sim import VERSION as SIM_VERSION, freeze_simulation
 from riskapp.market import list_snapshots, load_snapshot
 from riskapp.models import provider_status, resolve_selection, ModelAccessError
 from riskapp.coverage import FIRST, LAST
@@ -27,7 +28,7 @@ MAX_EVENT_ID = 2**63 - 1
 class TaskInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    data_id: str = Field(min_length=1, max_length=200)
+    data_id: str | None = Field(default=None, min_length=1, max_length=200)
     provider: Literal["deepseek", "kimi", "gpt"]
     # 兼容原综合分析请求，网页任务始终保留全部指标。
     mode: Literal["comprehensive"] = "comprehensive"
@@ -103,26 +104,38 @@ async def run_submitted(store, trace_id, inputs, provider):
 @router.post("/tasks", status_code=202)
 async def create_task(body: TaskInput, request: Request):
     require_local_action(request)
+    simulated = body.workbench is not None and body.workbench.market == "simulated"
+    if simulated == (body.data_id is not None):
+        raise HTTPException(422, "请在交易日和独立模拟场景中选择一种行情来源。")
     if not provider_status(body.provider)["configured"]:
         raise HTTPException(503, f"{body.provider} 尚未配置 API Key，请选择已配置的模型。")
-    try:
-        snap = await asyncio.to_thread(load_snapshot, body.data_id)
-    except (FileNotFoundError, ValueError):
-        raise HTTPException(404, "找不到对应的数据快照") from None
-    if not FIRST <= snap["as_of"] <= LAST:
-        raise HTTPException(422, "预热数据不能用作网页研究日期")
-    if "workbench" in snap:
-        raise HTTPException(422, "已冻结的分析输入仅供回放，请从原交易日重新分析。")
     try:
         choice = resolve_selection(body.provider, body.model, body.reasoning_effort)
     except ModelAccessError as exc:
         raise HTTPException(422, str(exc)) from None
+    if simulated:
+        try:
+            ref, snap = await asyncio.to_thread(freeze_simulation, body.workbench)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (OSError, KeyError):
+            raise HTTPException(503, "无法生成独立模拟场景，请检查本机模拟样本。") from None
+    else:
+        ref = body.data_id
+        try:
+            snap = await asyncio.to_thread(load_snapshot, ref)
+        except (FileNotFoundError, ValueError):
+            raise HTTPException(404, "找不到对应的数据快照") from None
+        if not FIRST <= snap["as_of"] <= LAST:
+            raise HTTPException(422, "预热数据不能用作网页研究日期")
+        if "workbench" in snap or snap.get("simulation", {}).get("version") == SIM_VERSION:
+            raise HTTPException(422, "已冻结的分析输入仅供回放，请重新选择市场。")
     trace_id = "web-" + uuid4().hex
-    inputs = {"as_of": snap["as_of"], "source": snap["source"], "data_id": body.data_id,
+    inputs = {"as_of": snap["as_of"], "source": snap["source"], "data_id": ref,
               "mode": body.mode, "goal": body.goal, "model": choice["model"],
               "reasoning_effort": choice["reasoning_effort"]}
     store = request.app.state.traces
-    if body.workbench is not None:
+    if body.workbench is not None and not simulated:
         try:
             inputs["data_id"], inputs["workbench"] = await asyncio.to_thread(freeze, snap, body.workbench)
         except ValueError as exc:
@@ -199,7 +212,11 @@ def report(trace_id: str, fmt: Literal["json", "md"], request: Request):
         filename = f'{label}50ETF风险报告_{row["inputs"]["as_of"]}_{trace_id[-10:]}.{fmt}'
     if sim := row["inputs"].get("simulation"):
         degraded = "【降级数据】" if row["result"]["risk"]["simulation"]["degraded"] else ""
-        filename = (f'【模拟测试】{degraded}{sim["scenario"]}_{sim["portfolio"]}'
-                    f'_50ETF期权风险报告_{trace_id[-10:]}.{fmt}')
+        if sim.get("version") == SIM_VERSION:
+            book = "【模拟持仓】" + sim["portfolio"] if sim.get("portfolio") else ""
+            filename = f'【模拟市场】{book}{degraded}{sim["scenario"]}_{sim["strength"]}_50ETF期权风险报告_{trace_id[-10:]}.{fmt}'
+        else:
+            filename = (f'【模拟测试】{degraded}{sim["scenario"]}_{sim["portfolio"]}'
+                        f'_50ETF期权风险报告_{trace_id[-10:]}.{fmt}')
     return FileResponse(path, media_type="application/json" if fmt == "json" else "text/markdown",
                         filename=filename)

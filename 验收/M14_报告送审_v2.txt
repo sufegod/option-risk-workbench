@@ -1,0 +1,936 @@
+0.5.0 M14 报告复审，按上轮缺口逐一裁决 R1–R4 通过/待补证/须整改，明确阻断和可选、引用证据、附总评与复测建议。限850字。仅用正文，所附实测及代码均为证据。此前通过部分（七节、定量证据、旧版对照和旧档）回归不要求原样重审，关注这次整改实证。本轮非 T09/T10。
+上轮实证原评语
+gemini-4-neon-xhigh
+1eb470d89e8a9872792f383cd7f2c3bc031aa5c8058164a7f8368168105028f2
+M14独立验收意见（0.5.0/50etf-daily-v4）
+
+R1：须整改
+证据：较0.4.0（限130字置底），0.5.0实现7节阅读版、程序控数+模型补写、短语绑定与脱敏（9单测过），11-27同日量化与JSON/MD一致，1368例本地0错。缺口：v4 4例无全段model，并列主因+持仓例strong(S02)4段全退local（耗5542 token、缺拒审明细）；余3例mixed；missing/real/control未复跑；1368复算系旧reading.py（ecd19814≠68f9f475）。
+复测：排查strong全拒（核models.py谈“对冲”与reading.py禁“保护/对冲腿”冲突），终版重跑7例附拒审明细，证核心例产出有效模型解读。
+
+R2：待补证
+证据：DeepSeek/Kimi同输入（11-30+P02）实跑规划/解读，6项量化与案例全同、解释各异；7节合规；无持仓不写组合结论，模拟/降级标识全；真实市场未估人民币Vega；模拟预算与市场预警分离；真实调case、模拟不调且无case_review。缺口：①QA强设high未验生产默认（v1 Kimi曾降级）；②greeks仅见v2 missing缺理由，v4未覆。
+复测：按生产默认（或生产改high）复跑双模型；终版补跑missing，验6技能、理由与调用记录。
+
+R3：须整改
+证据：分段校验、单段降级、篡改拦截与6类case区分（不外推因果）已证。缺口：①reading.py _consistent仅if level拦“无风险”，level is None与_UNSUPPORTED漏拦，不可评放行“无风险”（单测仅测“全部正常”）；②executor.py大小写敏感查401/403/API Key/拒绝，Unauthorized/api key/鉴权错会被吞降级（仅测403）。另超时未标“超时”，MD未列降级段且全local仍称“部分”。
+复测：“无风险”补入不可评/_UNSUPPORTED；拒权改按异常/状态码及忽略大小写；补测不可评“无风险”、401/Unauthorized/api key与超时并跑单测。
+
+R4：待补证
+证据：独立库下载证JSON/MD与as_markdown一致；11-27新旧量化同；副本回放证22份旧档完好、7份v2报告DOM与JSON一致（7/7，0错）。缺口：Edge回放与1368复算均基于v2，未对齐v4终版。
+复测：终版重跑1368复算核哈希，以终版7例副本重跑Edge回放（--reading）。
+
+阻断与可选
+阻断：①修R3两漏洞补单测；②解v4 strong全降级，终版补跑7例（含greeks）及生产默认；③终版重跑1368复算与副本回放。
+可选：①明标“超时”，MD列降级段并改全local“部分”措辞；②降方向正则否定误杀；③归档补验provider/baseline。
+
+总评：暂不通过，须整改补证后复验。主链路结构、量化一致、防篡改与旧档保护扎实，但存R3两处代码漏洞、v4多因核心例全退本地及生产默认/终版回放缺口；闭环阻断项复测通过即可放行。
+
+整改答复
+R1 查到旧提示中“对冲与残余敞口”和“禁止保护/对冲腿”等表述冲突。旧 v4 仅保留宽泛失败原因，无法精确追溯到每句，未存放弃的原文。现取消冲突，围绕已核验合约及主要贡献，真实场景比对同合约前日、当日 IV 与标准节点的方向，过滤跨敏感度抵销及方向颠倒。分段精确记明原因至 JSON 和 MD。规则不保证杜绝所有语言问题，质量以是否清晰说明评级、来源、实际变动、持仓、案例为准，允许分段补充，禁止为了采纳全部文字放过编造。未修改量化与技能。
+R2 全部七例按生产默认，配置未改，QA 不再覆盖档位，核对实际 model、effort、tokens、调用、技能理由和五项结果。真实档 11-30 + P02 两家同日同输入；缺测、零级、危险级、强模拟及常态控制组均走全链路和实际模型。
+R3 鉴权同时查状态码和大小写不敏感文本，不可评级拦截无风险，补测4种变体和9种拒绝形式。模型超时明确写超时，整份回落与分段回落分开，Markdown 列出相应段落原因。归档也校验provider、baseline、calibration。
+R4 终版同一份 reading.py 完整复核 1368 案，七份终版以隔离任务库回放 Edge，旧22份网页字节比对。
+以下命令均在项目根用 .venv/Scripts/python.exe -X utf8 执行。
+补充说明（以下为第2轮未提交前已完成的衔接测试）
+原版实测 v5 在默认档位七例完成量化与下载，其中 Kimi max 两例规划成功、长报告约125s和130s连接异常，落本地，单跑v6也遇到连接超时类错误；主动High对照v7缺证有模型解读，同日P02仍连接异常。修订仅对Kimi reading-v1 采用SDK流式HTTP接收，收到完整stop才取结果，保留实际model和usage。短调用、Kimi档位及DeepSeek路径均不改；传输错误和超时区分。v8联网时曾遇到TLS连接失败，任务在意图阶段即报错，连接恢复后再发起独立测试。以下最终联调如实注明来源。保留历史，只读取得5份原DeepSeek和2份流式Kimi的完整任务及事件复制到新隔离库，逐行相等。重走统一 HTTP 下载、终版 as_markdown、工具/等级及 DOM 验证。未把非流式Kimi试验的失败写成成功。
+var/checks/M14_合并回放_v1.py SHA256 5c74b65731686821085d3817f9aeea947899f4885070bd293f6a111ca1009f2a
+L1–27
+from pathlib import Path as P
+import json,sqlite3,sys
+from tools.check_m14 import main,CASES
+from tools.check_m11 import write
+source=P('var/checks/m14-live-v5')
+second=P(f'var/checks/m14-live-v{sys.argv[1]}')
+dest=P(f'var/checks/m14-live-v{sys.argv[2]}')
+dest.mkdir(exist_ok=False)
+trace={}
+def db(path):
+ return sqlite3.connect((path/'tasks.sqlite3').resolve().as_uri()+"?mode=ro",uri=True)
+with db(source) as a,db(second) as b,sqlite3.connect(dest/'tasks.sqlite3') as c:
+ for st, in a.execute("select sql from sqlite_master where type='table' and name not like 'sqlite%' order by name desc"):
+  c.execute(st)
+ for name in CASES:
+  root,conn=(second,b) if name in ('kimi','missing') else (source,a)
+  t=json.loads((root/'tasks.json').read_bytes())[name]
+  row=conn.execute('select * from tasks where trace_id=?',(t,)).fetchone()
+  assert row[4] in ('completed','partial')
+  trace[name]=t
+  c.execute("insert into tasks values (?,?,?,?,?,?,?,?,?,?,?)",row)
+  for event in conn.execute('select * from trace_events where trace_id=? order by event_id',(t,)):
+   c.execute('insert into trace_events values (NULL,?,?,?,?,?,?,?,?,?,?)',event[1:])
+  assert c.execute('select * from tasks where trace_id=?',(t,)).fetchone()==row
+ c.commit()
+write(dest/'tasks.json',trace)
+main(dest,False,list(CASES))
+复现：PYTHONPATH=. python var/checks/M14_流式专项_v1.py 9 kimi missing；python var/checks/M14_合并回放_v1.py 9 10；主工具只做回放（不加 --live）。
+全量测试
+["Ran 126 tests in 195.855s","","OK"]
+命令 -m tools.check_m14 var\checks\m14-live-v10 ，获取每份归档 JSON/MD 与 HTTP 下载、as_markdown(doc) 比对，精确到规范化换行；校验工具链、数据、等级、标签、同源、复算。实测摘要和业务正文如下。
+deepseek
+{"day":"2026-11-30","level":2,"triggers":["rr25_change"],"status":"completed","case":"matched","model":"deepseek-flash","tools":["market","risk","case","report"],"tokens":8533,"json_sha256":"0fa8c5df28b8c12506edda5ef531b742355ebf7b6355a61e263a66aadfd79018","md_sha256":"7eaa530eb472cb39d5f185a7f6867eb587794bafcd9f2dac7266d440e91ef6c2"}
+{"case_review":"用户分析目标、正式市场预警 · 核对同源历史事件","comprehensive":"默认综合评估","portfolio":"已导入模拟持仓 · 逐腿匹配与净敞口、用户分析目标","report":"默认报告归档","surface":"用户分析目标、单项异常 · RR25 偏斜变化"}
+[["意图识别","high","deepseek-flash",397],["规划","high","deepseek-flash",1472],["报告解读","high","deepseek-flash",6664]]
+{"fallback_details":{"summary":"存在未绑定到证据的数值"},"fallback_reason":"部分解读缺失或未通过事实校验","fallback_sections":["summary"],"generation":"mixed","model_sections":["market","watch","portfolio","cases"],"sections":[{"id":"market","text":"与 2026-11-27 相比，30 天期 25Δ 认购隐含波动率下降 3.67 个百分点，认沽端上升 0.16 个百分点。两者之差从 -0.48 变为 -4.31 个百分点。在此前 500 个交易日的 330 个有效观测中，有 325 个的日变化幅度低于本次水平（历史分位 98.48%）。\n本次RR25下降主要来自30 天期 25Δ 认购隐含波动率下降 3.67 个百分点，30 天期 25Δ 认沽隐含波动率上升 0.16 个百分点仅小幅上升，不能解读为认沽绝对走强。RR25是相对偏斜指标，其下降不能说明两侧IV同步变化。","title":"市场风险分析"},{"id":"portfolio","text":"本次采用预设张数。2026-12-23 到期、行权价 2.9 元的认沽期权涉及 RR25 偏斜变化，组合卖出了 300 张。\n这份合约的隐含波动率从上一交易日的 18.10% 变为 18.00%。它与 30 天期 25Δ 认沽节点的变化方向相反。标准化节点由多份合约插值得到，不能用偏斜变化直接估算这份合约的损益。\n组合净 Vega 为负，若各持仓合约的隐含波动率同幅上升，其他条件不变时组合价值会受到不利影响。\n剩余期限 46 至 90 天、行权价在现价上下 3% 以内的合约贡献了组合绝对 Vega 的 31.70%。\n剩余期限 46 至 90 天、行权价在现价上下 3% 以内的合约贡献了组合绝对 Gamma 的 29.52%。\n真实报价的 Vega 冲击单位尚未核准，本次不估算人民币损益或金额限额。\n匹配合约落在RR25异常重合区域，其自身IV小幅下降且与同侧标准节点反向，标准化偏斜变化不能直接套到该合约。这一差异使该空头对本次波动率变化的敏感方向需按自身IV判断。","title":"持仓风险分析"},{"id":"cases","text":"2026-11-13 的 RR25 偏斜变化异动与本次同向，当时市场为 1 级（关注）。当时 RR25 下降 1.76 个百分点，本次下降 3.83 个百分点。该项日变化幅度的历史分位当时为 90.24%，本次为 98.48%，本次更高。\n对照依据仅限于相同指标和方向，不能据此推断两次的市场成因或后续走势相同。\n两次仅共享RR25同向变化，旧例幅度和分位明显更低。该差异意味着只能作强度对照，不能把当时曲面形态或后续路径套用到本次。","title":"历史案例对照"},{"id":"watch","text":"先复核认购端回落较大的插值合约和相邻行权价，确认报价是否连续。再核对与RR25异常重合的认沽空头自身IV及近现价区敏感度，因为标准化节点与单份合约可能反向。","title":"重点核查事项"}],"summary":"【真实市场】【模拟持仓】2026-11-30，50ETF 期权综合预警为 2 级（警告），主因是 RR25 偏斜变化。30 天期认购与认沽隐含波动率之差（RR25）较前一交易日下降 3.83 个百分点，主要来自认购端回落。RR25 偏斜变化的历史分位为 98.48%，达到 2 级阈值（95%）。P02「虚值认沽空头集中」中有 1 个合约涉及异常区域。","version":"reading-v1"}
+{"baseline_count":330,"direction":"put_wing","level":2,"location":{"call_contracts":["10011429","10011430","10012866","10012867"],"call_iv":0.13842896770931157,"current_rr25":-0.04312720620373192,"previous_call_contracts":["10011429","10011430","10012167","10012168"],"previous_call_iv":0.1750973264369491,"previous_day":"2026-11-27","previous_put_contracts":["10011435","10011436","10012871","10012872"],"previous_put_iv":0.17991557344064385,"previous_rr25":-0.004818247003694737,"put_contracts":["10011435","10011436","10012871","10012872"],"put_iv":0.1815561739130435,"tenor_days":30},"percentile":0.9848484848484849,"unit":"IV 小数","value":-0.038308959200037185}
+[{"contract_id":"10011436","side":"P","base_iv":0.18,"previous_iv":0.181,"strike":2.9,"quantity":-300}]
+、数据来源与分析记录
+
+目标　波动率曲面分析、持仓风险与情景分析、历史风险案例回溯
+
+案例检索　已匹配
+
+行情来源　AKShare 1.20.76 option_risk_indicator_sse
+
+规则版本　50etf-daily-v4
+
+解读生成　模型解读与本地补充
+
+【解读降级】部分解读缺失或未通过事实校验。
+- 核心风险研判使用本地解读，原因是存在未绑定到证据的数值。
+
+厂商 deepseek，请求模型 deepseek-flash，档位 high。共 8533 tokens，模型调用耗时 30243 ms。
+
+- 意图识别，接口返回 deepseek-flash，397 tokens，4049 ms。
+- 规划，接口返回 deepseek-flash，1472 tokens，7023 ms。
+- 报告解读，接口返回 deepseek-flash，6664 tokens，19171 ms。
+
+- comprehensive · 默认综合评估
+- report · 默认报告归档
+- portfolio · 已导入模拟持仓 · 逐腿匹配与净敞口、用户分析目标
+- surface · 用户分析目标、单项异常 · RR25 偏斜变化
+- case_review · 用户分析目标、正式市场预警 · 核对同源历史事件
+
+任务编号　web-bd62e8bc8a424344b42b38b8d90b41a1
+
+任务快照　mkt-real-20261130-509a2799b73eb888789ae7881d274f32dede953e62c8da7bee24671252c2e9f7
+
+原始行情　mkt-real-20261130-eba35abb53a21b72bcf0743d97b58e838523c053835d28b951449d10aa98ad0d
+
+计算证据　4a79e42dbe6277eb3edc75f775779a7a1690778197050953becbe61fcb8ed4e7
+
+kimi
+{"day":"2026-11-30","level":2,"triggers":["rr25_change"],"status":"completed","case":"matched","model":"kimi-k3.1-pro","tools":["market","risk","case","report"],"tokens":9876,"json_sha256":"fdf5d26364ff16a12292fce5da9f2e0c34fce249703f553640619eac543ad2f9","md_sha256":"615690e56c33afa7b5c6cd548439e53fff9a95a7c929c861242e44f02a810b03"}
+{"case_review":"用户分析目标、正式市场预警 · 核对同源历史事件","comprehensive":"默认综合评估","portfolio":"已导入模拟持仓 · 逐腿匹配与净敞口、用户分析目标","report":"默认报告归档","surface":"用户分析目标、单项异常 · RR25 偏斜变化"}
+[["意图识别","max","kimi-k3.1-pro",489],["规划","max","kimi-k3.1-pro",1460],["报告解读","max","kimi-k3.1-pro",7927]]
+{"fallback_details":{},"fallback_reason":null,"fallback_sections":[],"generation":"model","model_sections":["summary","market","watch","portfolio","cases"],"sections":[{"id":"market","text":"与 2026-11-27 相比，30 天期 25Δ 认购隐含波动率下降 3.67 个百分点，认沽端上升 0.16 个百分点。两者之差从 -0.48 变为 -4.31 个百分点。在此前 500 个交易日的 330 个有效观测中，有 325 个的日变化幅度低于本次水平（历史分位 98.48%）。\nRR25 下行并非认沽端大幅上涨，本次差距扩大几乎全由认购端回落造成。偏斜负值加深只表示认沽相对认购走强，不能把相对价差变化读成两侧绝对 IV 的同向变化。","title":"市场风险分析"},{"id":"portfolio","text":"本次采用预设张数。2026-12-23 到期、行权价 2.9 元的认沽期权涉及 RR25 偏斜变化，组合卖出了 300 张。\n这份合约的隐含波动率从上一交易日的 18.10% 变为 18.00%。它与 30 天期 25Δ 认沽节点的变化方向相反。标准化节点由多份合约插值得到，不能用偏斜变化直接估算这份合约的损益。\n组合净 Vega 为负，若各持仓合约的隐含波动率同幅上升，其他条件不变时组合价值会受到不利影响。\n剩余期限 46 至 90 天、行权价在现价上下 3% 以内的合约贡献了组合绝对 Vega 的 31.70%。\n剩余期限 46 至 90 天、行权价在现价上下 3% 以内的合约贡献了组合绝对 Gamma 的 29.52%。\n真实报价的 Vega 冲击单位尚未核准，本次不估算人民币损益或金额限额。\n该认沽空头的敞口随自身 IV 变化，而合约 IV 与认沽标准节点反向，不能直接套用 RR25 的标准化节点冲击。净 Vega 为负只刻画组合对波动率上升的敏感方向，不能据此认定该空头或组合已发生损失。","title":"持仓风险分析"},{"id":"cases","text":"2026-11-13 的 RR25 偏斜变化异动与本次同向，当时市场为 1 级（关注）。当时 RR25 下降 1.76 个百分点，本次下降 3.83 个百分点。该项日变化幅度的历史分位当时为 90.24%，本次为 98.48%，本次更高。\n对照依据仅限于相同指标和方向，不能据此推断两次的市场成因或后续走势相同。\n代表案例仅在 RR25 同向下行上可比，本次变动幅度与历史分位更高，不能直接类比当时的整体风险状态。该对照也不支持推断两次成因或后续路径相同。","title":"历史案例对照"},{"id":"watch","text":"先对照相邻交易日复核认购翼插值合约及相邻行权价，再核对认沽侧和匹配合约自身报价，辨别节点变化与单点定价。随后复盘中段期限近平值区域的 Vega、Gamma 贡献，避免净额掩盖局部敞口。","title":"重点核查事项"}],"summary":"【真实市场】【模拟持仓】2026-11-30，50ETF 期权综合预警为 2 级（警告），主因是 RR25 偏斜变化。30 天期认购与认沽隐含波动率之差（RR25）较前一交易日下降 3.83 个百分点，主要来自认购端回落。RR25 偏斜变化的历史分位为 98.48%，达到 2 级阈值（95%）。P02「虚值认沽空头集中」中有 1 个合约涉及异常区域。\n异常集中在近端 25Δ 两翼的相对定价，并延伸至重合持仓，未见整面波动率、期限结构、局部曲率或截面集中度同步异常。影响范围更接近局部翼部及相关敞口，而非所有持仓一致受压。","version":"reading-v1"}
+strong
+{"day":"S02","level":3,"triggers":["iv_deviation","rr25_change","curvature"],"status":"completed","case":"not_requested","model":"deepseek-flash","tools":["market","risk","report"],"tokens":7047,"json_sha256":"7845e5e323116abcc766007e5ddda5ccb7d26b9e64067aa06a289fbe078b56d0","md_sha256":"835067e3292d0db6c32ece0dd059ed7dc6dcfcb95e12fd1bda5c5e27d64ca71a"}
+{"comprehensive":"默认综合评估","portfolio":"独立模拟市场 · 模拟持仓与教学预算","report":"默认报告归档","surface":"独立模拟市场 · S02、单项异常 · IV 历史偏离、RR25 偏斜变化、局部曲率"}
+[["规划","high","deepseek-flash",1165],["报告解读","high","deepseek-flash",5882]]
+{"fallback_details":{},"fallback_reason":null,"fallback_sections":[],"generation":"model","model_sections":["summary","market","watch","portfolio"],"sections":[{"id":"market","text":"该点隐含波动率高于相邻行权价（2.76 元和 3 元）的线性插值 7.34 个百分点。在此前 500 个交易日的 500 个有效观测中，有 499 个的局部偏离幅度低于本次水平（历史分位 99.80%）。\n偏离最大的节点为 30 天期25Δ 认沽，隐含波动率为 32.17%。该节点此前 60 个交易日的有效样本中位数为 20.51%，当日高于中位数 28.45 个稳健标准差。在此前 500 个交易日的 500 个有效观测中，有 496 个的偏离幅度低于本次水平（历史分位 99.20%）。\n30 天期认购与认沽隐含波动率之差（RR25）较前一交易日下降 11.89 个百分点，主要来自认沽端上升。与 2026-11-12 相比，30 天期 25Δ 认购隐含波动率上升 0.12 个百分点，认沽端上升 12.01 个百分点。两者之差从 -0.16 变为 -12.04 个百分点。在此前 500 个交易日的 500 个有效观测中，有 496 个的日变化幅度低于本次水平（历史分位 99.20%）。\nRR25 的日变化按绝对幅度定级，认购端几无变化时，认沽端单独抬升也足以把偏斜推向认沽翼。局部曲率与IV历史偏离同时触发，但前者描述同到期相邻行权价的插值偏离，后者描述单节点相对自身基线的位置，不宜外推为整张曲面同步上移。","title":"市场风险分析"},{"id":"portfolio","text":"本次采用预设张数。影响最大的是2026-12-13 到期、行权价 2.76 元的认沽期权，卖出 800 张。相对常态，该合约隐含波动率上升 12.00 个百分点，一阶损益为 -203,480.21 元。\n有利头寸贡献 75,404.26 元，不利头寸合计损失 360,987.76 元，两者部分抵销。\n模拟损失预算为 100,000.00 元，使用率 285.58%。达到 80% 提示，达到 100% 超限。仅按局部波动率变化与 Vega 估算，不计标的价格、时间和高阶影响。\n【模拟持仓】中首要贡献是认沽空头，负Vega使其对近端认沽IV抬升最敏感，同到期同类型的匹配合约因此承受主要冲击。多头腿只部分抵销，剩余风险仍集中在近端认沽翼。","title":"持仓风险分析"},{"id":"cases","text":"独立模拟场景不自动匹配真实案例。主动浏览的真实事件仅供参考。","title":"历史案例对照"},{"id":"watch","text":"先核对出现局部凸起的认沽行权价与左右相邻报价是否孤立，以免把单点异常当作曲面整体变化。再复核偏离最大节点的相邻期限报价，并确认认沽空头敞口与抵销腿后检查情景预算使用率。","title":"重点核查事项"}],"summary":"【模拟市场】【模拟持仓】S02 左翼异常抬升（重度 · +12 个百分点）。50ETF 期权综合预警为 3 级（危险），并列主因是 IV 历史偏离、RR25 偏斜变化、局部曲率。2026-12-13 到期、行权价 2.91 元的认沽合约出现局部凸起。局部曲率的历史分位为 99.80%，达到 3 级阈值（99%）。P02「虚值认沽空头集中」的一阶模拟损失为 285,583.50 元，教学预算状态为超限。\n独立模拟市场的结构变化集中在近端认沽翼，偏斜走阔由认沽端主导，并叠加个别到期行权价的局部凸起。影响范围主要是近端认沽定价和负Vega空头敞口，远端与敏感度集中度未同步。","version":"reading-v1"}
+{"scenario_pnl":-285583.497954441,"budget":100000.0,"status":"breach","gamma":-15871346.298567243,"vega":-3701328.132055153}
+[["P",-300,2.91,-0.0],["P",-800,2.76,-203480.2147532841],["P",-600,2.91,-157507.54103107055],["P",-400,2.76,-0.0],["P",300,2.55,75404.25782991361],["C",100,3.0,0.0]]
+missing
+{"day":"2026-11-23","level":null,"triggers":[],"status":"partial","case":"unevaluable","model":"kimi-k3.1-pro","tools":["market","risk","report"],"tokens":10131,"json_sha256":"d9317865a94af41f5dc8effc1d5e3247d5286daf69b598b11a86e3087a6b20f2","md_sha256":"f21ffb9684954855f7b41b961ce67f289a491b7c0934e434cf5615ff0c92580d"}
+{"comprehensive":"默认综合评估","greeks":"单项异常 · Gamma／Vega 截面集中度","portfolio":"已导入模拟持仓 · 逐腿匹配与净敞口","report":"默认报告归档","surface":"单项异常 · 局部曲率"}
+[["规划","max","kimi-k3.1-pro",1367],["报告解读","max","kimi-k3.1-pro",8764]]
+{"fallback_details":{},"fallback_reason":null,"fallback_sections":[],"generation":"model","model_sections":["summary","market","watch","portfolio"],"sections":[{"id":"market","text":"剩余期限超过 90 天、行权价高于现价的 103%的合约占标准合约绝对 Vega 总量的 36.34%。这里统计标准合约的敏感度分布，无法据此推断市场实际头寸。在此前 500 个交易日的 500 个有效观测中，有 498 个的截面集中度（Gamma 和 Vega 峰值中的较高者）低于本次水平（历史分位 99.60%）。\n2026-11-25 到期、行权价 3.2 元的认购合约出现局部凸起。该点隐含波动率高于相邻行权价（3.1 元和 3.3 元）的线性插值 12.40 个百分点。在此前 500 个交易日的 500 个有效观测中，有 451 个的局部偏离幅度低于本次水平（历史分位 90.20%）。\n截面占比按绝对敏感度计算，只描述标准合约的风险分布，不能据此推断市场净仓。两类敏感度的峰值分处不同区域，应分别定位，不能相加或建立因果关系。","title":"市场风险分析"},{"id":"portfolio","text":"本次采用预设张数。2026-11-25 到期、行权价 2.85 元的认沽期权涉及 Gamma／Vega 截面集中度，组合卖出了 100 张。\n这份合约的隐含波动率从上一交易日的 25.00% 变为 19.00%。\n组合净 Vega 为正，若各持仓合约的隐含波动率同幅下降，其他条件不变时组合价值会受到不利影响。\n剩余期限超过 90 天、行权价在现价上下 3% 以内的合约贡献了组合绝对 Vega 的 71.91%。\n剩余期限不超过 45 天、行权价在现价上下 3% 以内的合约贡献了组合绝对 Gamma 的 77.94%。\n真实报价的 Vega 冲击单位尚未核准，本次不估算人民币损益或金额限额。\n【模拟持仓】中的认沽空头具有与买入认沽相反的波动率敏感方向，自身IV下降会通过该腿的带符号Vega影响估值。真实日须采用该合约自身IV而非平值标准化节点，组合正净Vega也不能替代逐腿判断。","title":"持仓风险分析"},{"id":"cases","text":"缺少综合等级，未启动自动回溯。","title":"历史案例对照"},{"id":"watch","text":"先复核峰值区域的标准合约覆盖、临近到期报价和组合带符号敞口，避免把截面集中直接当作组合净敞口。随后检查凸起的同侧相邻报价，并补齐RR25原始观测及历史覆盖，分别确认孤立偏离与评级缺口。","title":"重点核查事项"}],"summary":"【真实市场】【模拟持仓】【降级数据】2026-11-23，50ETF 期权综合等级暂不可评估。RR25 偏斜变化缺少有效观测。仍需关注已确认的单项异常，Gamma／Vega 截面集中度为 3 级（危险），局部曲率为 1 级（关注）。剩余期限不超过 45 天、行权价在现价上下 3% 以内的合约占标准合约绝对 Gamma 总量的 49.44%。Gamma／Vega 截面集中度的历史分位为 99.60%，达到 3 级阈值（99%）。P05「跨期错配组合」中有 4 个合约涉及异常区域。\n偏斜缺测使整体评估受限，但集中度风险仍可确认，范围同时涉及近端平值附近的Gamma与远端高行权价区域的Vega，组合亦触及异常区域。单节点凸起不能外推为整张曲面普遍异常。","version":"reading-v1"}
+real
+{"day":"2026-11-27","level":3,"triggers":["rr25_change"],"status":"completed","case":"matched","model":"deepseek-flash","tools":["market","risk","case","report"],"tokens":4535,"json_sha256":"e28f59e786f024de2f3ea6f286621596517a9849e040f9262bedd2b49f6a1d4f","md_sha256":"e4f1faa9988ca86da4993d5f448ce81df4ef476cfdef51a25d0a5b6309287908"}
+{"case_review":"正式市场预警 · 核对同源历史事件","comprehensive":"默认综合评估","report":"默认报告归档","surface":"单项异常 · IV 历史偏离、RR25 偏斜变化、期限结构"}
+[["规划","high","deepseek-flash",1064],["报告解读","high","deepseek-flash",3471]]
+{"generation":"mixed","model_sections":["market","cases"],"fallback_details":{"summary":"存在未绑定到证据的数值","watch":"存在未绑定到证据的数值"},"summary":"【真实市场】2026-11-27，50ETF 期权综合预警为 3 级（危险），主因是 RR25 偏斜变化。另外，IV 历史偏离为 1 级，期限结构为 1 级。30 天期认购与认沽隐含波动率之差（RR25）较前一交易日上升 7.92 个百分点，主要来自认购端上升。RR25 偏斜变化的历史分位为 100.00%，达到 3 级阈值（99%）。"}
+normal
+{"day":"2022-06-06","level":0,"triggers":[],"status":"completed","case":"no_alert","model":"deepseek-flash","tools":["market","risk","report"],"tokens":5295,"json_sha256":"4406cff4880c8c96d5c88a661f9d9396d56619a6063cc7d94a1a808a3116c341","md_sha256":"4e5b540b6c9984e2562d2eaed979a2e84217f427ab405ceb52f172bf804c8af3"}
+{"comprehensive":"默认综合评估","report":"默认报告归档"}
+[["规划","high","deepseek-flash",1109],["报告解读","high","deepseek-flash",4186]]
+{"generation":"mixed","model_sections":["summary","market"],"fallback_details":{"watch":"缺少模拟持仓"},"summary":"【真实市场】2022-06-06，50ETF 期权综合评级为 0 级（无预警），五项指标均未达到关注线。最接近关注线的是期限结构，历史分位为 89.63%。\n期限结构是唯一接近关注线的维度，变化集中在近端相对远端的平值利差。其影响范围限于平值期限维度，不能外推到两翼偏斜或截面集中度，其余指标暂不构成并列压力。"}
+control
+{"day":"S01","level":0,"triggers":[],"status":"completed","case":"not_requested","model":"deepseek-flash","tools":["market","risk","report"],"tokens":4522,"json_sha256":"8e5de28173ba6c310b20ffc65df31ad5e1158c7a62c9fc96b5e590cc8a904a6b","md_sha256":"a70069bc565c0d2ea2db5adf92150c78351a84f972b2cebe0fb4240941806184"}
+{"comprehensive":"默认综合评估","report":"默认报告归档","surface":"独立模拟市场 · S01"}
+[["规划","high","deepseek-flash",1128],["报告解读","high","deepseek-flash",3394]]
+{"generation":"mixed","model_sections":["market"],"fallback_details":{"summary":"缺少模拟持仓","watch":"缺少模拟持仓"},"summary":"【模拟市场】S01 正常市场（常态）。50ETF 期权综合评级为 0 级（无预警），五项指标均未达到关注线。最接近关注线的是RR25 偏斜变化，历史分位为 65.40%。"}
+【解读降级】部分解读缺失或未通过事实校验。
+- 核心风险研判使用本地解读，原因是缺少模拟持仓。
+- 重点核查事项使用本地解读，原因是缺少模拟持仓。
+DeepSeek 与 Kimi 同输入逐项一致
+{"data_id":true,"features":true,"alert_level":true,"triggers":true,"portfolio":true,"case":true}
+终版 Edge 命令 var/checks/M12_网页回放_v1.py --copy-db var\checks\m14-live-v10\tasks.sqlite3 --reading。只读副本，无模型调用，画面转录为 DOM，不推断人工视觉。
+var/checks/m12-reading-v5/回放检查.json
+23a544469ba1ac5b545a36d4a2faa920770e57fffa9c0284c5721ec02b49c9ee
+[]
+159.0.4402.55
+[]
+{"320":320,"390":390,"1024":1024,"1366":1366}
+{"index.html":"3debe53c80a2b1af5de26d8b09b654c2492fa28cfbecd053933874a21da9cacb","style.css":"5d9f3e432378747d4ff2bbcdfb0bc1a6e6c39a25251221f9a99fe80e575890b2","simulation.js":"cdf8a5ce65e1936e1839fd9171b741dfa1beb73c83cba58543c96f42c6c07d44","app.js":"6125732a65e34f965eb58cd1a4d00933b88519b53e83c9c8c2ee24475f12a0a3"}
+[{"序号":1,"状态":"partial","等级":"不可评估","JSON":200,"Markdown":200,"快照":200,"JSON任务同一":true,"JSON摘要在Markdown内":true,"生成":"model","分节":4,"DOM及JSON逐字一致":true},{"序号":2,"状态":"completed","等级":"2 级","JSON":200,"Markdown":200,"快照":200,"JSON任务同一":true,"JSON摘要在Markdown内":true,"生成":"model","分节":4,"DOM及JSON逐字一致":true},{"序号":3,"状态":"completed","等级":"0 级","JSON":200,"Markdown":200,"快照":200,"JSON任务同一":true,"JSON摘要在Markdown内":true,"生成":"mixed","分节":4,"DOM及JSON逐字一致":true},{"序号":4,"状态":"completed","等级":"0 级","JSON":200,"Markdown":200,"快照":200,"JSON任务同一":true,"JSON摘要在Markdown内":true,"生成":"mixed","分节":4,"DOM及JSON逐字一致":true},{"序号":5,"状态":"completed","等级":"3 级","JSON":200,"Markdown":200,"快照":200,"JSON任务同一":true,"JSON摘要在Markdown内":true,"生成":"mixed","分节":4,"DOM及JSON逐字一致":true},{"序号":6,"状态":"completed","等级":"3 级","JSON":200,"Markdown":200,"快照":200,"JSON任务同一":true,"JSON摘要在Markdown内":true,"生成":"model","分节":4,"DOM及JSON逐字一致":true},{"序号":7,"状态":"completed","等级":"2 级","JSON":200,"Markdown":200,"快照":200,"JSON任务同一":true,"JSON摘要在Markdown内":true,"生成":"mixed","分节":4,"DOM及JSON逐字一致":true}]
+同一静态文件均与22份旧档通过时一致
+true
+22
+[]
+PYTHONPATH=. python var/checks/M14_解读独立复算_v4.py
+reading SHA256 888855874ddbdacec570b587aa9892a3688a0851043315e9bed18778b82c1922
+sim 180 errors {}
+sources Counter({('real', 'no_alert', 0): 607, ('real', 'unevaluable', None): 291, ('simulated', 'not_requested', 3): 153, ('real', 'matched', 1): 122, ('real', 'matched', 2): 119, ('real', 'matched', 3): 27, ('real', 'no_match', 1): 14, ('simulated', 'not_requested', 0): 9, ('simulated', 'not_requested', 1): 9, ('simulated', 'not_requested', 2): 9, ('real', 'no_match', 2): 5, ('real', 'no_match', 3): 3}) issues Counter() n 1368
+
+python -m unittest tests.test_m14_reading -v
+test_cases_status_range_and_guard (tests.test_m14_reading.ReadingTests.test_cases_status_range_and_guard)
+test_fine_precision_and_units (tests.test_m14_reading.ReadingTests.test_fine_precision_and_units)
+test_missing_not_zero_secondary_and_ties (tests.test_m14_reading.ReadingTests.test_missing_not_zero_secondary_and_ties)
+test_multi_sentence_numeric_references_and_redaction (tests.test_m14_reading.ReadingTests.test_multi_sentence_numeric_references_and_redaction)
+test_no_position_and_zero (tests.test_m14_reading.ReadingTests.test_no_position_and_zero)
+test_reject_fabrications_and_keep_good_section (tests.test_m14_reading.ReadingTests.test_reject_fabrications_and_keep_good_section)
+test_standard_node_and_individual_option_opposite (tests.test_m14_reading.ReadingTests.test_standard_node_and_individual_option_opposite)
+test_credentials_and_tamper_are_terminal (tests.test_m14_reading.ReportFlow.test_credentials_and_tamper_are_terminal)
+test_timeout_is_marked_and_no_fake_tokens (tests.test_m14_reading.ReportFlow.test_timeout_is_marked_and_no_fake_tokens)
+test_unparseable_json_local (tests.test_m14_reading.ReportFlow.test_unparseable_json_local)
+test_kimi_full_and_truncated (tests.test_m14_reading.StreamReports.test_kimi_full_and_truncated)
+Ran 11 tests in 9.339s
+OK
+tests/test_m14_reading.py SHA256 bffdb27117cae87dc72b7b6c4a81d10a898c33e06a19068a8c7075594c68072f
+L100–120
+
+    def test_missing_not_zero_secondary_and_ties(self):
+        a, _ = generate(self.r, self.case)
+        for k in self.r["triggers"]:
+            self.assertIn(reading.FEATURE_NAMES[k], a["summary"])
+        self.assertIn("并列", a["summary"])
+        self.r.update(alert_level=None, quality_flags=["missing_rr25_change"], triggers=[])
+        self.r["features"]["rr25_change"] = {"level": None, "value": None, "percentile": None}
+        a, _ = generate(self.r, self.case, summary="全部正常。", market="RR25 走强。")
+        self.assertEqual(a["generation"], "local")
+        self.assertIn("暂不可评估", a["summary"])
+        self.assertIn("3 级", a["summary"])
+        self.assertIn("缺少有效观测", a["summary"])
+        self.assertIn("补齐", a["sections"][-1]["text"])
+        for claim in ("无风险。", "市场无任何风险。", "不存在市场风险。", "风险全无。"):
+            bad, _ = generate(self.r, self.case, summary=claim)
+            self.assertEqual(bad["generation"], "local")
+            self.assertNotIn(claim, bad["summary"])
+
+    def test_no_position_and_zero(self):
+        r, c = example("S01", None)
+L205–328
+        self.tamper = tamper
+
+    async def call(self, req):
+        result = await super().call(req)
+        if req.tool == REPORT:
+            doc = result.payload["report"]
+            doc["analysis"] = deepcopy(doc["analysis"])
+            doc["reading"] = doc["analysis"].pop("reading")
+            doc.setdefault("provider", "模拟回归")
+            if self.tamper:
+                doc["reading"]["summary"] = "篡改的报告"
+        return result
+
+
+class ReportFlow(unittest.IsolatedAsyncioTestCase):
+    async def run_flow(self, narrator, tamper=False):
+        r, _ = example()
+        gateway = Gateway(r, tamper)
+        with TemporaryDirectory() as tmp:
+            t = await execute_task(
+                trace_id="test-reading-001",
+                store=TraceStore(Path(tmp) / "qa.sqlite3"),
+                provider="deepseek",
+                source="simulated",
+                as_of=r["as_of"],
+                simulation=r["simulation"],
+                data_id="simulated-reading-test",
+                planner=fixed_planner(),
+                narrator=narrator,
+                gateway=gateway,
+            )
+        self.assertNotIn(CASE, [v["tool"] for v in gateway.calls])
+        self.assertEqual(narrator.await_count, 1)
+        doc = t["result"]["report"]
+        self.assertEqual(doc["reading"]["summary"], doc["narrative"])
+        self.assertEqual(as_markdown(doc).count("\n## "), 7)
+        self.assertNotIn("case_review", doc["analysis"]["skills"])
+        self.assertEqual(len(doc["analysis"]["skills"]), len(narrator.await_args.kwargs["evidence"]["专业口径"]))
+        self.assertIn("285,583.50", as_markdown(doc))
+        return doc
+
+    async def test_timeout_is_marked_and_no_fake_tokens(self):
+        doc = await self.run_flow(AsyncMock(side_effect=TimeoutError()))
+        self.assertIsNone(doc["analysis"]["tokens"])
+        self.assertIn("解读降级", as_markdown(doc))
+        self.assertIn("报告解读超时", as_markdown(doc))
+        self.assertIn("持仓风险分析使用本地解读", as_markdown(doc))
+
+    async def test_unparseable_json_local(self):
+        doc = await self.run_flow(AsyncMock(return_value=SimpleNamespace(text="非 JSON", total_tokens=10)))
+        self.assertEqual(doc["reading"]["generation"], "local")
+        self.assertIn("格式不可用", doc["reading"]["fallback_reason"])
+
+    async def test_credentials_and_tamper_are_terminal(self):
+        for msg in (
+            "HTTP 403",
+            "HTTP 401",
+            "Unauthorized",
+            "UNAUTHORIZED",
+            "api key",
+            "invalid_api_key",
+            "鉴权失败",
+            "Forbidden",
+        ):
+            with self.subTest(message=msg), self.assertRaisesRegex(ExecutionError, msg):
+                await self.run_flow(AsyncMock(side_effect=ModelAccessError(msg)))
+        with self.assertRaisesRegex(ExecutionError, "blocked"):
+            await self.run_flow(AsyncMock(side_effect=ModelAccessError("blocked", status_code=401)))
+        with self.assertRaisesRegex(ExecutionError, "reading"):
+            await self.run_flow(AsyncMock(return_value=SimpleNamespace(text="{}", total_tokens=5)), True)
+
+
+class StreamReports(unittest.IsolatedAsyncioTestCase):
+    async def test_kimi_full_and_truncated(self):
+        import httpx
+        from unittest.mock import patch
+        from riskapp.models import generate_report_text
+
+        complete = True
+        content = '{"market":"模拟测试文本。"}'
+
+        async def intercept(transport, request):
+            payload = json.loads(request.content)
+            self.assertTrue(payload["stream"])
+            self.assertTrue(payload["stream_options"]["include_usage"])
+            self.assertEqual(payload["reasoning_effort"], "max")
+
+            def frame(delta, finish=None):
+                return {
+                    "model": "test-actual",
+                    "id": "fixture",
+                    "object": "chat.completion.chunk",
+                    "created": 1,
+                    "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
+                }
+
+            rows = [
+                frame({"role": "assistant", "content": ""}),
+                frame({"content": content[:7]}),
+                frame({"content": content[7:]}),
+            ]
+            if complete:
+                rows += [
+                    frame({}, "stop"),
+                    dict(
+                        frame({}),
+                        choices=[],
+                        usage={"prompt_tokens": 12, "completion_tokens": 6, "total_tokens": 18},
+                    ),
+                ]
+            msg = "".join("data: " + json.dumps(row) + "\n\n" for row in rows) + "data: [DONE]\n\n"
+            return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=msg.encode())
+
+        with (
+            patch("riskapp.models._key", return_value="fixture"),
+            patch.object(httpx.AsyncHTTPTransport, "handle_async_request", intercept),
+        ):
+            evidence = {"格式": "reading-v1", "需要字段": ["market"]}
+            reply = await generate_report_text("kimi", evidence=evidence)
+            self.assertEqual(reply.text, content)
+            self.assertEqual((reply.actual_model, reply.total_tokens), ("test-actual", 18))
+            complete = False
+            with self.assertRaisesRegex(ModelAccessError, "不完整"):
+                await generate_report_text("kimi", evidence=evidence)
+riskapp/models.py SHA256 cb5819b46400c0b71f94d849f17b32ac299925436d59ab7f1c87f5a6f59512cd
+L23–33
+    "kimi": ("https://api.moonshot.cn/v1", ("KIMI_API_KEY", "MOONSHOT_API_KEY")),
+    "gpt": ("https://api.openai.com/v1", ("OPENAI_API_KEY",)),
+}
+
+
+class ModelAccessError(RuntimeError):
+    """可显示给用户的配置或厂商请求错误，排除原始请求与凭证。"""
+
+    def __init__(self, message, *, status_code=None):
+        super().__init__(message)
+        self.status_code = status_code
+L164–243
+    endpoint, key = PROVIDERS[provider][0], _key(provider)
+    if not key:
+        raise ModelAccessError(f"{provider} 缺少 API Key。")
+    extra = {}
+    # 两家均使用顶层原生档位。DeepSeek 显式 thinking 会覆盖选档，K3 不支持该字段。
+    if effort != "default":
+        extra["reasoning_effort"] = effort
+    if planning or payload.get("格式") == "reading-v1":
+        extra["response_format"] = {"type": "json_object"}
+    # Kimi 的长解读在等待完整响应时可能断开。只切换传输方式，不改变用户选择的模型或档位。
+    streamed = provider == "kimi" and payload.get("格式") == "reading-v1"
+    settings = ModelSettings(preserve_raw_usage=True, extra_body=extra,include_usage=True if streamed else None)
+    actual_model = None
+    finished = False
+
+    async def observe_model(response: httpx.Response):
+        # HTTP 层持续接收数据，SDK 用缓冲的原始响应解码。只提取响应型号及完整结束标志。
+        nonlocal actual_model,finished
+        if response.is_success:
+            await response.aread()
+            if streamed:
+                for line in response.iter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data=line[5:].strip()
+                    if not data or data=="[DONE]":
+                        continue
+                    try:
+                        part=json.loads(data)
+                    except ValueError:
+                        continue
+                    if not isinstance(part,dict):
+                        continue
+                    if isinstance(part.get("model"),str) and part["model"]:
+                        actual_model=part["model"]
+                    for choice in part.get("choices") or []:
+                        if choice.get("finish_reason")=="stop":
+                            finished=True
+                return
+            try:
+                data = response.json()
+            except ValueError:
+                return
+            if isinstance(data, dict) and isinstance(data.get("model"), str):
+                actual_model = data["model"] or None
+
+    timeout = 180.0 if effort in {"high", "max"} else 90.0
+    try:
+        http = httpx.AsyncClient(event_hooks={"response": [observe_model]}, timeout=timeout)
+        async with AsyncOpenAI(base_url=endpoint, 【凭证参数源码省略】, timeout=timeout,
+                               max_retries=0, http_client=http) as client:
+            agent = Agent(name="Planner" if planning else "Report", instructions=instructions,
+                          model=OpenAIChatCompletionsModel(model, client), model_settings=settings)
+            start = perf_counter()
+            cfg = RunConfig(tracing_disabled=True,trace_include_sensitive_data=False)
+            prompt = json.dumps(payload, ensure_ascii=False)
+            if streamed:
+                async with asyncio.timeout(300):
+                    result=Runner.run_streamed(agent,prompt,max_turns=1,run_config=cfg)
+                    async for _ in result.stream_events():
+                        pass
+                if not finished:
+                    raise ModelAccessError("报告解读响应不完整。")
+            else:
+                result = await Runner.run(agent, prompt, max_turns=1, run_config=cfg)
+            elapsed = round((perf_counter() - start) * 1000)
+    except APIStatusError as exc:
+        raise ModelAccessError(f"{provider} API 返回 HTTP {exc.status_code}。",status_code=exc.status_code) from None
+    except (APITimeoutError,httpx.TimeoutException,TimeoutError):
+        raise ModelAccessError(f"{provider} API 请求超时。") from None
+    except (APIConnectionError,httpx.TransportError):
+        raise ModelAccessError(f"{provider} API 连接中断。") from None
+    if not isinstance(result.final_output, str) or not result.final_output.strip():
+        raise ModelAccessError(f"{provider} 返回了空内容。")
+    usage = result.raw_responses[-1].raw_usage or {}
+    return ModelReply(**selection, actual_model=actual_model, latency_ms=elapsed, text=result.final_output,
+                      reasoning_tokens=(usage.get("completion_tokens_details") or {}).get("reasoning_tokens"),
+                      input_tokens=usage.get("prompt_tokens"), output_tokens=usage.get("completion_tokens"),
+                      total_tokens=usage.get("total_tokens"))
+
+L288–310
+async def generate_report_text(provider: str, *, evidence: dict, model=None, reasoning_effort=None) -> ModelReply:
+    """evidence 由调用方从本地归档中选取可提交的结果摘要。"""
+    if evidence.get("格式") == "reading-v1":
+        instructions = (
+            "你是50ETF期权风控研究员，请依据本次证据和专业口径，直接撰写给风险管理人员的中文研判。"
+            "仅返回一个 JSON 对象，键严格使用需要字段清单，每个值为自然连贯的纯文本段落，不写标题、列表或 Markdown。"
+            "你负责补写分析，不负责整篇报告。读者已看到本次全部事实、数字和分级。各段只增加新的理解，不要写段首结论、复述证据或交叉重复。"
+            "summary 只提炼最值得注意的结构变化和影响范围，不复述级别。正常时简明，缺证时突出仍可确认的单项风险。"
+            "market 解释一处容易误读的细节，如相对与绝对变化的区别，或并列风险的联系。"
+            "portfolio 只解释匹配合约为何受本次波动率变化影响。真实日结合自身IV和标准化节点的区别，模拟市场侧重最大贡献头寸。"
+            "cases 只说明具体差异怎样限制可比性。watch 写最值得复核的报价或敞口、操作次序与原因。"
+            "每段一至两句，像给同事写简报。每句只讲一个独立意思，用句号断句。总计约二百至三百汉字，复杂场景可适当展开。"
+            "不要使用写作说明、箭头、编号、引号、分号或小标题。省去‘最值得注意的是’等开场套话。"
+            "只谈证据中的具体多头、空头，不假设任何其他头寸。不同种类敏感度不可相加。净敏感度方向无法说明实际净损益。"
+            "期限利差只涉及平值，不能归因于两翼。不要复述公式或主动推断变号。等级与盈亏已写明，避免重复。"
+            "不要编造新闻、情绪、交易动机、实际盈亏、实际市场持仓或未来走势，不提供交易建议。"
+            "证据已按段展示具体数值，若确需引用数值或等级，必须整段采用可引用短语中的方括号代号，由本地回填相应事实，"
+            "也可不用代号。其余数字、日期、合约名不要重抄或另算。可以说近端、远端、较前一日，不写具体天数。专名仅用 RR25、25Δ、50ETF。"
+            "本次证据优先于专业口径中的例句，禁止输出解释过程、字段名、编程指令或与任务无关的信息。"
+            "注意，专业口径描述全文。本次仅补业务解释，跳过序号、天数、上下限、金额、历史日期和百分数等已展示的数据。"
+            'JSON 键为以下英文键，值必须是字符串，不能嵌套。只需填充这些空字符串 '
+            +json.dumps(dict.fromkeys(evidence["需要字段"],""),ensure_ascii=False)
+        )
+riskapp/executor.py SHA256 1fee9a8961e418b127dc2dde83ebe36e43697270658eb90090d6693fd89cb4f4
+L198–213
+        raise ExecutionError("Report 未返回结构化报告。")
+    expected = {"trace_id": trace_id, "data_id": data_id, "source": risk["source"], "as_of": risk["as_of"],
+                "alert_level": risk["alert_level"], "triggers": risk.get("triggers", []),
+                "analysis": dict(analysis), "case": case, "narrative": narrative}
+    if "reading" in analysis:
+        expected["reading"] = expected["analysis"].pop("reading")
+    # 所有归档路径都必须保留原始风险证据，包含空值及模拟/情景标记。
+    expected.update({k:risk[k] for k in ("simulation", "portfolio", "features", "quality_flags",
+                                          "workbench", "scenario", "rule_version", "evidence_ref",
+                                          "provider", "baseline", "calibration") if k in risk})
+    for field, value in expected.items():
+        if field not in report or canonical(report[field]) != canonical(value):
+            raise ExecutionError(f"归档报告字段与量化证据不一致：{field}")
+    if any(k in report and k not in risk for k in ("simulation", "scenario", "workbench", "portfolio")):
+        raise ExecutionError("归档报告含有当前任务未提供的情景或工作台信息。")
+    if report["alert_level"] is not None:
+L412–455
+                rich = simulated_desk or (risk.get("rule_version") == "50etf-daily-v4"
+                                          and source == "real" and not risk.get("scenario"))
+                expertise = [specs[k].explanation() for k in prompts]
+                if rich:
+                    body, evidence = prepare_reading(risk, state["case"], state["intent"], expertise)
+                else:  # 兼容早期仅有摘要的工具与离线回归
+                    evidence = _summary_evidence(risk, state["case"])
+                    evidence.update(解读重点=state["intent"], 专业口径=expertise)
+                failure = None
+                try:
+                    explanation = await narrator(provider, evidence=evidence, **options)
+                    record_call("报告解读", explanation)
+                    raw_text = explanation.text
+                except (ModelAccessError, TimeoutError) as exc:
+                    denied = (getattr(exc,"status_code",None) in (401,403)
+                              or re.search(r"401|403|unauthori[sz]ed|api[\s_-]*key|forbidden|authenticat|"
+                                           r"invalid[\s_-]*token|permission denied|access denied|鉴权|认证|授权|权限|凭证|拒绝",
+                                           str(exc), re.I))
+                    if not rich or denied:
+                        raise
+                    timeout = isinstance(exc,TimeoutError) or re.search("超时|time[ -]?out|timed out",str(exc),re.I)
+                    failure = ("报告解读超时" if timeout else "报告解读调用未完成") + "，全部使用本地核验结果"
+                    raw_text = ""
+                    usage.append(None)
+                    state["model_calls"].append(dict(stage="报告解读", model=model, provider=provider,
+                        status="fallback", reasoning_effort=reasoning_effort, actual_model=None,
+                        total_tokens=None, latency_ms=round((perf_counter()-narration_start)*1000)))
+                if rich:
+                    reading = assemble(risk, state["case"], body, evidence, raw_text, failure)
+                    narrative = reading["summary"]
+                    used = reading["generation"] == "model"
+                    note = reading["fallback_reason"] or "已核验并生成分段风险解读。"
+                else:
+                    narrative = _ground_narrative(raw_text, risk)
+                    used = "\n\n模型解读：" in narrative
+                    note = "已核对补充说明。" if used else "仅保留本地核定的量化事实。"
+                store.event(trace_id, "narrative", "ok" if used else "fallback",
+                            data_id=state["data_id"], summary=note,
+                            elapsed_ms=round((perf_counter() - narration_start) * 1000))
+                metadata = {key: state[key] for key in ("intent", "skills", "skill_reasons", "highlights",
+                                                          "model_calls", "provider")}
+                metadata.update(reasoning_effort=reasoning_effort, requested_model=plan_reply.model,
+                                tokens=sum(usage) if all(v is not None for v in usage) else None,
+                                latency_ms=sum(c["latency_ms"] for c in state["model_calls"])
+riskapp/reading.py SHA256 888855874ddbdacec570b587aa9892a3688a0851043315e9bed18778b82c1922
+L246–261
+def _node_relation(leg, feature):
+    """同一份合约的前后报价，与同侧 30 天标准化节点独立比较。"""
+    loc = feature.get("location") or {}
+    side = "put_iv" if leg["side"] == "P" else "call_iv"
+    if (
+        side not in loc
+        or "previous_" + side not in loc
+        or leg.get("previous_iv") is None
+        or leg.get("base_iv") is None
+    ):
+        return ""
+    node = loc[side] - loc["previous_" + side]
+    own = leg["base_iv"] - leg["previous_iv"]
+    if node * own:
+        return "同向" if node * own > 0 else "反向"
+    return "均持平" if node == own else "仅一方变化"
+L508–552
+    r"必然|必将|将会|预计|明日|大概率|未来将|后市将|买入建议|建议(?:立即)?(?:买入|卖出|减仓|加仓|平仓|做多|做空)|"
+    r"政策|央行|新闻|利空|利好|恐慌|投资者|资金流|避险需求|市场情绪|机构|庄家|交易意图|获利了结|"
+    r"导致股价|价格将|风险为零|没有风险|绝对安全|已实现|实际亏损|已亏损|人民币|元钱|[￥¥$]|"
+    r"提示词|作为模型|按要求|本地程序|我(?:们|将)|原始数据如下|证据摘要|[<>{}#\x00-\x08]|https?://|"
+    r"综合等级|整体评级|综合预警|正式等级|综合评级|市场评级|[无未]预警|触发了?预警|历史新高|刷新纪录|百分之|千分之|"
+    r"(?:关注|警告|危险|正常)级|[零〇三四五六七八九十百千万亿]级|风险解除|风险消失|安全无虞|"
+    r"无(?:任何)?风险|没有(?:任何)?风险|不存在.{0,4}风险|风险全无|肯定|必定|操作建议|立即平仓|必须(?:减仓|加仓|平仓)|[\[\(]https?|[|*\x60\\]"
+)
+_DIRECTION = {
+    "上升": "下降",
+    "下降": "上升",
+    "上行": "下降",
+    "下行": "上升",
+    "上涨": "下降",
+    "下跌": "上升",
+    "抬升": "下降",
+    "回落": "上升",
+    "走高": "下降",
+    "走低": "上升",
+    "升高": "下降",
+    "降低": "上升",
+}
+
+
+def _rejection(name, value, risk, case):
+    if not isinstance(value, str) or not re.search("[一-龥]", value) or _UNSUPPORTED.search(value):
+        return "含无依据的结论、来源或不支持的表述"
+    # 允许多句、有数字的专业名词和持仓解读。可核验的数值句统一由本地绑定到同一段。
+    clean = _TERMS.sub("", value.replace("前一日", "前日"))
+    if re.search(
+        r"\d|[%％]|[零〇壹贰叁肆伍陆柒捌玖拾一二三四五六七八九十百千万亿两]+[点成倍级元张年月日]|[“”]?[A-Z_]{3,}_[A-Z_]",
+        clean,
+    ):
+        return "存在未绑定到证据的数值"
+    sim = bool(risk.get("simulation"))
+    p = risk.get("portfolio") or {}
+    if re.search(r"真实(?:行情|市场|交易日)|实盘|实证", value) and sim:
+        return "混用市场来源"
+    if not sim and re.search("模拟(?:市场|行情|情景|场景)|仿真|冲击后|假设市场|教学预算|超限", value):
+        return "混用模拟与真实市场口径"
+    if re.search(
+        r"实盘(?:头寸|持仓|组合)|真实(?:头寸|组合|持仓)|实际持仓(?:集中|占比)|实际亏|净赚|赚取|建议.{0,3}(清仓|调仓|卖出|买入)",
+        value,
+    ):
+        return "持仓性质或建议超出证据"
+L610–650
+                return "净敏感度方向不符"
+    f = risk["features"]
+    level = risk["alert_level"]
+    if level != 0 and re.search(
+        "各项.{0,8}正常|市场.{0,6}平稳|整体.{0,4}正常|无需核查|无须核查|均未达|全部正常", value
+    ):
+        return "风险状态不符"
+    if level is None and re.search(r"均正常|无异常|全部正常|未见异常|无可核验|未发现异常|均未触发", value):
+        return "综合证据不足"
+    if level and re.search(r"均正常|未见异常|无异常|无风险|未发现异常|没有异常", value):
+        return "与已有单项预警冲突"
+    if level == 0 and re.search("已触发|达到预警|突破阈值|高危|危险|发出警告|发出预警|触发警报", value):
+        return "当日未触发预警"
+    rr = f["rr25_change"]
+    loc = rr.get("location") or {}
+    if p.get("positions") and not sim and rr.get("level"):
+        sample = next(
+            (leg for leg in p["positions"] if leg.get("quantity") and _hits(leg, rr, "rr25_change")), None
+        )
+        if sample:
+            relation = _node_relation(sample, rr)
+            for sentence in re.split(r"[。！？；\n]", value):
+                if not re.search("合约|持仓|卖出|买入|重合|这笔|该腿|自身", sentence):
+                    continue
+                if relation == "反向" and re.search(
+                    r"方向.{0,10}同侧|同向|方向一致|同步(?:走|抬|回|下|上)|走势一致", sentence
+                ):
+                    return "合约与同侧节点方向相反"
+                if relation == "同向" and re.search(r"方向相反|合约.{0,15}反向", sentence):
+                    return "合约与同侧节点方向一致"
+    if re.search(r"缺乏(?:内部)?抵销|不存在抵销|完全抵销|充分对冲|全面对冲", value):
+        return "抵销程度无法核实"
+    if not loc and re.search(r"(?:偏斜|RR25).{0,6}(上升|下行|走强|扩大|收窄|上涨|下降)", value):
+        return "缺少偏斜变化依据"
+    if "previous_rr25" in loc:
+        prev, now = loc["previous_rr25"], loc["current_rr25"]
+        if (
+            not (prev >= 0 > now)
+            and re.search(r"(?:偏斜|RR25).{0,6}(?:转负|由正转负)", value, re.I)
+            or not (prev <= 0 < now)
+            and re.search(r"(?:偏斜|RR25).{0,6}(?:转正|由负转正)", value, re.I)
+L692–751
+def assemble(risk, case, body, evidence, raw, failure=None):
+    """解读只补充相应段落。单段失配时保留其本地核验内容，其他段各自独立。"""
+    try:
+        notes = json.loads(raw)
+    except (TypeError, ValueError):
+        notes = None
+    if not isinstance(notes, dict):
+        failure = failure or "解读格式不可用"
+        notes = {}
+    accepted = {}
+    rejected = {}
+    for name in evidence["需要字段"]:
+        value = notes.get(name)
+        if not isinstance(value, str):
+            rejected[name] = "未取得文本" if failure else "字段缺失或非文本"
+            continue
+        text = value.strip()
+        if not text or text in accepted.values() or text in body[name]:
+            rejected[name] = "空白或重复"
+            continue
+        for token, phrase in evidence["可引用短语"].items():
+            text = text.replace(phrase, token)
+        rejected[name] = "引用或事实不符"
+        if any(t not in evidence["可引用短语"] for t in re.findall(r"\[[^\]]+\]", text)):
+            continue
+        if re.search(r"(?:未达|低于|高于|超过|升至|降至|调至|不是|不属于|并非|没有|变为|改判).{0,6}\[", text):
+            continue
+        reason = _rejection(name, text, risk, case)
+        if reason:
+            rejected[name] = reason
+        else:
+            for token, phrase in evidence["可引用短语"].items():
+                text = text.replace(token, phrase)
+            accepted[name] = text
+            rejected.pop(name)
+    missing = [name for name in evidence["需要字段"] if name not in accepted]
+    mode = "local" if not accepted else "mixed" if missing else "model"
+    paragraphs = dict(body)
+    for key, text in accepted.items():
+        if key == "watch":
+            paragraphs[key] = text
+        else:
+            paragraphs[key] += "\n" + text
+    return {
+        "version": "reading-v1",
+        "generation": mode,
+        "summary": paragraphs["summary"],
+        "sections": [{"id": k, "title": title, "text": paragraphs[k]} for k, title in TITLES.items()],
+        "model_sections": list(accepted),
+        "fallback_sections": missing,
+        "fallback_details": rejected,
+        "fallback_reason": failure
+        or (
+            "模型解读均未通过校验，全部使用本地核验结果"
+            if not accepted
+            else "部分解读缺失或未通过事实校验"
+            if missing
+            else None
+        ),
+    }
+riskapp/reading_markdown.py SHA256 97fa7756b9894b3fa8c029d93e54c2448f70d28f7d37c312787c6846e0ccdf5d
+L111–134
+        "",
+        "解读生成　"
+        + {"local": "本地核验版", "mixed": "模型解读与本地补充", "model": "模型解读与本地核验"}[
+            reading["generation"]
+        ],
+    ]
+    if reading.get("fallback_reason"):
+        result += ["", "【解读降级】" + reading["fallback_reason"] + "。"]
+        titles = {"summary": "核心风险研判", **TITLES}
+        for k in reading["fallback_sections"]:
+            why = reading.get("fallback_details", {}).get(k, "未取得可靠解读")
+            result.append(f"- {titles[k]}使用本地解读，原因是{why}。")
+    result += [
+        "",
+        f"厂商 {a['provider']}，请求模型 {a['requested_model']}，档位 {a.get('reasoning_effort') or '未记录'}。"
+        f"共 {display(a['tokens'])} tokens，模型调用耗时 {display(a['latency_ms'])} ms。",
+        "",
+    ]
+    for call in a["model_calls"]:
+        result.append(
+            f"- {call['stage']}，接口返回 {call.get('actual_model') or '未提供'}，"
+            f"{display(call['total_tokens'])} tokens，{display(call['latency_ms'])} ms。"
+        )
+    result += [""] + [f"- {k} · {a['skill_reasons'][k]}" for k in a["skills"]]
+tools/check_m14.py SHA256 0c5f079b65ab3a9cd9d73aaabcac41d9a95c30e1f55a4bff955ec7557d64b195
+L13–101
+GOAL = "请解释偏斜变化来自哪一侧、对模拟持仓有什么影响，并对比历史案例。"
+CASES = {
+    "deepseek": ("2026-11-30", "P02", "deepseek", GOAL, 2),
+    "kimi": ("2026-11-30", "P02", "kimi", GOAL, 2),
+    "strong": ("S02", "P02", "deepseek", "", 3),
+    "missing": ("2026-11-23", "P05", "kimi", "", None),
+    "real": ("2026-11-27", None, "deepseek", "", 3),
+    "normal": ("2022-06-06", None, "deepseek", "", 0),
+    "control": ("S01", None, "deepseek", "", 0),
+}
+
+
+def body_for(name):
+    day, pid, provider, goal, level = CASES[name]
+    body = {"provider": provider, "goal": goal}
+    wb = body["workbench"] = {"portfolio": pid, "quantities": None}
+    if day.startswith("S"):
+        wb.update(market="simulated", scenario=day, strength="strong" if day == "S02" else "standard")
+    else:
+        body["data_id"] = real_refs()[day]
+        wb.update(market="real")
+    return body
+
+
+def validate(folder, http, name, trace):
+    path = "/api/tasks/" + trace
+    deadline = time.monotonic() + 460
+    while time.monotonic() < deadline:
+        t = http.get(path).raise_for_status().json()
+        if t["status"] not in ("running", "queued"):
+            break
+        time.sleep(1)
+    events = http.get(path + "/timeline").raise_for_status().json()
+    write(folder / (name + ".json"), dict(task=t, events=events))
+    res = t.get("result") or {}
+    print(name, t["status"], str(res.get("error", ""))[:100], flush=True)
+    assert t["status"] in ("completed", "partial") and t["report_path"]
+    raw = http.get(path + "/report.json").raise_for_status()
+    md = http.get(path + "/report.md").raise_for_status()
+    doc = raw.json()
+    text = md.text.replace("\r\n", "\n")
+    day, pid, provider, goal, level = CASES[name]
+    sim = day.startswith("S")
+    assert res["report"] == doc and res["risk"]["alert_level"] == doc["alert_level"] == level
+    assert all(
+        doc[k] == res["risk"][k]
+        for k in ("features", "source", "data_id", "evidence_ref", "triggers", "portfolio", "quality_flags")
+    )
+    assert len(doc["features"]) == 5 and doc["analysis"]["skills"] == res["skills"]
+    assert bool(doc.get("simulation")) == sim and doc["source"] == ("simulated" if sim else "real")
+    assert doc["simulation"]["scenario"] == day if sim else doc["as_of"] == day
+    assert bool(doc["portfolio"]["positions"]) == bool(pid)
+    reading = doc["reading"]
+    assert reading["summary"] == doc["narrative"] and doc["narrative"] in text
+    assert text == as_markdown(doc) and text.count("\n## ") == 7
+    tools = [e["service"] for e in events if e["event_type"] == "tool" and e["status"] == "ok"]
+    assert tools == ["market", "risk"] + (["case"] if level and not sim else []) + ["report"]
+    assert all(not sim and x["as_of"] < day for x in doc["case"]["matches"])
+    assert ("【模拟市场】" in text) == sim and ("【模拟持仓】" in text) == bool(pid)
+    if name in ("deepseek", "kimi"):
+        assert all(s in text for s in ("3.67", "0.16", "3.83", "98.48%", "18.10%", "18.00%", "2026-11-13"))
+    if name == "strong":
+        assert "285,583.50" in text and doc["portfolio"]["status"] == "breach"
+    if name == "missing":
+        assert "不可评估" in text and "3 级" in text and "降级数据" in text
+    print(name, reading["generation"], reading["model_sections"], t["tokens"], flush=True)
+    return dict(
+        trace=trace,
+        day=day,
+        status=t["status"],
+        level=level,
+        triggers=doc["triggers"],
+        case=doc["case"]["status"],
+        provider=provider,
+        model=t["inputs"]["model"],
+        tokens=t["tokens"],
+        skills=res["skills"],
+        tools=tools,
+        report_path=t["report_path"],
+        generation=reading["generation"],
+        sections=reading["model_sections"],
+        json_sha256=sha256(raw.content).hexdigest(),
+        md_sha256=sha256(md.content).hexdigest(),
+    )
+
+
+def main(folder, live, names):
+    with isolated(folder) as (http, _):
+        out = folder / "tasks.json"
+var/checks/M12_网页回放_v1.py SHA256 50a621051c992f68915113bc27d943aba664bccc20a07d1472139453e571c9b4
+L33–107
+                    errors.append("混合市场来源")
+            if r.method == "GET" or (r.method == "POST" and path == "/api/desk/preview"):
+                return req.continue_()
+            if r.method == "POST" and path == "/api/tasks":
+                receipts["提交拦截"].append(r.post_data_json)
+                return req.fulfill(status=409, json={"detail":"验收已截获请求"})
+        errors.append("非预期调用")
+        return req.abort()
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="msedge", headless=True)
+        receipts["Edge"] = browser.version
+        page = browser.new_page(viewport={"width":1366,"height":810}, reduced_motion="reduce", service_workers="block")
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/*", route)
+        page.set_default_timeout(15000)
+        loc = page.locator
+
+        def save(name):
+            page.screenshot(path=str(out/f"{name}.png"), full_page=True, animations="disabled")
+
+        def proof(*items):
+            return {k: loc("#"+k).inner_text() for k in items}
+
+        def wait():
+            loc('#result[data-ready="true"]').wait_for()
+            assert not errors, errors
+
+        def choice(name, value):
+            loc("#"+name).select_option(value)
+            wait()
+
+        def width(w, section="宽度"):
+            page.set_viewport_size({"width":w,"height":900})
+            actual = page.evaluate("document.documentElement.scrollWidth")
+            assert actual <= w,(actual,w)
+            receipts.setdefault(section, {})[w] = actual
+
+        try:
+            page.goto(base,wait_until="networkidle")
+            wait()
+            for file in ["index.html","style.css","simulation.js","app.js"]:
+                raw = page.request.get(base+("/" if file=="index.html" else "/static/"+file)).body()
+                assert raw == (ROOT/"riskapp/static"/file).read_bytes()
+                receipts["静态文件"][file] = sha256(raw).hexdigest()
+            assert not loc("#sample, #sim-link, #simulation, #mode").count()
+
+
+            loc("#archive > summary").click()
+            records=loc("#history button")
+            items=page.request.get(base+"/api/tasks").json()
+            assert len(items)==expected==records.count(), (len(items),expected,records.count())
+            receipts["回放实证"]=[]
+            for index,item in enumerate(items,1):
+                trace=item["trace_id"]
+                assert item["report_path"] and item["status"] in ("completed","partial")
+                loc("#history button").filter(has_text=trace).first.click()
+                wait()
+                assert loc("#trace-id").text_content()==trace
+                assert loc("#report-block").is_visible() and loc("#narrative").text_content()
+                assert loc("#start-task").is_disabled()
+                doc = page.request.get(base+loc("#report-json").get_attribute("href"))
+                md = page.request.get(base+loc("#report-md").get_attribute("href"))
+                assert doc.status==200 and md.status==200
+                rec=doc.json()
+                assert rec["trace_id"]==trace
+                article = md.text().replace("\r\n","\n")
+                assert rec["narrative"] in article
+                snapshot=page.request.get(base+loc("#result-snapshot").get_attribute("href"))
+                assert snapshot.status==200
+                summary={"序号":index,"状态":item["status"],"来源":item["inputs"].get("source"),"等级":loc("#risk-level").inner_text(),
+                    "JSON":doc.status,"Markdown":md.status,"快照":snapshot.status,"JSON任务同一":True,"JSON摘要在Markdown内":True}
+                if current:
+                    reading=rec["reading"]
+                    assert reading["summary"] == rec["narrative"] == loc("#narrative").text_content()
+var/checks/M14_解读独立复算_v4.py SHA256 41d6f971cb167a25bb7c84020a9abfdb9277185a535faa34efc622dd55dcae1a
+L14–39
+logs=[]
+def check(tag,risk,case):
+    p=risk["portfolio"]
+    level=risk["alert_level"]
+    counts[(risk["source"],case["status"], level)]+=1
+    b,e=r.prepare_reading(risk,case,"综合分析",{})
+    ans=r.assemble(risk,case,b,e,"{}")
+    assert ans["generation"]=="local" and ans["summary"]==b["summary"]
+    assert all(b[x["id"]]==x["text"] for x in ans["sections"])
+    text="\n".join(b.values())
+    logs.append(dict(tag=tag,body=b,evidence=e,features=risk["features"],case=case,position=p))
+    def verify(ok,m):
+        if not ok:
+            defects[m]+=1
+            examples.setdefault(m,(tag,text[:750]))
+    verify("None" not in text and "null" not in text and not re.search(r'\b(?:NaN|nan|inf|[A-Za-z]+_[A-Za-z_]+)\b',text),"内部标识")
+    verify("0.00 个百分点" not in re.sub(r'\d+0\.00 个百分点','',text),"四舍五入为0的百分点")
+    verify("D、" not in text and "K/S" not in text,"分桶文字未翻译")
+    verify(all(x not in text for x in ("。。","，，","。。","的的","了了","为为")),"重复字")
+    verify("【模拟市场】" in b["summary"] if risk["source"]=="simulated" else ("【真实市场】" in b["summary"] and risk["as_of"] in b["summary"]),"日期来源")
+    verify(("【模拟持仓】" in b["summary"])==bool(p["positions"]),"持仓标识")
+    verify(f"{level} 级" in b["summary"] if level is not None else ("不可" in b["summary"] and "【降级数据】" in b["summary"]),"等级")
+    verify(all(F[k] in b["summary"] for k in risk["triggers"]),"触发主因")
+    for k,f in risk["features"].items():
+        if not f["level"]: continue
+        verify(F[k] in text,"缺少指标名称")
+L63–99
+        if p["positions"]:
+            pnl=p["scenario_pnl"]
+            verify(f"{abs(pnl):,.2f} 元" in b["summary"] and ("损失" if pnl<0 else "收益" if pnl>0 else "损益") in b["summary"],"一阶模拟损益")
+            verify(f"{p['usage']:.2%}" in b["portfolio"] and {"breach":"超限","notice":"提示","normal":"正常"}[p["status"]] in b["summary"],"预算")
+            verify(not (pnl and abs(pnl)<.005),"浮点尾数使零损益带方向")
+    elif p["positions"] and not p["degraded"]:
+        if p.get("vega"):
+            verify(("Vega 为正" if p["vega"]>0 else "Vega 为负") in text,"Vega方向")
+        verify(("未与已识别" not in text)==(p["status"]=="持仓涉及异常区域") if any(f['level'] for f in risk["features"].values()) else True,"持仓命中定位")
+        verify("人民币损益" in text,"真实持仓口径")
+for scene in ds.catalog()["scenarios"]:
+    for strength in scene["strengths"]:
+        for i in range(9):
+            pid=f"P{i:02d}" if i else None
+            cfg=Selection(market="simulated",scenario=scene["id"],strength=strength,portfolio=pid)
+            rec=ds.preview_simulation(cfg)
+            check((scene["id"],strength,pid),rec["risk"],rec["case"])
+print("sim",sum(counts.values()),"errors",dict(defects),flush=True)
+refs=real_refs()
+days,events=deque(maxlen=500),deque(maxlen=500)
+previous=None
+index=0
+for d in q.available_calendar():
+    if d>LAST: break
+    doc=load_snapshot(refs[d]) if d in refs else None
+    day=q._day(doc) if doc else q.empty_day(d)
+    event=q._score(day,list(days),list(events))
+    if FIRST<=d and doc:
+        index+=1
+        n=index%9
+        pid=f"P{n:02d}" if n else None
+        if d=="2026-11-30":pid="P02"
+        choice=Selection(portfolio=pid)
+        with patch("riskapp.quant._prepare_baseline",return_value=(list(days),list(events))):
+            risk=dq.evaluate(doc,[previous] if previous else [],choice.normalize(refs[d]))
+        hist=risk.pop("_history_events")
+        matches=similar_cases(risk,hist,[e["as_of"] for e in hist])

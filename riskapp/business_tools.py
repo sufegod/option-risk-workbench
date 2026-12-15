@@ -1,5 +1,6 @@
 """可通过网关调用的本地业务工具。"""
 from riskapp.contracts import ToolRequest
+from riskapp.desk_sim import VERSION as SIM_VERSION, check_history
 from riskapp.gateway_types import GatewayError, GatewayResult
 from riskapp.market import list_snapshots, load_snapshot
 from riskapp.risk_archive import archive_report, assessment_for, similar_cases, store_assessment
@@ -34,6 +35,8 @@ def history_for(snapshot: dict):
         by_day = {s["as_of"]: s["data_id"] for s in list_snapshots(source="real") if s["as_of"] < snapshot["as_of"]}
         refs = [by_day[day] for day in history_slots(snapshot, by_day) if day in by_day]
     result = [load_snapshot(ref) for ref in refs]
+    if snapshot.get("simulation", {}).get("version") == SIM_VERSION:
+        check_history(result)
     if any(s["source"] != snapshot["source"] or s["as_of"] >= snapshot["as_of"] for s in result):
         raise GatewayError("基线包含分析日之后、当日或来源不一致的数据")
     if len({s["as_of"] for s in result}) != len(result):
@@ -52,16 +55,17 @@ def assess_market(request):
     snap = load_snapshot(request.data_id)
     if snap["as_of"] != request.as_of.isoformat() or snap["source"] != request.source:
         raise GatewayError("Risk 快照与请求不一致")
+    desk = "workbench" in snap or snap.get("simulation", {}).get("version") == SIM_VERSION
+    if desk and request.arguments.get("mode", "comprehensive") != "comprehensive":
+        raise GatewayError("工作台评估必须覆盖全部指标。")
     history = history_for(snap)
     if "workbench" in snap:
         from riskapp.desk import evaluate, verify_frozen
-        if request.arguments.get("mode", "comprehensive") != "comprehensive":
-            raise GatewayError("工作台评估必须覆盖全部指标。")
         risk = evaluate(verify_frozen(snap), snap["workbench"], history)
     else:
         risk = assess(snap, history, mode=request.arguments.get("mode","comprehensive"))
     events = risk.pop("_history_events", [])
-    if "simulation" in risk:
+    if "simulation" in risk and risk["simulation"].get("version") != SIM_VERSION:
         from riskapp.sim_regression import compare, reference
         sim = risk["simulation"]
         sim["degraded"] = sim["degraded"] or risk["portfolio"]["degraded"]
@@ -90,10 +94,37 @@ def assess_market(request):
 
 def search_cases(request):
     record = assessment_for(request, request.arguments["risk"])
+    if record.get("simulation", {}).get("version") == SIM_VERSION:
+        raise GatewayError("独立模拟市场不执行自动案例检索。")
     matches = similar_cases(record, record["history_events"], record["history_days"])
     return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
                          source=request.source, data_id=request.data_id, summary=f"匹配历史事件 {len(matches)} 个。",
                          payload={"matches": matches})
+
+
+def _validate_simulation_reading(supplied):
+    """独立模拟报告必须使用分段解读，不能回落到旧版模拟回归模板。"""
+    from riskapp.reading import TITLES
+    analysis = supplied.get("analysis")
+    required = {"intent", "provider", "requested_model", "tokens", "latency_ms", "skills",
+                "skill_reasons", "model_calls", "reading"}
+    if (not isinstance(analysis, dict) or not required <= analysis.keys()
+            or not isinstance(analysis["skill_reasons"], dict) or not isinstance(analysis["skills"], list)
+            or any(not isinstance(s, str) or s not in analysis["skill_reasons"] for s in analysis["skills"])
+            or not isinstance(analysis["model_calls"], list)
+            or any(not isinstance(c, dict) or not {"stage", "total_tokens", "latency_ms"} <= c.keys()
+                   for c in analysis["model_calls"])):
+        raise GatewayError("独立模拟报告缺少分析过程或模型调用记录。")
+    reading = analysis["reading"]
+    if (not isinstance(reading, dict) or reading.get("version") != "reading-v1"
+            or reading.get("generation") not in ("local", "mixed", "model")
+            or not isinstance(reading.get("summary"), str) or not reading["summary"].strip()
+            or reading["summary"] != supplied.get("narrative")
+            or not isinstance(reading.get("sections"), list) or len(reading["sections"]) != len(TITLES)
+            or any(not isinstance(block, dict) or block.get("id") != key or block.get("title") != title
+                   or not isinstance(block.get("text"), str) or not block["text"].strip()
+                   for block, (key, title) in zip(reading["sections"], TITLES.items()))):
+        raise GatewayError("独立模拟报告缺少完整分段解读，或摘要与正文不一致。")
 
 
 def save_report(request):
@@ -103,6 +134,10 @@ def save_report(request):
     if not isinstance(case, dict):
         raise GatewayError("归档缺少案例检索状态")
     status = case.get("status")
+    if record.get("simulation", {}).get("version") == SIM_VERSION:
+        if status != "not_requested" or case.get("matches", []) != []:
+            raise GatewayError("独立模拟报告禁止引用自动匹配的历史案例。")
+        _validate_simulation_reading(supplied)
     matches = case.get("matches", [])
     grade = record["alert_level"]
     if status in ("matched", "no_match"):
@@ -118,7 +153,9 @@ def save_report(request):
     result.update(case=case, narrative=supplied["narrative"], model=supplied["model"],
                   evidence_ref=supplied["risk"]["evidence_ref"])
     if "analysis" in supplied:
-        result["analysis"] = supplied["analysis"]
+        result["analysis"] = dict(supplied["analysis"])
+        if "reading" in result["analysis"]:
+            result["reading"] = result["analysis"].pop("reading")
     path = archive_report(result)
     return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
                          source=request.source, data_id=request.data_id, summary="已归档中文风险报告。",

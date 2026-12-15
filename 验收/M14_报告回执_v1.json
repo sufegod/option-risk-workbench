@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "d43b7132-7ec5-41f6-b583-535bae3421d1",
+  "status": "SUCCESS",
+  "response": "M14独立验收意见（0.5.0/50etf-daily-v4）\n\nR1：须整改\n证据：较0.4.0（限130字置底），0.5.0实现7节阅读版、程序控数+模型补写、短语绑定与脱敏（9单测过），11-27同日量化与JSON/MD一致，1368例本地0错。缺口：v4 4例无全段model，并列主因+持仓例strong(S02)4段全退local（耗5542 token、缺拒审明细）；余3例mixed；missing/real/control未复跑；1368复算系旧reading.py（ecd19814≠68f9f475）。\n复测：排查strong全拒（核models.py谈“对冲”与reading.py禁“保护/对冲腿”冲突），终版重跑7例附拒审明细，证核心例产出有效模型解读。\n\nR2：待补证\n证据：DeepSeek/Kimi同输入（11-30+P02）实跑规划/解读，6项量化与案例全同、解释各异；7节合规；无持仓不写组合结论，模拟/降级标识全；真实市场未估人民币Vega；模拟预算与市场预警分离；真实调case、模拟不调且无case_review。缺口：①QA强设high未验生产默认（v1 Kimi曾降级）；②greeks仅见v2 missing缺理由，v4未覆。\n复测：按生产默认（或生产改high）复跑双模型；终版补跑missing，验6技能、理由与调用记录。\n\nR3：须整改\n证据：分段校验、单段降级、篡改拦截与6类case区分（不外推因果）已证。缺口：①reading.py _consistent仅if level拦“无风险”，level is None与_UNSUPPORTED漏拦，不可评放行“无风险”（单测仅测“全部正常”）；②executor.py大小写敏感查401/403/API Key/拒绝，Unauthorized/api key/鉴权错会被吞降级（仅测403）。另超时未标“超时”，MD未列降级段且全local仍称“部分”。\n复测：“无风险”补入不可评/_UNSUPPORTED；拒权改按异常/状态码及忽略大小写；补测不可评“无风险”、401/Unauthorized/api key与超时并跑单测。\n\nR4：待补证\n证据：独立库下载证JSON/MD与as_markdown一致；11-27新旧量化同；副本回放证22份旧档完好、7份v2报告DOM与JSON一致（7/7，0错）。缺口：Edge回放与1368复算均基于v2，未对齐v4终版。\n复测：终版重跑1368复算核哈希，以终版7例副本重跑Edge回放（--reading）。\n\n阻断与可选\n阻断：①修R3两漏洞补单测；②解v4 strong全降级，终版补跑7例（含greeks）及生产默认；③终版重跑1368复算与副本回放。\n可选：①明标“超时”，MD列降级段并改全local“部分”措辞；②降方向正则否定误杀；③归档补验provider/baseline。\n\n总评：暂不通过，须整改补证后复验。主链路结构、量化一致、防篡改与旧档保护扎实，但存R3两处代码漏洞、v4多因核心例全退本地及生产默认/终版回放缺口；闭环阻断项复测通过即可放行。\n",
+  "usage": {
+    "input_tokens": 51117,
+    "output_tokens": 56106,
+    "thinking_tokens": 55225,
+    "cache_read_tokens": 0,
+    "total_tokens": 107223
+  },
+  "duration_seconds": 387.572944,
+  "num_turns": 1,
+  "input_sha256": "1eb470d89e8a9872792f383cd7f2c3bc031aa5c8058164a7f8368168105028f2",
+  "received_at": "2026-12-14T09:31:15.959643+00:00"
+}

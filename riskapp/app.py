@@ -22,7 +22,7 @@ class ContractExample(BaseModel):
     result: ToolResult
 
 
-app = FastAPI(title="50ETF 期权风险分析", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="50ETF 期权风险分析", version="0.5.0", lifespan=lifespan)
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "contract.json"
 STATIC = Path(__file__).resolve().with_name("static")
 app.include_router(router)

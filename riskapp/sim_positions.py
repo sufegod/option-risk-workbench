@@ -161,6 +161,14 @@ def evaluate_positions(snapshot: dict) -> dict:
     """按模拟局部 ΔIV 聚合一阶 Vega 损益。各列独立对待缺失，零张合约不参与汇总。"""
     quotes = _contracts(snapshot)
     holdings = snapshot["positions"]
+    sim = snapshot.get("simulation") or {}
+    desk = sim.get("version") == "SIM-DESK-V2"
+    if desk and not sim.get("portfolio") and not holdings:
+        return {"source": "simulated", "market_source": "simulated", "id": None, "name": "未导入持仓",
+                "positions": [], "active_count": 0, "mapped_count": 0, "buckets": [], "main_contributors": [],
+                "status": "未导入持仓", "assumption": "未导入模拟持仓，不评估损益和限额。",
+                "gamma": None, "vega": None, "delta": None, "scenario_pnl": None,
+                "degraded": False, "limitation": None, "reasons": []}
     _validate_quantities([p["quantity"] for p in holdings], len(holdings))
     if len({p["contract_id"] for p in holdings}) != len(holdings):
         raise ValueError("模拟持仓含重复合约")
@@ -193,10 +201,17 @@ def evaluate_positions(snapshot: dict) -> dict:
                       "expiry": row.get("expiry"), "side": row["side"], "days": days, "strike": strike,
                       "bucket": bucket, "base_iv": row.get("base_iv"), "iv": row.get("iv"),
                       "iv_shock": shock, "gamma": gamma, "vega": vega, "scenario_pnl": pnl})
+        if desk:
+            lines[-1]["delta"] = size * row["delta"] if size is not None and _number(row.get("delta")) else None
+            if qty and lines[-1]["delta"] is None:
+                issues.append(f"{cid} 缺少有效的 Delta")
     if step is None:
         issues.append("缺少或无法核对 Vega 单位与 IV 步长")
     active = [line for line in lines if line["quantity"]]
     totals = {k: _complete_sum(active, k) for k in ("gamma", "vega", "scenario_pnl")}
+    if desk:
+        totals.update(id=sim["portfolio"], name=sim["portfolio_name"], active_count=len(active),
+                      mapped_count=len(active), delta=_complete_sum(active, "delta"))
     contributors = sorted((p for p in active if p["scenario_pnl"]),
                           key=lambda p: (-abs(p["scenario_pnl"]), p["contract_id"]))
     return {"source": "simulated", "market_source": snapshot["source"], "positions": lines,

@@ -49,7 +49,7 @@ class ApiBoundaries(unittest.TestCase):
     def test_public_catalog_and_cross_links(self):
         catalog=self.client.get("/api/skills").json()
         self.assertEqual([r["id"] for r in catalog],["comprehensive","surface","greeks","portfolio","case_review","report"])
-        self.assertTrue(all(not (set(r) & {"body","reference","keywords"}) for r in catalog))
+        self.assertTrue(all(not (set(r) & {"body","reference","keywords","planning","interpretation"}) for r in catalog))
         full=tool_directory([{"name":n} for n in (REPORT,CASE,RISK,MARKET)])
         self.assertEqual(len(full),4)
         for tool in full:
@@ -89,19 +89,22 @@ class SkillBehavior(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(task["result"]["risk"]["features"]),5)
         return task["result"],dict((stage,v) for stage,_,v in calls),[r["tool"] for r in gateway.calls]
 
-    async def test_configuration_changes_real_load_and_references(self):
+    async def test_configuration_changes_selected_knowledge_only(self):
         first,calls,tools = await self.exercise("default"," \n ")
         self.assertEqual(first["skills"],["comprehensive","report"])
         self.assertNotIn("select",calls)
         self.assertEqual(calls["plan"]["goal"],DEFAULT_GOAL)
-        self.assertNotIn("曲面指标口径",calls["plan"]["skills"])
-        self.assertIn("单日风险报告",calls["plan"]["skills"])
+        self.assertNotIn("曲面指标口径",str(calls))
+        self.assertIn("风险报告生成",calls["plan"]["skills"])
+        self.assertIn("单日风险报告",str(calls["report"]["evidence"]))
         file=self.root/"comprehensive"/"SKILL.md"
         file.write_text(file.read_text(encoding="utf8").replace("defaults: [report]","defaults: [report, surface]"),encoding="utf8")
         second,changed,again=await self.exercise("config")
         self.assertEqual(second["skills"],["comprehensive","report","surface"])
         self.assertEqual([h["skill"] for h in second["highlights"]],["surface"])
-        self.assertIn("曲面指标口径",changed["plan"]["skills"])
+        self.assertIn("波动率曲面分析",changed["plan"]["skills"])
+        self.assertNotIn("曲面指标口径",changed["plan"]["skills"])
+        self.assertEqual(str(changed["report"]["evidence"]).count("曲面指标口径"),1)
         self.assertEqual(first["risk"]["features"],second["risk"]["features"])
         self.assertEqual(tools,again)
         self.assertEqual(tools,[MARKET,RISK,REPORT])
@@ -117,16 +120,18 @@ class SkillBehavior(unittest.IsolatedAsyncioTestCase):
         self.assertIn("用户",r["skill_reasons"]["surface"])
         self.assertIn("单项异常",r["skill_reasons"]["greeks"])
         self.assertNotIn("标准合约截面集中度",calls["plan"]["skills"])
-        self.assertIn("标准合约截面集中度",str(calls["report"]["evidence"]))
+        for marker in ("综合结论的优先次序","单日风险报告","曲面指标口径","标准合约截面集中度","相似风险事件的边界"):
+            self.assertEqual(str(calls["report"]["evidence"]).count(marker),1)
+        self.assertNotIn("模拟组合与情景影响",str(calls["report"]["evidence"]))
         self.assertEqual(r["risk"]["alert_level"],3)
         self.assertEqual(r["risk"]["triggers"],["concentration"])
         self.assertEqual([h["skill"] for h in r["highlights"]],["surface","greeks","case_review"])
 
     async def test_single_modes_and_combined_decision(self):
-        for mode, text, expected in (("surface","曲面指标口径",[MARKET,RISK]),("portfolio","模拟组合与情景影响",[MARKET,RISK]),
-                                    ("greeks","标准合约截面集中度",[MARKET,RISK]),
-                                    ("case_review","相似风险事件的边界",[MARKET,RISK]),
-                                    ("report","单日风险报告",[MARKET,RISK,REPORT])):
+        for mode, text, expected in (("surface","波动率曲面分析",[MARKET,RISK]),("portfolio","持仓风险与情景分析",[MARKET,RISK]),
+                                    ("greeks","Greeks 截面集中度分析",[MARKET,RISK]),
+                                    ("case_review","历史风险案例回溯",[MARKET,RISK]),
+                                    ("report","风险报告生成",[MARKET,RISK,REPORT])):
             r,calls,tools=await self.exercise(mode,mode=mode)
             self.assertEqual(r["skills"],[mode])
             self.assertIn(text,calls["plan"]["skills"])
@@ -148,7 +153,7 @@ class SkillBehavior(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([v["tool"] for v in row["calls"]], [MARKET, RISK, CASE, CASE, REPORT])
         self.assertTrue(row["reported"])
 
-    async def test_skill_metadata_and_reference_boundaries(self):
+    async def test_skill_metadata_and_section_boundaries(self):
         file = self.root / "surface" / "SKILL.md"
         content = file.read_text(encoding="utf-8").replace("keywords: [", "keywords: [定制目标, ")
         content = content.replace("indicators: [", "indicators: [concentration, ")
@@ -158,10 +163,40 @@ class SkillBehavior(unittest.IsolatedAsyncioTestCase):
         self.assertIn("定制说明", calls["plan"]["skills"])
         row, _, _ = await self.exercise("new_alarm", alert=True)
         self.assertIn("单项异常", row["skill_reasons"]["surface"])
-        doc = next((self.root / "surface" / "references").glob("*.md"))
-        doc.write_text("", encoding="utf-8")
-        with self.assertRaisesRegex(ExecutionError, "参考资料为空"):
-            await self.exercise("empty_ref", "定制目标", "outside")
-        doc.unlink()
-        with self.assertRaisesRegex(ExecutionError, "缺少参考资料"):
-            await self.exercise("missing_ref", "定制目标", "outside")
+        prefix, knowledge = content.split("## 专业解读")
+        for bad in (prefix, prefix+"## 专业解读\n\n### 空节\n",
+                    content.replace("## 调用规划", "## 其他"),
+                    content.replace("## 专业解读","## 专业解读\n重复\n## 专业解读"),
+                    content.replace("name: surface","name: surface\nreference: legacy.md"),
+                    content.replace("name: surface","name: surface\nplanning: 未核对")):
+            with self.subTest(suffix=bad[-30:]):
+                file.write_text(bad, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError,"技能配置无法读取"):
+                    load_catalog(self.root)
+        file.write_text(prefix + "## 专业解读" + knowledge + "\n仅用于受控验证的曲面解释。", encoding="utf-8")
+        _, changed, _ = await self.exercise("changed_explanation", "定制目标", "outside")
+        self.assertNotIn("受控验证", changed["plan"]["skills"])
+        self.assertEqual(str(changed["report"]["evidence"]).count("仅用于受控验证的曲面解释"),1)
+
+    def test_six_single_files_and_role_specific_prompts(self):
+        specs = load_catalog(self.root)
+        markers = {
+            "comprehensive": ("综合结论的优先次序", "500 个交易日", "并列", "不可评"),
+            "surface": ("曲面指标口径", "1.4826×MAD", "60 个交易日", "40 个有效", "认购端变化减认沽端变化", "相邻两点"),
+            "greeks": ("标准合约截面集中度", "九区", "0.97", "1.03", "保留到期日", "绝对 Gamma"),
+            "portfolio": ("模拟组合与情景影响", "对应 IV 步长", "80%", "100%", "零张", "不折算人民币"),
+            "case_review": ("相似风险事件的边界", "连续交易日", "最多三例", "未发现同向事件", "不混入"),
+            "report": ("单日风险报告", "市场风险分析", "历史案例对照", "持仓风险分析", "规则版本", "JSON 和 Markdown"),
+        }
+        self.assertEqual(set(specs), set(markers))
+        with patch.object(Path, "read_text", side_effect=AssertionError("组装提示时不应重读文件")):
+            for name, skill in specs.items():
+                with self.subTest(name=name):
+                    self.assertEqual([p.name for p in (self.root/name).rglob("*") if p.is_file()], ["SKILL.md"])
+                    for marker in markers[name]:
+                        self.assertIn(marker, skill.explanation())
+                    self.assertNotIn(markers[name][0],skill.prompt(self.root))
+                    self.assertNotIn(skill.planning,skill.explanation())
+                    self.assertEqual(skill.explanation().count(skill.interpretation),1)
+                    for other in markers.keys() - {name}:
+                        self.assertNotIn(markers[other][0],skill.explanation())

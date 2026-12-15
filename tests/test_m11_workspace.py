@@ -15,7 +15,7 @@ from riskapp.desk import freeze, Selection, verify_frozen
 from riskapp.market import save_snapshot, load_snapshot, list_snapshots
 from riskapp.scenarios import simulated_day
 
-LEFT = {"portfolio":"P02", "scenario":"S02", "strength":"strong"}
+LEFT = {"market":"real", "portfolio":"P02"}
 
 
 class DeskRoutes(unittest.TestCase):
@@ -43,7 +43,9 @@ class DeskRoutes(unittest.TestCase):
         other = preview({**LEFT,"portfolio":"P03"})
         self.assertEqual(initial,preview({}))
         self.assertEqual(initial["features"],left["features"])
-        self.assertEqual(left["scenario"],other["scenario"])
+        self.assertIsNone(left["scenario"])
+        self.assertIsNone(other["scenario"])
+        self.assertEqual(left["features"], other["features"])
         self.assertIsNone(left["alert_level"])
         self.assertEqual(self.http.get("/api/tasks").json(),[])
         first, choice = freeze(self.base,Selection(**LEFT))

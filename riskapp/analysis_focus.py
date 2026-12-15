@@ -86,6 +86,8 @@ def _greeks(risk):
 
 def _portfolio(risk):
     port = risk.get("portfolio") or {}
+    if risk.get("simulation", {}).get("version") == "SIM-DESK-V2" and not port.get("positions"):
+        return ["未导入模拟持仓，不计算组合损益和教学预算使用率。"]
     if risk.get("workbench"):
         if not port.get("id"):
             return ["未导入模拟持仓，本次无法判断组合风险。"]

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#12383e">
   <title>50ETF 期权风险工作台</title>
-  <link rel="stylesheet" href="/static/style.css?v=0.4.0">
-  <script defer src="/static/simulation.js?v=0.4.0"></script>
-  <script defer src="/static/app.js?v=0.4.0"></script>
+  <link rel="stylesheet" href="/static/style.css?v=0.5.0">
+  <script defer src="/static/simulation.js?v=0.5.0"></script>
+  <script defer src="/static/app.js?v=0.5.0"></script>
 </head>
 <body>
   <header class="top"><div class="shell top-inner">
@@ -19,6 +19,13 @@
       <fieldset id="main-controls">
         <legend class="sr">交易日与模拟输入</legend>
         <div class="input-bar">
+          <fieldset id="market-source">
+            <legend>市场数据来源</legend>
+            <div class="segments">
+              <label><input id="source-real" type="radio" name="market" value="real" checked><span>真实市场</span></label>
+              <label><input id="source-simulated" type="radio" name="market" value="simulated"><span>模拟市场</span></label>
+            </div>
+          </fieldset>
           <fieldset id="market-controls">
             <legend>交易日</legend>
             <div class="date-controls">
@@ -27,14 +34,14 @@
               <select id="trade-day" aria-label="交易日" required></select>
             </div>
           </fieldset>
+          <fieldset class="scenario-controls" id="simulation-controls" hidden disabled>
+            <legend class="sr">独立模拟市场</legend>
+            <div><label for="sim-scenario">模拟场景</label><select id="sim-scenario" required></select></div>
+            <div id="strength-controls" hidden><label for="sim-strength">强度</label><select id="sim-strength"></select></div>
+          </fieldset>
           <div>
             <label for="sim-portfolio">导入模拟持仓 <span id="sim-custom" hidden>已调整</span></label>
             <select id="sim-portfolio"><option value="">不导入持仓</option></select>
-          </div>
-          <div class="scenario-controls">
-            <div><label for="sim-scenario">叠加异常场景</label>
-              <select id="sim-scenario"><option value="">不叠加</option></select></div>
-            <div id="strength-controls" hidden><label for="sim-strength">强度</label><select id="sim-strength"></select></div>
           </div>
           <button type="submit" class="primary" id="start-task" disabled><span id="run-label">运行分析</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></button>
         </div>
@@ -60,6 +67,21 @@
     <div class="replay-bar" id="replay" hidden>
       <strong id="replay-state"></strong><button class="subtle" type="button" id="back-desk">返回当前预览</button>
     </div>
+    <section id="report-block" class="panel" aria-labelledby="reading-title" hidden>
+      <div class="section-head"><h2 id="reading-title">核心风险研判 <span id="risk-level" class="grade"></span></h2>
+        <div class="downloads">
+          <a id="result-snapshot" hidden target="_blank" rel="noopener">查看任务快照 ↗</a>
+          <a id="report-json" hidden download>下载 JSON</a><a id="report-md" hidden download>下载 Markdown</a>
+        </div>
+      </div>
+      <p id="result-meta" class="muted"></p>
+      <p id="result-error" class="notice" hidden></p>
+      <div id="archived" hidden>
+        <p class="narrative" id="narrative"></p>
+        <aside id="watch-reading" hidden></aside>
+      </div>
+      <details class="fold" id="focus" hidden><summary>查看分项解读</summary><div id="highlights"></div></details>
+    </section>
     <div id="result" aria-busy="true" data-ready="false">
       <div id="business-tabs" role="group" aria-label="切换业务详情">
         <button type="button" id="tab-market" aria-controls="market-panel" aria-pressed="true">
@@ -114,7 +136,7 @@
       <section id="cases-panel" aria-labelledby="tab-cases" class="panel business" hidden>
         <div class="section-head"><h2>本次相似事件</h2><span class="tag" id="case-status"></span></div>
         <div id="cases"></div>
-        <div class="divider"><h2>浏览真实历史预警</h2><p class="hint">可独立筛选。复盘会载入当日行情，保留模拟持仓并清除场景。</p></div>
+        <div class="divider"><h2>浏览真实历史预警</h2><p class="hint" id="browse-note">复盘会切换到真实交易日，并保留当前模拟持仓。</p></div>
         <form id="case-search" class="setup">
           <div><label for="case-start">起始日</label><input type="date" id="case-start"></div>
           <div><label for="case-end">截至日</label><input type="date" id="case-end"></div>
@@ -130,18 +152,6 @@
           <button class="subtle" id="case-prev" disabled>上一页</button><button class="subtle" id="case-next" disabled>下一页</button></div>
       </section>
     </div>
-    <section id="report-block" class="panel" hidden>
-      <div class="section-head"><h2>综合风险研判 <span id="risk-level" class="grade"></span></h2>
-        <a id="result-snapshot" hidden target="_blank" rel="noopener">查看任务快照 ↗</a></div>
-      <p id="result-meta" class="muted"></p>
-      <p id="snapshot-notice" class="notice" hidden></p>
-      <p id="result-error" class="notice" role="alert" hidden></p>
-      <div id="archived" hidden>
-        <p class="narrative" id="narrative"></p>
-        <div class="downloads"><a id="report-json" download>下载 JSON</a><a id="report-md" download>下载 Markdown</a></div>
-      </div>
-      <details class="fold" id="focus" hidden><summary>重点分析</summary><div id="highlights"></div></details>
-    </section>
     <div class="extras">
       <details id="execution"><summary>执行记录 <span class="tag" role="status" id="task-status">等待任务</span></summary>
         <div class="panel task-panel">

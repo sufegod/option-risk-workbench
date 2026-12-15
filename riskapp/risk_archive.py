@@ -163,6 +163,9 @@ def _simulation_detail(doc):
 
 
 def as_markdown(doc: dict) -> str:
+    if (doc.get("reading") or {}).get("version") == "reading-v1":
+        from riskapp.reading_markdown import markdown
+        return markdown(doc)
     grade = "不可评估" if doc["alert_level"] is None else f'{doc["alert_level"]} 级'
     kind = "真实市场" if doc["source"] == "real" else "模拟场景"
     parts = ["# 50ETF 期权风险分析", "", f'{doc["as_of"]} · {kind} · {grade}', "",

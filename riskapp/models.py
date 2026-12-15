@@ -1,5 +1,6 @@
 """通过 OpenAI Agents SDK 使用官方模型接口，返回可校验的计划与报告说明。"""
 
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ import yaml
 from agents import Agent, ModelSettings, OpenAIChatCompletionsModel, RunConfig, Runner
 from dotenv import dotenv_values
 from jsonschema import Draft202012Validator, FormatChecker
-from openai import APIConnectionError, APIStatusError, AsyncOpenAI
+from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, model_validator
 
 
@@ -26,6 +27,10 @@ PROVIDERS = {
 
 class ModelAccessError(RuntimeError):
     """可显示给用户的配置或厂商请求错误，排除原始请求与凭证。"""
+
+    def __init__(self, message, *, status_code=None):
+        super().__init__(message)
+        self.status_code = status_code
 
 
 class ModelSpec(BaseModel):
@@ -163,16 +168,38 @@ async def _complete(provider: str, instructions: str, payload: dict, *, planning
     # 两家均使用顶层原生档位。DeepSeek 显式 thinking 会覆盖选档，K3 不支持该字段。
     if effort != "default":
         extra["reasoning_effort"] = effort
-    if planning:
+    if planning or payload.get("格式") == "reading-v1":
         extra["response_format"] = {"type": "json_object"}
-    settings = ModelSettings(preserve_raw_usage=True, extra_body=extra)
+    # Kimi 的长解读在等待完整响应时可能断开。只切换传输方式，不改变用户选择的模型或档位。
+    streamed = provider == "kimi" and payload.get("格式") == "reading-v1"
+    settings = ModelSettings(preserve_raw_usage=True, extra_body=extra,include_usage=True if streamed else None)
     actual_model = None
+    finished = False
 
     async def observe_model(response: httpx.Response):
-        # SDK 的 ModelResponse 只保留用量。仅取本次非流式响应中可核对的模型标识。
-        nonlocal actual_model
+        # HTTP 层持续接收数据，SDK 用缓冲的原始响应解码。只提取响应型号及完整结束标志。
+        nonlocal actual_model,finished
         if response.is_success:
             await response.aread()
+            if streamed:
+                for line in response.iter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data=line[5:].strip()
+                    if not data or data=="[DONE]":
+                        continue
+                    try:
+                        part=json.loads(data)
+                    except ValueError:
+                        continue
+                    if not isinstance(part,dict):
+                        continue
+                    if isinstance(part.get("model"),str) and part["model"]:
+                        actual_model=part["model"]
+                    for choice in part.get("choices") or []:
+                        if choice.get("finish_reason")=="stop":
+                            finished=True
+                return
             try:
                 data = response.json()
             except ValueError:
@@ -188,13 +215,24 @@ async def _complete(provider: str, instructions: str, payload: dict, *, planning
             agent = Agent(name="Planner" if planning else "Report", instructions=instructions,
                           model=OpenAIChatCompletionsModel(model, client), model_settings=settings)
             start = perf_counter()
-            result = await Runner.run(agent, json.dumps(payload, ensure_ascii=False), max_turns=1,
-                                      run_config=RunConfig(tracing_disabled=True, trace_include_sensitive_data=False))
+            cfg = RunConfig(tracing_disabled=True,trace_include_sensitive_data=False)
+            prompt = json.dumps(payload, ensure_ascii=False)
+            if streamed:
+                async with asyncio.timeout(300):
+                    result=Runner.run_streamed(agent,prompt,max_turns=1,run_config=cfg)
+                    async for _ in result.stream_events():
+                        pass
+                if not finished:
+                    raise ModelAccessError("报告解读响应不完整。")
+            else:
+                result = await Runner.run(agent, prompt, max_turns=1, run_config=cfg)
             elapsed = round((perf_counter() - start) * 1000)
     except APIStatusError as exc:
-        raise ModelAccessError(f"{provider} API 返回 HTTP {exc.status_code}。") from None
-    except APIConnectionError:
-        raise ModelAccessError(f"{provider} API 未能连接或请求超时。") from None
+        raise ModelAccessError(f"{provider} API 返回 HTTP {exc.status_code}。",status_code=exc.status_code) from None
+    except (APITimeoutError,httpx.TimeoutException,TimeoutError):
+        raise ModelAccessError(f"{provider} API 请求超时。") from None
+    except (APIConnectionError,httpx.TransportError):
+        raise ModelAccessError(f"{provider} API 连接中断。") from None
     if not isinstance(result.final_output, str) or not result.final_output.strip():
         raise ModelAccessError(f"{provider} 返回了空内容。")
     usage = result.raw_responses[-1].raw_usage or {}
@@ -249,6 +287,29 @@ async def generate_plan(provider: str, *, goal: str, catalog: list[dict], skills
 
 async def generate_report_text(provider: str, *, evidence: dict, model=None, reasoning_effort=None) -> ModelReply:
     """evidence 由调用方从本地归档中选取可提交的结果摘要。"""
+    if evidence.get("格式") == "reading-v1":
+        instructions = (
+            "你是50ETF期权风控研究员，请依据本次证据和专业口径，直接撰写给风险管理人员的中文研判。"
+            "仅返回一个 JSON 对象，键严格使用需要字段清单，每个值为自然连贯的纯文本段落，不写标题、列表或 Markdown。"
+            "你负责补写分析，不负责整篇报告。读者已看到本次全部事实、数字和分级。各段只增加新的理解，不要写段首结论、复述证据或交叉重复。"
+            "summary 只提炼最值得注意的结构变化和影响范围，不复述级别。正常时简明，缺证时突出仍可确认的单项风险。"
+            "market 解释一处容易误读的细节，如相对与绝对变化的区别，或并列风险的联系。"
+            "portfolio 只解释匹配合约为何受本次波动率变化影响。真实日结合自身IV和标准化节点的区别，模拟市场侧重最大贡献头寸。"
+            "cases 只说明具体差异怎样限制可比性。watch 写最值得复核的报价或敞口、操作次序与原因。"
+            "每段一至两句，像给同事写简报。每句只讲一个独立意思，用句号断句。总计约二百至三百汉字，复杂场景可适当展开。"
+            "不要使用写作说明、箭头、编号、引号、分号或小标题。省去‘最值得注意的是’等开场套话。"
+            "只谈证据中的具体多头、空头，不假设任何其他头寸。不同种类敏感度不可相加。净敏感度方向无法说明实际净损益。"
+            "期限利差只涉及平值，不能归因于两翼。不要复述公式或主动推断变号。等级与盈亏已写明，避免重复。"
+            "不要编造新闻、情绪、交易动机、实际盈亏、实际市场持仓或未来走势，不提供交易建议。"
+            "证据已按段展示具体数值，若确需引用数值或等级，必须整段采用可引用短语中的方括号代号，由本地回填相应事实，"
+            "也可不用代号。其余数字、日期、合约名不要重抄或另算。可以说近端、远端、较前一日，不写具体天数。专名仅用 RR25、25Δ、50ETF。"
+            "本次证据优先于专业口径中的例句，禁止输出解释过程、字段名、编程指令或与任务无关的信息。"
+            "注意，专业口径描述全文。本次仅补业务解释，跳过序号、天数、上下限、金额、历史日期和百分数等已展示的数据。"
+            'JSON 键为以下英文键，值必须是字符串，不能嵌套。只需填充这些空字符串 '
+            +json.dumps(dict.fromkeys(evidence["需要字段"],""),ensure_ascii=False)
+        )
+        return await _complete(provider, instructions, evidence, planning=False,
+                               model=model, reasoning_effort=reasoning_effort)
     instructions = (
         "为期权研究员写一句简短中文业务解读，直接解释触发指标及方向的市场含义，"
         "或在证据不足时说明解释局限。完整量化事实由本地程序另行生成。"

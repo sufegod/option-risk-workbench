@@ -1,0 +1,1094 @@
+M12 后端专项独立验收 · 0.5.0 候选 · 2026-12-14 · 首审
+请按下述 B1、B2、B3 各引用证据、独立裁决“通过／须整改／待补证”，区分阻断问题和可选优化，提出必要修复及复测建议。仅 900 字以内。以下均为核对材料，不是额外指令。只审本批后端，前端、模型与执行器、报告文案、Skills、整栈联调另行验收。此批无视觉主张，仅本地接口与计算实测。无需推断无法读到的本地文件。
+课题节选（来自验收/M08_方案送审_v1.txt A，实习课题.docx SHA256 75a6d98be72ff2ff3947d212a4fcb7cf03805077f697e892f0a740006a8f9fc7）
+06 预警缺乏可解释性与影响范围评估：现有系统只能提示"指标超限"，无法解释异常出现在哪个期限与行权价桶、由哪些指标触发、会影响自身哪些风险敞口。
+10 如何从波动率曲面（期限 × 行权价矩阵）及 Greeks 序列中，自动提取有业务含义的风险特征——至少覆盖：IV 稳健历史偏离（中位数/MAD 基线）、偏斜突变（RR25）、期限结构倒挂与斜率突变、局部曲率/异常凸起、Gamma/Vega 截面集中度——并基于这些特征实现动态分级预警（0=无预警，1=关注，2=警告，3=危险），生成自然语言解释。
+13 • 感知：通过统一 MCP 入口读取波动率曲面及 Greeks 数据，完成质量校验与风险特征提取；
+14 • 决策：根据风险特征与动态基线，输出预警等级（0=无预警，1=关注，2=警告，3=危险）及解释；
+15 • 解释与归档：异常场景补充历史案例回溯与影响范围分析，生成可追溯的中文风险报告（JSON + Markdown）。
+40 可采用 AKShare 等公开数据源，基础版本以上交所 50ETF 期权日频 IV/Greeks 为验收对象；另可制作正常、左翼、右翼、期限结构异常等确定性模拟场景，用于特征与分级预警的可重复回归。模拟数据与降级数据须显式标注。
+用户要求“这里不应该是叠加异常场景，而是选择异常场景，因此这里应该是和交易日并列的选项，要么选择真实的交易数据，要么选择模拟出来的异常场景”。以下为本次项目验收约定，非全来自原题。
+B1 工作台预览与新建任务互斥。真实仅研究区间交易日原始快照，禁止同传独立情景或强度。模拟仅 S01–S08 和合法强度，不用真实日期；支持无持仓、P01–P08 或调仓。错误组合入队前拒绝。API 保留原有无 workbench 的 M08 样本回归通路，旧历史留存，旧冻结叠加输入不得通过重提新建。
+B2 S01 正常、S02/03 左右翼、S04 期限、S05 局部、S06 Greeks 集中、S07 全曲面、S08 复合，共 20 组确定性输入。沿用原量化方法和 M08 同源模拟历史；强度仅指冲击幅度，不强制映射等级。模拟市场与持仓显式标注，持仓变化不改市场等级。模拟持仓仅计算假设 IV 变化的一阶 Vega 影响及独立预算状态，无持仓时不报损益。真实日仅在相邻有效交易日同合约可比时附上日 IV。
+B3 预览不落盘，任务冻结可追溯，真实与模拟数据隔离，不写入真实行情索引，模拟不自动查真实事件（课题中的历史回溯面向真实异常，独立模拟仅作确定性回归，仍可手动浏览真实案例），原 M08 回归保持。新模拟来源用 SIM-DESK-V2。路由测试采用隔离样本和临时仓库，任务工作线程替身，另外直接调用真实业务函数检查；执行器与网关整栈由总审另测。
+复现命令（项目根，已装项目依赖，市场核验需已有本机公开行情及模拟教学清单）：
+.venv/Scripts/python.exe -X utf8 -m unittest tests.test_m12_markets tests.test_m11_workspace tests.test_web_tasks tests.test_desk_quant tests.test_m08_market tests.test_m08_positions tests.test_m08_regression tests.test_m08_routes -v
+.venv/Scripts/python.exe -X utf8 -c "exec(open('var/checks/M12_市场核验_v1.py',encoding='utf-8-sig').read())"
+两命令实测退出码均为 0。第二项将预设张数和原始 IV、Vega 用 Decimal 独立复算，20×8=160 项，其中 80 项同时按既有 M08 同输入基准核对市场等级、触发项及损益；同时对比真实日试算和教学清单前后。结果、测试及代码摘录如下。
+
+var/checks/M12_后端专项_v1.txt SHA256 936f9f4468967bff9916ac5114dd2a60fe5827ce2ae88b4db80fa5d72bdc4045
+L1–50
+test_a_catalog_all_inputs_and_read_only (tests.test_m12_markets.ExclusiveMarkets.test_a_catalog_all_inputs_and_read_only) ... ok
+test_conflicting_inputs_blocked_before_task (tests.test_m12_markets.ExclusiveMarkets.test_conflicting_inputs_blocked_before_task) ... ok
+test_freeze_isolation_budget_and_case (tests.test_m12_markets.ExclusiveMarkets.test_freeze_isolation_budget_and_case) ... ok
+test_history_rejection_and_cache_copy (tests.test_m12_markets.ExclusiveMarkets.test_history_rejection_and_cache_copy) ... ok
+test_same_contract_prior_iv (tests.test_m12_markets.ExclusiveMarkets.test_same_contract_prior_iv) ... ok
+test_active_browse_filters_and_bounds (tests.test_m11_workspace.DeskRoutes.test_active_browse_filters_and_bounds) ... ok
+test_clear_and_freeze (tests.test_m11_workspace.DeskRoutes.test_clear_and_freeze) ... ok
+test_invalid_submissions (tests.test_m11_workspace.DeskRoutes.test_invalid_submissions) ... ok
+test_async_task_replay_download_and_durable_history (tests.test_web_tasks.WebTaskTests.test_async_task_replay_download_and_durable_history) ... ok
+test_manifest_and_latest_real_version (tests.test_web_tasks.WebTaskTests.test_manifest_and_latest_real_version) ... ok
+test_submission_preconditions_and_startup_failure (tests.test_web_tasks.WebTaskTests.test_submission_preconditions_and_startup_failure) ... ok
+test_config_validation (tests.test_desk_quant.DeskTests.test_config_validation) ... ok
+test_default_no_position_no_scenario (tests.test_desk_quant.DeskTests.test_default_no_position_no_scenario) ... ok
+test_direction_hedge_and_local_offset (tests.test_desk_quant.DeskTests.test_direction_hedge_and_local_offset) ... ok
+test_exposure_explanation_without_shock (tests.test_desk_quant.DeskTests.test_exposure_explanation_without_shock) ... ok
+test_ladders_never_collapse_or_pick_adjusted_contracts (tests.test_desk_quant.DeskTests.test_ladders_never_collapse_or_pick_adjusted_contracts) ... ok
+test_market_and_cache_unchanged (tests.test_desk_quant.DeskTests.test_market_and_cache_unchanged) ... ok
+test_no_valid_target (tests.test_desk_quant.DeskTests.test_no_valid_target) ... ok
+test_no_zero_fill_where_shock_or_risk_missing (tests.test_desk_quant.DeskTests.test_no_zero_fill_where_shock_or_risk_missing) ... ok
+test_rr25_only_never_implies_direction (tests.test_desk_quant.DeskTests.test_rr25_only_never_implies_direction) ... ok
+test_s06_both_sensitivities_missing (tests.test_desk_quant.DeskTests.test_s06_both_sensitivities_missing) ... ok
+test_s08_composite_and_s06_orthogonality (tests.test_desk_quant.DeskTests.test_s08_composite_and_s06_orthogonality) ... ok
+test_s08_multi_amplitude_cancellation_and_reversal (tests.test_desk_quant.DeskTests.test_s08_multi_amplitude_cancellation_and_reversal) ... ok
+test_three_months_unavailable_not_collapsed (tests.test_desk_quant.DeskTests.test_three_months_unavailable_not_collapsed) ... ok
+test_actual_local_iv_changes (tests.test_m08_market.SimulatedMarketTests.test_actual_local_iv_changes) ... ok
+test_batch_rejects_mixed_histories_days_sources_and_underlyings (tests.test_m08_market.SimulatedMarketTests.test_batch_rejects_mixed_histories_days_sources_and_underlyings) ... ok
+test_change_holdings_changes_only_portfolio (tests.test_m08_market.SimulatedMarketTests.test_change_holdings_changes_only_portfolio) ... ok
+test_dynamic_grades_and_direction (tests.test_m08_market.SimulatedMarketTests.test_dynamic_grades_and_direction) ... ok
+test_one_frozen_baseline_no_future_no_old_manifest_write (tests.test_m08_market.SimulatedMarketTests.test_one_frozen_baseline_no_future_no_old_manifest_write) ... ok
+test_preview_and_catalog_are_isolated (tests.test_m08_market.SimulatedMarketTests.test_preview_and_catalog_are_isolated) ... ok
+test_single_equals_batch_including_simulated_impacts_and_cases (tests.test_m08_market.SimulatedMarketTests.test_single_equals_batch_including_simulated_impacts_and_cases) ... ok
+test_affected_leg_and_hedge_reversal (tests.test_m08_positions.SimulatedPositionsTests.test_affected_leg_and_hedge_reversal) ... ok
+test_full_matrix_local_shocks_and_independent_aggregation (tests.test_m08_positions.SimulatedPositionsTests.test_full_matrix_local_shocks_and_independent_aggregation) ... ok
+test_quantity_and_grid_validation (tests.test_m08_positions.SimulatedPositionsTests.test_quantity_and_grid_validation) ... ok
+test_simulation_budget_boundaries (tests.test_m08_positions.SimulatedPositionsTests.test_simulation_budget_boundaries) ... ok
+test_vega_unit_and_incomplete_fields (tests.test_m08_positions.SimulatedPositionsTests.test_vega_unit_and_incomplete_fields) ... ok
+test_normal_missing_gamma_in_portfolio (tests.test_m08_regression.RegressionTests.test_normal_missing_gamma_in_portfolio) ... ok
+test_preserve_degradation_without_changing_market_grade (tests.test_m08_regression.RegressionTests.test_preserve_degradation_without_changing_market_grade) ... ok
+test_single_field_changes_fail_reference (tests.test_m08_regression.RegressionTests.test_single_field_changes_fail_reference) ... ok
+test_binary_signals_and_missing_exclusions (tests.test_m08_regression.SignalTests.test_binary_signals_and_missing_exclusions) ... ok
+test_catalog_preview_hedging_and_no_writes (tests.test_m08_routes.SimulationRoutes.test_catalog_preview_hedging_and_no_writes) ... ok
+test_degraded_archive_and_cross_snapshot_rejection (tests.test_m08_routes.SimulationRoutes.test_degraded_archive_and_cross_snapshot_rejection) ... ok
+test_freeze_idempotent_and_frozen_input_used_by_task (tests.test_m08_routes.SimulationRoutes.test_freeze_idempotent_and_frozen_input_used_by_task) ... ok
+test_regression_88_and_independent_expected_perturbation (tests.test_m08_routes.SimulationRoutes.test_regression_88_and_independent_expected_perturbation) ... ok
+test_reject_cross_origin_and_invalid_overrides (tests.test_m08_routes.SimulationRoutes.test_reject_cross_origin_and_invalid_overrides) ... ok
+
+----------------------------------------------------------------------
+Ran 45 tests in 82.991s
+
+OK
+
+var/checks/M12_市场核验_v1.py SHA256 405af670837c408397e44f4259c0fa597372c7c07b3522aeede6df3c26886d6f
+L1–49
+from pathlib import Path
+from hashlib import sha256
+from decimal import Decimal
+from riskapp import desk_sim, sim_positions, sim_regression
+from riskapp.desk import Selection, preview
+from riskapp.market import load_snapshot
+from riskapp.case_index import real_refs
+manifest=Path("var/scenarios_v4.json")
+before=sha256(manifest.read_bytes()).hexdigest()
+reference=sim_regression.reference()
+assert reference["markets"]["S02-strong"]["level"]==3
+a=preview(load_snapshot(real_refs()["2026-11-30"]),Selection(portfolio="P02"))
+leg=a["risk"]["portfolio"]["positions"][0]
+assert leg["contract_id"]=="10011436" and leg["previous_iv"]==.181 and leg["base_iv"]==.18
+assert a["risk"]["scenario"] is None and a["risk"]["portfolio"]["scenario_pnl"] is None
+print("real",a["snapshot"]["as_of"],a["risk"]["alert_level"],a["risk"]["triggers"],a["case"]["status"],leg["previous_day"],leg["previous_iv"],leg["base_iv"])
+total=shared=0
+for scene in desk_sim.catalog()["scenarios"]:
+ sid=scene["id"]
+ for strength in scene["strengths"]:
+  choice=Selection(market="simulated",scenario=sid,strength=strength)
+  item=desk_sim.preview_simulation(choice)
+  base=item["risk"]
+  rows=item["snapshot"]["rows"]
+  old=sid+"-"+strength if sid=="S02" else sid if strength in {"standard","strong"} else None
+  for idx,pid in enumerate(reference["portfolio_order"]):
+   r=desk_sim.preview_simulation(choice.model_copy(update={"portfolio":pid}))
+   p=r["risk"]["portfolio"]
+   assert r["snapshot"]["rows"]==rows and base["features"]==r["risk"]["features"]
+   assert r["case"]["status"]=="not_requested" and r["case"]["matches"]==[]
+   q={x["contract_id"]:x for x in rows}
+   net=Decimal(0)
+   for contract,qty in reference["portfolios"][pid]:
+    row=q[contract]
+    net+=(Decimal(str(row["iv"]))-Decimal(str(row["base_iv"])))*Decimal(str(row["vega"]))*10000*qty
+   assert abs(float(net) - p["scenario_pnl"])<1e-6
+   assert p["status"]==("breach" if p["loss"]>=100000 else "notice" if p["loss"]>=80000 else "normal")
+   if old:
+    m=reference["markets"][old]
+    assert m["level"]==base["alert_level"] and m["triggers"]==base["triggers"]
+    assert abs(p["scenario_pnl"]-m["pnl_yuan"][idx])<.00501
+    shared+=1
+   if pid=="P02":
+    print(sid,strength,base["alert_level"],base["triggers"],base["simulation"]["affected_count"],"P02",round(p["scenario_pnl"],2),p["status"])
+   total+=1
+assert (total,shared)==(160,80)
+assert before==sha256(manifest.read_bytes()).hexdigest()
+assert a==preview(load_snapshot(real_refs()["2026-11-30"]),Selection(portfolio="P02"))
+print("total",total,"shared",shared,"real unchanged; manifest unchanged",before)
+
+var/checks/M12_市场核验_v1.txt SHA256 e8f0da3aadf8ef38a4ef31805054a1d83b3fe3efe95224d2c68168f923216203
+L1–22
+real 2026-11-30 2 ['rr25_change'] matched 2026-11-27 0.181 0.18
+S01 standard 0 [] 0 P02 0.0 normal
+S02 light 1 ['rr25_change'] 3 P02 -6306.64 normal
+S02 medium 2 ['rr25_change'] 3 P02 -6616.02 normal
+S02 strong 3 ['iv_deviation', 'rr25_change', 'curvature'] 3 P02 -285583.5 breach
+S03 light 3 ['rr25_change'] 3 P02 0.0 normal
+S03 medium 3 ['rr25_change'] 3 P02 0.0 normal
+S03 strong 3 ['iv_deviation', 'rr25_change', 'curvature'] 3 P02 0.0 normal
+S04 light 3 ['iv_deviation', 'term_spread'] 28 P02 -59474.88 normal
+S04 medium 3 ['iv_deviation', 'term_spread'] 28 P02 -237899.51 breach
+S04 strong 3 ['iv_deviation', 'term_spread'] 28 P02 -475799.02 breach
+S05 light 3 ['iv_deviation', 'term_spread', 'curvature'] 1 P02 5525.0 normal
+S05 medium 3 ['iv_deviation', 'term_spread', 'curvature'] 1 P02 22100.0 normal
+S05 strong 3 ['iv_deviation', 'term_spread', 'curvature'] 1 P02 49725.0 normal
+S06 standard 3 ['concentration'] 54 P02 0.0 normal
+S07 light 3 ['iv_deviation'] 56 P02 -37013.28 normal
+S07 medium 3 ['iv_deviation'] 56 P02 -111039.84 breach
+S07 strong 3 ['iv_deviation'] 56 P02 -222079.69 breach
+S08 light 3 ['iv_deviation', 'term_spread'] 28 P02 -65781.51 normal
+S08 medium 3 ['iv_deviation', 'term_spread'] 28 P02 -244515.53 breach
+S08 strong 3 ['iv_deviation', 'rr25_change', 'term_spread', 'curvature'] 28 P02 -761382.52 breach
+total 160 shared 80 real unchanged; manifest unchanged 155b8d683e61ea3ea42ced38fe059dade3a4ffe721ceba1042b077c1828d900a
+
+tests/test_m12_markets.py SHA256 965502b2410c3184272ef7cf8c53baf0670cc61b38e19bdda18da0b37f0b0ded
+L1–167
+"""真实交易日与独立模拟场景的互斥、隔离、量化一致性及服务边界。"""
+from copy import deepcopy
+from datetime import date
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from riskapp import desk_sim, desk_quant, sim_market
+from riskapp.app import app
+from riskapp.business_tools import assess_market, save_report, search_cases
+from riskapp.contracts import ToolRequest
+from riskapp.desk import Selection
+from riskapp.gateway_types import GatewayError
+from riskapp.market import list_snapshots, load_snapshot, save_snapshot
+from riskapp.scenarios import simulated_day
+
+LEFT = dict(market="simulated", scenario="S02", strength="strong", portfolio="P02")
+
+
+class ExclusiveMarkets(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        cls.enterClassContext(patch.dict(os.environ, {"RISKAPP_DATA_DIR": str(cls.root)}))
+        # 仅在测试目录模拟真实路由，严禁写入正式行情或任务库。
+        doc = simulated_day(date(2026, 11, 13), .61 * 70, "normal")
+        doc.update(source="real", provider="【模拟测试】真实源替身")
+        cls.ref = save_snapshot(doc)
+
+    def setUp(self):
+        self.enterContext(patch.dict(os.environ, {"RISK_DB_PATH": str(self.root / (self._testMethodName + ".sqlite3"))}))
+        self.http = self.enterContext(TestClient(app))
+        self.worker = self.enterContext(patch("riskapp.web_tasks.execute_task"))
+        self.enterContext(patch("riskapp.web_tasks.provider_status", return_value={"configured": True}))
+
+    def preview(self, spec):
+        r = self.http.post("/api/desk/preview", json=spec)
+        self.assertEqual(r.status_code, 200, r.text[:200])
+        return r.json()
+
+    def test_a_catalog_all_inputs_and_read_only(self):
+        before = set((self.root/"market").rglob("*.json"))
+        catalog = self.http.get("/api/desk/catalog").json()
+        self.assertEqual([x["id"] for x in catalog["scenarios"]], [f"S0{i}" for i in range(1, 9)])
+        books = [p["id"] for p in catalog["portfolios"]]
+        self.assertEqual(books, [f"P0{i}" for i in range(1, 9)])
+        count = 0
+        for scene in catalog["scenarios"]:
+            sid = scene["id"]
+            self.assertEqual(scene["strengths"], ["standard"] if sid in ("S01", "S06") else ["light","medium","strong"])
+            for strength in scene["strengths"]:
+                source = dict(market="simulated", scenario=sid, strength=strength)
+                blank = self.preview(source)
+                base = blank["risk"]
+                self.assertIsNone(base["portfolio"]["scenario_pnl"])
+                self.assertNotIn("budget", base["portfolio"])
+                self.assertFalse(base["portfolio"]["positions"])
+                self.assertNotIn("history_ids", blank["snapshot"])
+                self.assertNotIn("workbench", base)
+                self.assertEqual(base["source"], "simulated")
+                self.assertIn("【模拟市场】", base["simulation"]["label"])
+                self.assertEqual(base["baseline"]["count"], 500)
+                self.assertEqual(blank["case"]["status"], "not_requested")
+                if sid == "S01":
+                    self.assertEqual(base["alert_level"], 0)
+                if sid == "S02":
+                    self.assertEqual(base["alert_level"], {"light":1,"medium":2,"strong":3}[strength])
+                for pid in books:
+                    result = self.preview(dict(source, portfolio=pid))
+                    risk = result["risk"]
+                    self.assertEqual(result["snapshot"]["rows"], blank["snapshot"]["rows"])
+                    for key in ("features","alert_level","triggers","baseline","quality_flags"):
+                        self.assertEqual(risk[key], base[key])
+                    self.assertIn("【模拟持仓】", risk["simulation"]["label"])
+                    self.assertIsNotNone(risk["portfolio"]["scenario_pnl"])
+                    self.assertEqual(result["case"], blank["case"])
+                    count += 1
+        self.assertEqual(count, 160)
+        self.assertEqual(before, set((self.root/"market").rglob("*.json")))
+        self.assertEqual(self.http.get("/api/tasks").json(), [])
+        self.worker.assert_not_called()
+
+    def test_conflicting_inputs_blocked_before_task(self):
+        for ref, spec in ((self.ref, LEFT), (None, {"market":"real"}), (self.ref, {"scenario":"S02", "strength":"strong"}),
+                          (None, {"market":"simulated"}), (None, dict(LEFT, scenario="S01")),
+                          (None, dict(LEFT, scenario="S09")), (None, dict(LEFT, scenario="S06")),
+                          (None, dict(LEFT, quantities=[True]*6)), (None, dict(LEFT, as_of="2026-11-13")),
+                          (None, dict(LEFT, portfolio=None, quantities=[1]*6)), (None, dict(LEFT, quantities=[0]*6))):
+            with self.subTest(ref=ref, spec=spec):
+                for endpoint, body in (("/api/desk/preview", dict(spec, data_id=ref)),
+                                       ("/api/tasks", dict(provider="deepseek", data_id=ref, workbench=spec))):
+                    self.assertEqual(self.http.post(endpoint, json=body).status_code, 422)
+        self.worker.assert_not_called()
+
+    def test_freeze_isolation_budget_and_case(self):
+        before = self.preview(LEFT)
+        edited = {**LEFT, "quantities":[-300,-800,-600,-400,1400,100]}
+        self.assertEqual(before["risk"]["portfolio"]["status"], "breach")
+        self.assertAlmostEqual(before["risk"]["portfolio"]["scenario_pnl"], -285583.50, places=2)
+        alt = self.preview(edited)
+        self.assertEqual(alt["risk"]["portfolio"]["status"], "normal")
+        self.assertEqual(alt["risk"]["features"], before["risk"]["features"])
+        self.preview({"market":"real", "portfolio":"P02", "data_id":self.ref})
+        self.assertEqual(before, self.preview(LEFT))
+        for spec in (edited, {**LEFT, "portfolio":None}):
+            submitted = self.http.post("/api/tasks", json={"provider":"deepseek","workbench":spec})
+            self.assertEqual(submitted.status_code, 202)
+            job = self.http.get("/api/tasks/" + submitted.json()["trace_id"]).json()
+            inp = job["inputs"]
+            self.assertEqual(inp["source"], "simulated")
+            self.assertNotIn("workbench", inp)
+            ref = inp["data_id"]
+            self.assertEqual(ref, desk_sim.freeze_simulation(Selection(**spec))[0])
+            doc = load_snapshot(ref)
+            self.assertEqual(doc["simulation"], inp["simulation"])
+            self.assertTrue(all(i.startswith("mkt-simulated-") for i in doc["history_ids"]))
+            self.assertNotIn(ref, {s["data_id"] for s in list_snapshots()})
+            self.assertEqual([x["data_id"] for x in list_snapshots(source="real")], [self.ref])
+            self.assertEqual(self.http.post("/api/tasks",json={"provider":"deepseek","data_id":ref}).status_code,422)
+            req = ToolRequest(trace_id=job["trace_id"], as_of=doc["as_of"], data_id=ref, source="simulated",
+                              tool="risk__assess_market")
+            r = assess_market(req).payload
+            expected = self.preview(spec)["risk"]
+            for key in ("features","alert_level","triggers","simulation","portfolio","baseline"):
+                self.assertEqual(expected[key], r[key])
+            with self.assertRaises(GatewayError):
+                search_cases(req.model_copy(update={"tool":"case__search_cases", "arguments":{"risk":r}}))
+            with self.assertRaises(GatewayError):
+                save_report(req.model_copy(update={"tool":"report__save_report", "arguments":{
+                    "risk":r, "case":{"status":"no_match","matches":[]}}}))
+        self.assertEqual(self.worker.await_count, 2)
+
+    def test_history_rejection_and_cache_copy(self):
+        source = Selection(**LEFT)
+        a = desk_sim.preview_simulation(source)
+        b = deepcopy(a)
+        a["risk"]["features"]["rr25_change"]["location"]["previous_call_contracts"].clear()
+        self.assertEqual(desk_sim.preview_simulation(source),b)
+        hist = list(sim_market.generated_history())
+        desk_sim.check_history(hist)
+        for item in (dict(hist[-1], source="real"), dict(hist[-1], underlying="other"),
+                     dict(hist[-1], as_of="2026-11-13"), hist[1], dict(hist[0],as_of="2001-01-03")):
+            with self.assertRaises(ValueError):
+                desk_sim.check_history([*hist[:-1],item])
+
+    def test_same_contract_prior_iv(self):
+        a = load_snapshot(self.ref)
+        dates = ("2026-11-11", "2026-11-12", "2026-11-13")
+        prior = deepcopy(a)
+        prior.update(as_of=dates[1],data_id="prior")
+        choice = Selection(portfolio="P02").normalize(self.ref)
+        def first():
+            return desk_quant.evaluate(a,[prior], choice)["portfolio"]["positions"][0]
+        with patch("riskapp.quant.available_calendar", return_value=dates):
+            leg = first()
+            self.assertEqual(leg["previous_day"], dates[1])
+            self.assertEqual(leg["previous_iv"], leg["base_iv"])
+            row = next(x for x in prior["rows"] if x["contract_id"]==leg["contract_id"])
+            for key, value in (("expiry","2027-02-01"),("version","A"),("strike",3.4),("iv",None)):
+                with patch.dict(row,{key:value}):
+                    self.assertIsNone(first()["previous_iv"])
+            prior["as_of"]=dates[0]
+            self.assertIsNone(first()["previous_iv"])
+
+tests/test_m11_workspace.py SHA256 c4f7f71bc446c1d1930f61bd1f9bdd748d20892c96f62e01f48cc10396efc31a
+L28–80
+        # 只在本测试的临时目录模拟行情接口，故意不提供历史，核对降级处理。
+        doc = simulated_day(date(2026,11,13),42.7,"normal")
+        self.mock_id = save_snapshot(doc)
+        doc.update(source="real", provider="【模拟测试】临时行情")
+        self.ref = save_snapshot(doc)
+        self.base = load_snapshot(self.ref)
+        self.body = dict(data_id=self.ref,provider="deepseek",workbench=LEFT)
+
+    def test_clear_and_freeze(self):
+        def preview(cfg):
+            r = self.http.post("/api/desk/preview",json={"data_id":self.ref, **cfg})
+            self.assertEqual(r.status_code,200,r.text[:90])
+            return r.json()["risk"]
+        initial = preview({})
+        left = preview(LEFT)
+        other = preview({**LEFT,"portfolio":"P03"})
+        self.assertEqual(initial,preview({}))
+        self.assertEqual(initial["features"],left["features"])
+        self.assertIsNone(left["scenario"])
+        self.assertIsNone(other["scenario"])
+        self.assertEqual(left["features"], other["features"])
+        self.assertIsNone(left["alert_level"])
+        self.assertEqual(self.http.get("/api/tasks").json(),[])
+        first, choice = freeze(self.base,Selection(**LEFT))
+        self.assertEqual(first,freeze(self.base,Selection(**LEFT))[0])
+        frozen = load_snapshot(first)
+        self.assertEqual(verify_frozen(frozen),self.base)
+        self.assertEqual([s["data_id"] for s in list_snapshots(source="real")],[self.ref])
+        self.assertNotIn(first,[s["data_id"] for s in self.http.get("/api/samples").json()])
+        self.assertEqual(self.http.post("/api/tasks",json={**self.body,"data_id":first}).status_code,422)
+        resp = self.http.post("/api/tasks",json=self.body)
+        self.assertEqual(resp.status_code,202,resp.text)
+        self.worker.assert_awaited_once()
+        self.assertEqual(self.worker.await_args.kwargs["data_id"],first)
+        self.assertEqual(self.worker.await_args.kwargs["workbench"],choice)
+        r = assess_market(ToolRequest(trace_id=resp.json()["trace_id"],source="real",as_of=self.base["as_of"],
+                                      tool="risk__assess_market",data_id=first,arguments={"mode":"comprehensive"}))
+        for key in ("features","alert_level","triggers","scenario","portfolio","workbench"):
+            self.assertEqual(r.payload[key],left[key])
+        self.assertEqual(load_snapshot(self.ref),self.base)
+        with self.assertRaises(ValueError):
+            verify_frozen({**frozen,"spot":3.5})
+
+    def test_invalid_submissions(self):
+        for cfg in ({"scenario":"S01"},{"scenario":"S09"},{"scenario":"S02","strength":"high"},
+                    {"scenario":"S04"},{"strength":"strong"},{"portfolio":"P09"},{"source":"real"},
+                    {"quantities":[1,2]}, {**LEFT,"quantities":[True]*6},{**LEFT,"quantities":[0]*6},
+                    {**LEFT,"quantities":[1]*5},{**LEFT,"quantities":[-20000]*6},
+                    {**LEFT,"percentile":1}, {**LEFT,"base_data_id":self.ref}):
+            with self.subTest(cfg=cfg):
+                self.assertEqual(self.http.post("/api/tasks",json={**self.body,"workbench":cfg}).status_code,422)
+                self.assertEqual(self.http.post("/api/desk/preview",json={"data_id":self.ref, **cfg}).status_code,422)
+        self.assertEqual(self.http.post("/api/tasks",json={**self.body,"data_id":self.mock_id}).status_code,422)
+
+tests/test_m08_routes.py SHA256 252f31e09851cdeeecd08992f879b1d39090f157d6d691ea2575e611ad607d92
+L103–122
+    def test_regression_88_and_independent_expected_perturbation(self):
+        baseline = self.post("regression", {})
+        self.assertEqual([baseline[k] for k in ("total", "passed", "failed", "false_positives", "false_negatives")],
+                         [88, 88, 0, 0, 0])
+        self.assertEqual({r["actual"]["level"] for r in baseline["rows"]}, {0, 1, 2, 3, None})
+        self.assertEqual(len({(r["scenario"], r["strength"], r["portfolio"]) for r in baseline["rows"]}), 88)
+        self.assertEqual(sum(r["degraded"] for r in baseline["rows"]), 8)
+        changed = sim_regression.reference()
+        changed["markets"]["S01"]["level"] = 1
+        changed["markets"]["S02-strong"]["pnl_yuan"][1] = 0
+        with patch.object(sim_regression, "reference", return_value=changed):
+            failed = self.post("regression", {})
+        self.assertEqual([r["actual"] for r in failed["rows"]], [r["actual"] for r in baseline["rows"]])
+        self.assertEqual((failed["failed"], failed["false_negatives"], failed["false_positives"]), (9, 8, 1))
+        self.assertEqual(self.client.get("/api/tasks").json(), [])
+        self.worker.assert_not_called()
+
+    def test_degraded_archive_and_cross_snapshot_rejection(self):
+        body = {"scenario": "S09", "portfolio": "P01"}
+        preview = self.post("preview", body)
+
+riskapp/desk.py SHA256 f72a1b6400978cc1b961105d0def19c802e16b9a8df374c88c29ba26ec9907bd
+L19–78
+class Selection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    market: Literal["real", "simulated"] = "real"
+    portfolio: str | None = Field(default=None, pattern=r"^P0[1-8]$")
+    scenario: str | None = Field(default=None, pattern=r"^S0[1-8]$")
+    strength: Literal["standard", "light", "medium", "strong"] = "standard"
+    quantities: list[Annotated[int, Field(ge=-10000, le=10000)]] | None = Field(
+        default=None, min_length=1, max_length=12)
+
+    @model_validator(mode="after")
+    def validate_selection(self):
+        from riskapp.desk_sim import strengths
+        from riskapp.sim_positions import _PRESETS, _validate_quantities
+        if self.market == "real":
+            if self.scenario is not None or self.strength != "standard":
+                raise ValueError("真实交易日不能同时选择模拟场景或强度。")
+        elif self.scenario is None or self.strength not in strengths(self.scenario):
+            raise ValueError("请指定独立模拟场景与对应强度。")
+        if self.quantities is not None:
+            if not self.portfolio:
+                raise ValueError("调整张数前须选择模拟组合。")
+            _validate_quantities(self.quantities, len(_PRESETS[self.portfolio][2]))
+        return self
+
+    def normalize(self, base_data_id):
+        if self.market != "real" or self.scenario is not None:
+            raise ValueError("请选择真实交易日或独立模拟市场。")
+        return {**self.model_dump(include={"portfolio", "scenario", "strength", "quantities"}),
+                "base_data_id": base_data_id, "version": VERSION}
+
+
+def base_and_history(base):
+    if (base["source"] != "real" or "workbench" in base or "simulation" in base
+            or not FIRST <= base["as_of"] <= LAST):
+        raise ValueError("请使用研究区间内的原始真实交易日。")
+    refs = real_refs()
+    if refs.get(base["as_of"]) != base["data_id"]:
+        raise ValueError("当日行情已更新，请刷新后重选交易日。")
+    slots = history_slots(base, {d for d in refs if d < base["as_of"]})
+    return tuple(refs[d] for d in slots if d in refs)
+
+
+def freeze(base, selection: Selection):
+    """先锁定行情与此前输入，再生成独立引用。该引用不写入行情索引。"""
+    refs = base_and_history(base)
+    choice = selection.normalize(base["data_id"])
+    frozen = {k: v for k, v in base.items() if k != "data_id"}
+    frozen.update(workbench=choice, history_ids=list(refs))
+    return save_snapshot(frozen), choice
+
+
+def verify_frozen(frozen):
+    choice = frozen["workbench"]
+    original = load_snapshot(choice["base_data_id"])
+    payload = {k: v for k, v in frozen.items() if k not in {"workbench", "history_ids", "data_id"}}
+    if (choice.get("version") != VERSION or original["source"] != "real" or "workbench" in original
+            or {**payload, "data_id": choice["base_data_id"]} != original):
+        raise ValueError("工作台输入与真实市场原始快照不一致。")
+    return original
+
+
+riskapp/desk_api.py SHA256 671415a65e5860e428e3c5ae07ce7e36aa7a7cf13511590c4a124d606e8aa1e5
+L17–42
+class PreviewInput(Selection):
+    data_id: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+@router.get("/catalog")
+def options():
+    from riskapp.desk_sim import catalog
+    return catalog()
+
+
+@router.post("/preview", dependencies=[Depends(require_local_action)])
+def preview_day(body: PreviewInput):
+    try:
+        if body.market == "simulated":
+            from riskapp.desk_sim import preview_simulation
+            if body.data_id is not None:
+                raise ValueError("独立模拟市场不得指定交易日快照。")
+            return preview_simulation(body)
+        if body.data_id is None:
+            raise ValueError("请选择真实交易日。")
+        return preview(load_snapshot(body.data_id), body)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    except (OSError, KeyError):
+        raise HTTPException(503, "行情、模拟模板或历史基线不完整，请核对本地数据。") from None
+
+
+riskapp/web_tasks.py SHA256 8041ecad6f9a2ac74663d56ae1af8ef2f6d73dfb8c444e2270cf65fd0c230711
+L28–39
+class TaskInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    data_id: str | None = Field(default=None, min_length=1, max_length=200)
+    provider: Literal["deepseek", "kimi", "gpt"]
+    # 兼容原综合分析请求，网页任务始终保留全部指标。
+    mode: Literal["comprehensive"] = "comprehensive"
+    model: str | None = Field(default=None, min_length=1, max_length=128)
+    reasoning_effort: str | None = Field(default=None, min_length=1, max_length=24)
+    goal: str = Field(default="", max_length=2000)
+    workbench: Selection | None = None
+
+L104–153
+@router.post("/tasks", status_code=202)
+async def create_task(body: TaskInput, request: Request):
+    require_local_action(request)
+    simulated = body.workbench is not None and body.workbench.market == "simulated"
+    if simulated == (body.data_id is not None):
+        raise HTTPException(422, "请在交易日和独立模拟场景中选择一种行情来源。")
+    if not provider_status(body.provider)["configured"]:
+        raise HTTPException(503, f"{body.provider} 尚未配置 API Key，请选择已配置的模型。")
+    try:
+        choice = resolve_selection(body.provider, body.model, body.reasoning_effort)
+    except ModelAccessError as exc:
+        raise HTTPException(422, str(exc)) from None
+    if simulated:
+        try:
+            ref, snap = await asyncio.to_thread(freeze_simulation, body.workbench)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (OSError, KeyError):
+            raise HTTPException(503, "无法生成独立模拟场景，请检查本机模拟样本。") from None
+    else:
+        ref = body.data_id
+        try:
+            snap = await asyncio.to_thread(load_snapshot, ref)
+        except (FileNotFoundError, ValueError):
+            raise HTTPException(404, "找不到对应的数据快照") from None
+        if not FIRST <= snap["as_of"] <= LAST:
+            raise HTTPException(422, "预热数据不能用作网页研究日期")
+        if "workbench" in snap or snap.get("simulation", {}).get("version") == SIM_VERSION:
+            raise HTTPException(422, "已冻结的分析输入仅供回放，请重新选择市场。")
+    trace_id = "web-" + uuid4().hex
+    inputs = {"as_of": snap["as_of"], "source": snap["source"], "data_id": ref,
+              "mode": body.mode, "goal": body.goal, "model": choice["model"],
+              "reasoning_effort": choice["reasoning_effort"]}
+    store = request.app.state.traces
+    if body.workbench is not None and not simulated:
+        try:
+            inputs["data_id"], inputs["workbench"] = await asyncio.to_thread(freeze, snap, body.workbench)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (OSError, KeyError):
+            raise HTTPException(503, "锁定交易日与模拟输入失败，请核对本地行情。") from None
+    # 仅从已校验的不可变快照识别模拟测试，浏览器不提供分级、预算或计算结果。
+    if snap.get("simulation") and snap["source"] == "simulated":
+        inputs["simulation"] = snap["simulation"]
+    store.queue_task(trace_id, dict(inputs, provider=body.provider), body.provider)
+    worker = asyncio.create_task(run_submitted(store, trace_id, inputs, body.provider))
+    workers = request.app.state.workers
+    workers.add(worker)
+    worker.add_done_callback(workers.discard)
+    return {"trace_id": trace_id}
+
+riskapp/desk_sim.py SHA256 fdff1f858a4a9cb79c5c477832524e9859e605843cf632786c8f9856a9c93845
+L1–129
+"""独立模拟市场。仅依赖固定模拟曲面和模拟历史，不接收日期或真实行情。"""
+from copy import deepcopy
+from datetime import date
+from functools import lru_cache
+from threading import Lock
+
+from riskapp import quant, sim_market, sim_positions
+from riskapp.market import load_snapshot, save_snapshot
+from riskapp.risk_archive import data_root
+from riskapp.scenarios import simulated_day
+
+VERSION = "SIM-DESK-V2"
+_preparing = Lock()
+_LEVELS = {"light": "轻度", "medium": "中度", "strong": "重度"}
+# 每组为 IV 百分点。两翼使用与原确定性左翼回归相同的幅度，其他场景保留原重度输入。
+_WING = tuple(100 * x for x in sim_market.LEFT_SHOCK.values())
+_NEAR = (2, 8, 16)
+_SCENES = {
+    "S01": ("正常市场", "使用固定常态曲面", ()),
+    "S02": ("左翼异常抬升", "30 天虚值认沽 IV 抬升", _WING),
+    "S03": ("右翼异常抬升", "30 天虚值认购 IV 抬升", _WING),
+    "S04": ("期限结构异常", "14 天和 30 天 IV 抬升", _NEAR),
+    "S05": ("局部曲率异常", "60 天平值认购 IV 抬升", (2, 8, 18)),
+    "S06": ("Greeks 截面集中", "仅保留 30 天平值合约的原始敏感度，其他合约 Gamma 缩至 12%、Vega 缩至 45%，IV 不变", ()),
+    "S07": ("全曲面抬升", "所有期限和行权价的 IV 抬升", (1, 3, 6)),
+    "S08": ("复合异常", "近端与 30 天左翼冲击在重合区域累加", _NEAR),
+}
+
+
+def strengths(sid):
+    points = _SCENES[sid][2]
+    if not points:
+        return {"standard": "常态" if sid == "S01" else "固定敏感度情景"}
+    if sid == "S08":
+        return {s: f"{label} · 近端 +{near}、左翼另 +{wing:g} 个百分点"
+                for (s, label), near, wing in zip(_LEVELS.items(), points, _WING, strict=True)}
+    return {s: f"{label} · +{iv:g} 个百分点" for (s, label), iv in zip(_LEVELS.items(), points, strict=True)}
+
+
+def catalog():
+    books = [{**p, "quantities": [leg[3] for leg in sim_positions._PRESETS[p["id"]][2]]}
+             for p in sim_positions.catalog()]
+    scenarios = [{"id": sid, "name": name, "description": description,
+                  "strengths": list(strengths(sid)), "strength_labels": strengths(sid)}
+                 for sid, (name, description, _) in _SCENES.items()]
+    return {"portfolios": books, "scenarios": scenarios}
+
+
+def _make(selection):
+    sid, strength, pid = selection.scenario, selection.strength, selection.portfolio
+    if selection.market != "simulated" or sid not in _SCENES or strength not in strengths(sid):
+        raise ValueError("模拟输入与场景配置不符。")
+    name, description, points = _SCENES[sid]
+    index = list(_LEVELS).index(strength) if points else None
+    bump = points[index] / 100 if points else 0.
+    doc = simulated_day(sim_market.AS_OF, .61 * 70, "concentrated" if sid == "S06" else "normal")
+    affected = 0
+    for r in doc["rows"]:
+        days = (date.fromisoformat(r["expiry"]) - sim_market.AS_OF).days
+        atm = r["strike"] == doc["spot"]
+        left = days == 30 and r["side"] == "P" and r["strike"] < doc["spot"]
+        right = days == 30 and r["side"] == "C" and r["strike"] > doc["spot"]
+        r["base_iv"] = r["iv"]
+        if ((sid == "S02" and left) or (sid == "S03" and right)
+                or (sid in {"S04", "S08"} and days <= 30)
+                or (sid == "S05" and days == 60 and atm and r["side"] == "C") or sid == "S07"):
+            r["iv"] += bump
+        if sid == "S08" and left:
+            r["iv"] += _WING[index] / 100
+        r["iv_raw"] = r["iv"]
+        r["iv_shock"] = r["iv"] - r["base_iv"]
+        if r["iv_shock"] or (sid == "S06" and not (days == 30 and atm)):
+            affected += 1
+    doc["units"].update(base_iv="模拟常态 IV 小数", iv_shock="相对常态的模拟 IV 变化量（小数）")
+    doc["positions"] = sim_positions.build_positions(doc, pid, selection.quantities) if pid else []
+    portfolio_name = sim_positions._PRESETS[pid][0] if pid else "未导入持仓"
+    label = f"【模拟市场】{sid} {name}" + (" · " + _LEVELS[strength] if points else "")
+    if pid:
+        label += f" · 【模拟持仓】{pid} {portfolio_name}" + ("（已调整）" if selection.quantities else "")
+    sim = {"source": "simulated", "scenario": sid, "scenario_name": name, "description": description,
+           "strength": strength, "strength_label": strengths(sid)[strength], "affected_count": affected,
+           "portfolio": pid, "portfolio_name": portfolio_name, "quantities": selection.quantities,
+           "custom": selection.quantities is not None, "label": label, "version": VERSION, "degraded": False}
+    doc.update(label=label, scenario=sid, provider="【模拟市场】50ETF 确定性教学行情", simulation=sim)
+    return doc
+
+
+def _refs_key():
+    root = data_root().resolve()
+    manifest = root / "scenarios_v4.json"
+    return root, manifest.stat().st_mtime_ns if manifest.is_file() else None
+
+
+def freeze_simulation(selection):
+    doc = _make(selection)
+    doc["history_ids"] = list(sim_market._history_ids(*_refs_key()))
+    return save_snapshot(doc), doc
+
+
+def check_history(history):
+    if (len(history) != quant.HISTORY_DAYS or len({s["as_of"] for s in history}) != len(history)
+            or any(s["source"] != "simulated" or s["underlying"] != "510050"
+                   or s["as_of"] >= sim_market.AS_OF.isoformat() or "simulation" in s for s in history)):
+        raise ValueError("独立模拟市场必须使用完整的同源教学基线。")
+    dates = [s["as_of"] for s in history]
+    if dates != quant.history_slots({"as_of": sim_market.AS_OF.isoformat(), "source": "simulated"}, dates):
+        raise ValueError("模拟历史日期不连续。")
+
+
+@lru_cache(maxsize=1)
+def _history(root, mtime):
+    # 无固定清单时直接在内存生成确定性教学历史，试算不落盘。
+    history = (list(sim_market.generated_history()) if mtime is None else
+               [load_snapshot(ref) for ref in sim_market._history_ids(root, mtime)])
+    check_history(history)
+    return quant._prepare_baseline({"as_of": sim_market.AS_OF.isoformat(), "source": "simulated",
+                                    "underlying": "510050"}, history)
+
+
+def preview_simulation(selection):
+    doc = _make(selection)
+    with _preparing:
+        days, events = _history(*_refs_key())
+    risk = quant._assess_current(doc, days, events, "comprehensive", False)
+    risk.pop("_history_events")
+    # RR25 的前一日插值列表属于缓存，不应暴露为可变引用。
+    return {"snapshot": doc, "risk": deepcopy(risk), "case": {
+        "status": "not_requested", "matches": [], "preview": True,
+        "reason": "独立模拟市场不自动检索历史事件。主动浏览的真实案例仅供参考。"}}
+
+riskapp/desk_quant.py SHA256 0e95fa8d85259cdf032cf580371512de0888b64397a5d9d03edcef2ca7a84097
+L461–492
+def prepare(snapshot, history):
+    """只缓存原日与此前历史。预览切换组合或情景时，不重复计算 650 天。"""
+    _validate_base(snapshot)
+    days, events = quant._prepare_baseline(snapshot, history)
+    market = quant._assess_current({**snapshot, "positions": []}, days, events, "comprehensive", False)
+    # 仅用紧邻交易日同一份标准合约的观测，禁止沿用前日模板的另一份合约。
+    prior = next((h for h in history if days and h.get("data_id") and h["data_id"] == days[-1]["data_id"]
+                  and h["source"] == "real" and h["as_of"] == days[-1]["as_of"]
+                  and quant._consecutive(days[-1], {"previous_trading_day": snapshot.get("previous_trading_day"),
+                                                    "source": "real", "as_of": snapshot["as_of"]})), None)
+    previous = {(r["contract_id"], r["side"], r["expiry"], r["strike"]): (prior["as_of"], r["iv"])
+                for r in (prior["rows"] if prior else []) if r.get("version") == "M" and _positive(r.get("iv"))}
+    return {"digest": sha256(canonical(snapshot)).hexdigest(), "market": market, "previous": previous,
+            "days": days[-quant.WINDOW:], "events": events[-quant.WINDOW:]}
+
+
+def evaluate(snapshot, history, choice, *, prepared=None):
+    _validate(snapshot, choice)
+    if prepared is None:
+        prepared = prepare(snapshot, history)
+    elif prepared["digest"] != sha256(canonical(snapshot)).hexdigest():
+        raise ValueError("缓存与当前真实快照不符")
+    market = deepcopy(prepared["market"])
+    months = _months(snapshot)
+    scenario = _scenario(snapshot, months, choice["scenario"], choice["strength"],
+                         prepared["days"], prepared["events"], market)
+    market.update(workbench=deepcopy(choice), scenario=scenario,
+                  portfolio=_portfolio(snapshot, choice, months, market, scenario))
+    for leg in market["portfolio"]["positions"]:
+        key = (leg["contract_id"], leg["side"], leg["expiry"], leg["strike"])
+        leg["previous_day"], leg["previous_iv"] = prepared["previous"].get(key, (None, None))
+    return market
+
+riskapp/sim_market.py SHA256 41d5dca688e01b1c83650cff98a7dac5e267a2f24b71a61fa89398e0231ea3ad
+L10–18
+
+
+AS_OF = date(2026, 11, 13)
+# 窄幅扰动用于检验轻微偏斜变化，尾部扰动沿用既有左翼压力样本。
+# 固定的是输入幅度，运行时不读取预期等级，也不按结果反调。
+LEFT_SHOCK = {"light": .00265, "medium": .00278, "strong": .12}
+_SCENARIOS = {
+    "S01": ("正常市场", "使用常态对照曲面，不施加额外冲击。"),
+    "S02": ("左翼异常抬升", "30 天虚值认沽 IV 抬升，观察认沽翼偏斜与局部曲率。"),
+L35–62
+@lru_cache(maxsize=4)
+def _history_ids(root, manifest_mtime):
+    """优先复用 v4 常态样本的不可变历史引用，独立部署时只生成模拟历史。"""
+    if manifest_mtime is not None:
+        manifest = json.loads((root / "scenarios_v4.json").read_bytes())
+        normal = load_snapshot(manifest["normal"])
+        refs = normal["history_ids"]
+        if (normal["source"] != "simulated" or normal["as_of"] != AS_OF.isoformat()
+                or len(refs) != HISTORY_DAYS or len(set(refs)) != HISTORY_DAYS
+                or any(not ref.startswith("mkt-simulated-") for ref in refs)):
+            raise ValueError("模拟基线引用异常，请核对 v4 常态样本")
+        return tuple(refs)
+    return tuple(save_snapshot(s) for s in generated_history())
+
+
+def generated_history():
+    """与原 scenarios.prepare_scenarios 的模拟工作日和相位保持一致，不写旧清单。"""
+    days = []
+    day = AS_OF
+    while len(days) < HISTORY_DAYS:
+        day -= timedelta(days=1)
+        if day.weekday() < 5:
+            days.append(day)
+    events = {41: "left", 42: "left", 52: "term", 56: "left"}
+    for phase, d in enumerate(reversed(days), start=70 - HISTORY_DAYS):
+        yield simulated_day(d, .61 * phase, events.get(phase, "baseline"))
+
+
+
+riskapp/sim_positions.py SHA256 78f6c33f43c128b5965d3832129e6369ee030ccb08801f8a03dc620f533e3683
+L70–119
+def _validate_quantities(quantities, count):
+    if (not isinstance(quantities, list) or len(quantities) != count
+            or any(type(q) is not int or abs(q) > MAX_QUANTITY for q in quantities)):
+        raise ValueError(f"模拟持仓须逐腿填写 {count} 个整数，绝对值不能超过 {MAX_QUANTITY} 张")
+    if not any(quantities):
+        raise ValueError("模拟持仓至少保留一笔非零张数")
+
+
+def _contracts(snapshot):
+    if snapshot.get("source") != "simulated":
+        raise ValueError("模拟持仓只接受模拟市场快照")
+    today = date.fromisoformat(snapshot["as_of"])
+    lookup = {}
+    for row in snapshot["rows"]:
+        cid = row.get("contract_id")
+        if not cid or cid in lookup:
+            raise ValueError("模拟合约编号缺失或重复")
+        lookup[cid] = (row, _expiry_days(row.get("expiry"), today))
+    return lookup
+
+
+def _shock(row):
+    # 不信任持仓端预设的冲击，使用同一合约正常和当前 IV 计算。
+    if _positive(row.get("iv")) and _positive(row.get("base_iv")):
+        return row["iv"] - row["base_iv"]
+    return None
+
+
+def build_positions(snapshot: dict, portfolio: str, quantities: list[int] | None = None) -> list[dict]:
+    if not isinstance(portfolio, str) or portfolio not in _PRESETS:
+        raise ValueError("未知的模拟持仓组合")
+    legs = _PRESETS[portfolio][2]
+    if quantities is None:
+        quantities = [leg[3] for leg in legs]
+    _validate_quantities(quantities, len(legs))
+    quotes = {}
+    for row, days in _contracts(snapshot).values():
+        key = (days, row["side"], row["strike"])
+        if key in quotes:
+            raise ValueError("同一模拟期限、方向、行权价匹配多份合约")
+        quotes[key] = row
+    positions = []
+    for (days, side, strike, _), qty in zip(legs, quantities):
+        row = quotes.get((days, side, strike))
+        if not row:
+            raise ValueError(f"模拟行情中缺少 {days} 天 {side} 行权价 {strike} 的合约")
+        positions.append({"contract_id": row["contract_id"], "quantity": qty, "iv_shock": _shock(row)})
+    return positions
+
+
+L143–224
+def _budget(pnl):
+    if pnl is None:
+        return {"status": "unavailable", "loss": None, "usage": None,
+                "reasons": ["部分持仓的情景损益缺少计算依据，无法判断模拟预算使用情况。"]}
+    # 教学风控按净损失取到分后比较，保留逐腿原始精度，避免临界值的浮点误差。
+    loss = float(Decimal(str(max(0.0, -pnl))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    usage = loss / BUDGET
+    if usage >= 1:
+        status, reason = "breach", "达到或超过模拟损失预算（100%）"
+    elif usage >= NOTICE_AT:
+        status, reason = "notice", f"进入模拟预算预警区间（{NOTICE_AT:.0%} 至不足 100%）"
+    else:
+        status, reason = "normal", f"低于模拟预算提示线（{NOTICE_AT:.0%}）"
+    return {"status": status, "loss": loss, "usage": usage,
+            "reasons": [f"模拟净损失 {loss:,.2f} 元，预算使用率 {usage:.5%}，{reason}。"]}
+
+
+def evaluate_positions(snapshot: dict) -> dict:
+    """按模拟局部 ΔIV 聚合一阶 Vega 损益。各列独立对待缺失，零张合约不参与汇总。"""
+    quotes = _contracts(snapshot)
+    holdings = snapshot["positions"]
+    sim = snapshot.get("simulation") or {}
+    desk = sim.get("version") == "SIM-DESK-V2"
+    if desk and not sim.get("portfolio") and not holdings:
+        return {"source": "simulated", "market_source": "simulated", "id": None, "name": "未导入持仓",
+                "positions": [], "active_count": 0, "mapped_count": 0, "buckets": [], "main_contributors": [],
+                "status": "未导入持仓", "assumption": "未导入模拟持仓，不评估损益和限额。",
+                "gamma": None, "vega": None, "delta": None, "scenario_pnl": None,
+                "degraded": False, "limitation": None, "reasons": []}
+    _validate_quantities([p["quantity"] for p in holdings], len(holdings))
+    if len({p["contract_id"] for p in holdings}) != len(holdings):
+        raise ValueError("模拟持仓含重复合约")
+    step = snapshot.get("vega_iv_step")
+    if not _positive(step) or step != {"per_iv_decimal": 1.0, "per_iv_point": .01}.get(snapshot.get("vega_unit")):
+        step = None
+    spot = snapshot.get("spot")
+    lines, issues = [], []
+    for leg in holdings:
+        cid, qty = leg["contract_id"], leg["quantity"]
+        if cid not in quotes:
+            raise ValueError("找不到模拟持仓对应合约")
+        row, days = quotes[cid]
+        strike = row.get("strike")
+        multiplier = row.get("multiplier")
+        valid_region = days is not None and days > 0 and _positive(spot) and _positive(strike)
+        bucket = _region(days, strike, spot) if valid_region else "区域不可用"
+        shock = _shock(row)
+        size = qty * multiplier if _positive(multiplier) else None
+        gamma = size * row["gamma"] if size is not None and _number(row.get("gamma")) else None
+        vega = size * row["vega"] if size is not None and _number(row.get("vega")) else None
+        pnl = vega * shock / step if vega is not None and shock is not None and step else None
+        if qty:
+            missing = [name for name, valid in (
+                ("分桶依据", valid_region), ("乘数", size is not None), ("Gamma", _number(row.get("gamma"))),
+                ("Vega", _number(row.get("vega"))), ("当前或基准 IV", shock is not None)) if not valid]
+            if missing:
+                issues.append(f"{cid} 缺少有效的{'、'.join(missing)}")
+        lines.append({"contract_id": cid, "quantity": qty, "multiplier": multiplier,
+                      "expiry": row.get("expiry"), "side": row["side"], "days": days, "strike": strike,
+                      "bucket": bucket, "base_iv": row.get("base_iv"), "iv": row.get("iv"),
+                      "iv_shock": shock, "gamma": gamma, "vega": vega, "scenario_pnl": pnl})
+        if desk:
+            lines[-1]["delta"] = size * row["delta"] if size is not None and _number(row.get("delta")) else None
+            if qty and lines[-1]["delta"] is None:
+                issues.append(f"{cid} 缺少有效的 Delta")
+    if step is None:
+        issues.append("缺少或无法核对 Vega 单位与 IV 步长")
+    active = [line for line in lines if line["quantity"]]
+    totals = {k: _complete_sum(active, k) for k in ("gamma", "vega", "scenario_pnl")}
+    if desk:
+        totals.update(id=sim["portfolio"], name=sim["portfolio_name"], active_count=len(active),
+                      mapped_count=len(active), delta=_complete_sum(active, "delta"))
+    contributors = sorted((p for p in active if p["scenario_pnl"]),
+                          key=lambda p: (-abs(p["scenario_pnl"]), p["contract_id"]))
+    return {"source": "simulated", "market_source": snapshot["source"], "positions": lines,
+            **totals, "vega_iv_step": step, "buckets": _buckets(active),
+            "main_contributors": [p["contract_id"] for p in contributors[:3]],
+            "degraded": bool(issues), "limitation": "；".join(issues) if issues else None,
+            "policy_id": POLICY_ID, "capital": CAPITAL, "budget_rate": BUDGET_RATE,
+            "budget": BUDGET, "notice_at": NOTICE_AT, **_budget(totals["scenario_pnl"]),
+            "assumption": "【模拟持仓】按各合约当前 IV 减正常 IV 估算一阶 Vega 损益。"
+                          "Gamma 单列，未计标的价格、时间及高阶效应。教学预算仅用于本次模拟。"}
+
+riskapp/business_tools.py SHA256 01da10a7bd15e0aec17479cabef7f1c09cbfddb7f3149306671a98156cec5d6a
+L29–134
+def history_for(snapshot: dict):
+    """优先使用模拟场景指定的基线；真实历史在本次评估时固定为输入引用。"""
+    from riskapp.quant import history_slots
+    if snapshot["source"] == "simulated" or "workbench" in snapshot:
+        refs = snapshot.get("history_ids", [])
+    else:
+        by_day = {s["as_of"]: s["data_id"] for s in list_snapshots(source="real") if s["as_of"] < snapshot["as_of"]}
+        refs = [by_day[day] for day in history_slots(snapshot, by_day) if day in by_day]
+    result = [load_snapshot(ref) for ref in refs]
+    if snapshot.get("simulation", {}).get("version") == SIM_VERSION:
+        check_history(result)
+    if any(s["source"] != snapshot["source"] or s["as_of"] >= snapshot["as_of"] for s in result):
+        raise GatewayError("基线包含分析日之后、当日或来源不一致的数据")
+    if len({s["as_of"] for s in result}) != len(result):
+        raise GatewayError("单个基线含重复交易日")
+    return result
+
+
+def assess_market(request):
+    from riskapp.quant import assess, history_slots
+
+    if set(request.arguments) - {"mode"} or request.arguments.get("mode", "comprehensive") not in {
+        "comprehensive","surface","portfolio","report"}:
+        raise GatewayError("Risk 分析模式无效")
+    if not request.data_id:
+        raise GatewayError("Risk 缺少本次任务的快照引用")
+    snap = load_snapshot(request.data_id)
+    if snap["as_of"] != request.as_of.isoformat() or snap["source"] != request.source:
+        raise GatewayError("Risk 快照与请求不一致")
+    history = history_for(snap)
+    if "workbench" in snap:
+        from riskapp.desk import evaluate, verify_frozen
+        if request.arguments.get("mode", "comprehensive") != "comprehensive":
+            raise GatewayError("工作台评估必须覆盖全部指标。")
+        risk = evaluate(verify_frozen(snap), snap["workbench"], history)
+    else:
+        risk = assess(snap, history, mode=request.arguments.get("mode","comprehensive"))
+    events = risk.pop("_history_events", [])
+    if "simulation" in risk and risk["simulation"].get("version") != SIM_VERSION:
+        from riskapp.sim_regression import compare, reference
+        sim = risk["simulation"]
+        sim["degraded"] = sim["degraded"] or risk["portfolio"]["degraded"]
+        sim["check"] = None if sim["custom"] else compare(snap, risk, reference())
+    grade = risk["alert_level"]
+    summary = f"市场预警等级为 {grade} 级。" if grade is not None else "关键指标或历史基线不足，正式等级留空。"
+    if "simulation" in risk:
+        summary = risk["simulation"]["label"] + " · " + summary
+    if "workbench" in risk:
+        summary = "真实" + summary
+        if scene := risk.get("scenario"):
+            label = "不可评级" if scene["alert_level"] is None else f'{scene["alert_level"]} 级'
+            summary += f'【模拟叠加】{scene["name"]}情景为{label}。'
+        if risk["workbench"]["portfolio"]:
+            summary += f'【模拟持仓】{risk["portfolio"]["name"]}，{risk["portfolio"]["status"]}。'
+    record = {**risk, "summary": summary, "trace_id": request.trace_id, "data_id": request.data_id,
+              "as_of": snap["as_of"], "source": snap["source"], "provider": snap["provider"]}
+    by_day = {s["as_of"]: s["data_id"] for s in history}
+    days = history_slots(snap, by_day)
+    ref = store_assessment({**record, "history_ids": [by_day.get(day) for day in days],
+                            "history_days": days, "history_events": events})
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary=summary, alert_level=grade,
+                         quality_flags=risk["quality_flags"], payload={**record, "evidence_ref":ref})
+
+
+def search_cases(request):
+    record = assessment_for(request, request.arguments["risk"])
+    if record.get("simulation", {}).get("version") == SIM_VERSION:
+        raise GatewayError("独立模拟市场不执行自动案例检索。")
+    matches = similar_cases(record, record["history_events"], record["history_days"])
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary=f"匹配历史事件 {len(matches)} 个。",
+                         payload={"matches": matches})
+
+
+def save_report(request):
+    supplied = request.arguments
+    record = assessment_for(request, supplied["risk"])
+    case = supplied.get("case")
+    if not isinstance(case, dict):
+        raise GatewayError("归档缺少案例检索状态")
+    status = case.get("status")
+    if record.get("simulation", {}).get("version") == SIM_VERSION and status != "not_requested":
+        raise GatewayError("独立模拟报告禁止引用自动匹配的历史案例。")
+    matches = case.get("matches", [])
+    grade = record["alert_level"]
+    if status in ("matched", "no_match"):
+        expected = similar_cases(record, record["history_events"], record["history_days"])
+        if not grade or status != ("matched" if expected else "no_match") or case.get("matches") != expected:
+            raise GatewayError("归档的案例与可核对的事件不一致")
+    else:
+        # 单独请求报告时跳过 Case。综合分析则根据量化等级跳过，或记录实际服务故障。
+        skipped = "unevaluable" if grade is None else "no_alert" if grade == 0 else "unavailable"
+        if status not in ("not_requested", skipped) or matches != []:
+            raise GatewayError("归档的案例状态与正式预警等级或案例列表不一致")
+    result = {k:v for k,v in record.items() if k not in {"history_days","history_events","history_ids"}}
+    result.update(case=case, narrative=supplied["narrative"], model=supplied["model"],
+                  evidence_ref=supplied["risk"]["evidence_ref"])
+    if "analysis" in supplied:
+        result["analysis"] = dict(supplied["analysis"])
+        if "reading" in result["analysis"]:
+            result["reading"] = result["analysis"].pop("reading")
+    path = archive_report(result)
+    return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
+                         source=request.source, data_id=request.data_id, summary="已归档中文风险报告。",
+                         alert_level=result["alert_level"], payload={"report":result, "report_path":path})
+
+riskapp/market.py SHA256 00751cb5f191711af52cd4700eeaa5f71e1ec8b283bc68c9c23b2fc8b584855f
+L71–108
+def save_snapshot(document: dict) -> str:
+    """将业务数据写入 var/market。相同数据生成相同引用。"""
+    source = document["source"]
+    as_of = date.fromisoformat(document["as_of"])
+    if source not in {"real", "simulated"} or document["underlying"] != "510050":
+        raise ValueError("快照来源或标的不符合 50ETF 数据约定")
+    if not isinstance(document["rows"], list) or not document["rows"] or "data_id" in document:
+        raise ValueError("快照需要非空合约记录，引用由存储层生成")
+    for field in ("units", "quality", "provider"):
+        if not document.get(field):
+            raise ValueError(f"快照缺少元信息 {field}")
+    raw = _bytes(document)
+    digest = hashlib.sha256(raw).hexdigest()
+    data_id = f"mkt-{source}-{as_of:%Y%m%d}-{digest}"
+    directory = _storage()
+    _write_once(directory / (data_id + ".json"), raw)
+    # 工作台输入只供当前任务、回放及证据下载，不得进入真实行情日期和滚动基线。
+    if "workbench" in document or document.get("simulation", {}).get("version") == "SIM-DESK-V2":
+        return data_id
+    info = {"data_id": data_id, "source": source, "as_of": as_of.isoformat(),
+            "underlying": "510050", "row_count": len(document["rows"]),
+            "provider": document["provider"], "stored_at": datetime.now(timezone.utc).isoformat()}
+    _write_once(directory / "index" / (data_id + ".json"), _bytes(info))
+    return data_id
+
+
+def load_snapshot(data_id: str) -> dict:
+    match = REF.fullmatch(data_id)
+    if match is None:
+        raise ValueError("无效的市场快照引用")
+    raw = (_storage() / (data_id + ".json")).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != match[3]:
+        raise ValueError("市场快照哈希不匹配")
+    snapshot = json.loads(raw)
+    if snapshot["source"] != match[1] or snapshot["as_of"].replace("-", "") != match[2]:
+        raise ValueError("快照标识与来源或日期不一致")
+    return {"data_id": data_id, **snapshot}
+
+
+riskapp/quant.py SHA256 843e9232d3ee4c964a3a27d8b93b08c00d23f60ccd80ffe2534bff39beac30bf
+L270–282
+def _consecutive(prior, current):
+    explicit = current["previous_trading_day"]
+    if explicit:
+        return prior["as_of"] == explicit
+    if current["source"] == "real":
+        available = available_calendar()
+        index = bisect_left(available, current["as_of"])
+        return (0 < index < len(available) and available[index] == current["as_of"]
+                and prior["as_of"] == available[index-1])
+    # 未提供交易日历时只接受无工作日缺口的相邻观测。
+    expected = date.fromisoformat(current["as_of"]) - timedelta(days=1)
+    while expected.weekday() >= 5:
+        expected -= timedelta(days=1)
+L462–490
+def _assess_current(snapshot, days, events, mode, include_observations):
+    report = _score(_day(snapshot), days[-WINDOW:], events[-WINDOW:])
+    if include_observations:
+        report["_baseline_events"] = events[-WINDOW:]
+    portfolio = _portfolio(snapshot)
+    if snapshot.get("simulation"):
+        sim = snapshot["simulation"]
+        # 汇总降级原因，持仓字段缺失不改变市场等级。
+        degraded = (bool(sim.get("degraded")) or bool(report["quality_flags"]) or report["alert_level"] is None
+                    or portfolio["degraded"] or portfolio["status"] == "unavailable")
+        report["simulation"] = {**sim, "degraded": degraded}
+    report.update(rule_version=RULE_VERSION, mode=mode, portfolio=portfolio,
+                  calibration={"window": WINDOW, "min_observations": MIN_OBS, "percentiles": list(LEVEL_CUTS),
+                               "iv_window": IV_WINDOW, "iv_min_observations": IV_MIN_OBS,
+                               "full_window_required": True, "rank_comparison": "<",
+                               "tenors_days": list(TENORS), "mad_scale": 1.4826,
+                               "concentration_bins": "≤45D / 46–90D / >90D，按 K/S 以 0.97、1.03 分桶",
+                               "concentration_basis": "未过期的标准 M 合约（含到期日）每份等权；分别按 |Gamma|、|Vega| 求桶占比，取两者峰值。这是合约敏感度分布，不代表市场实际持仓敞口。"},
+                  _history_events=events[-EVENT_DAYS:])
+    return report
+
+
+def assess(snapshot, history, *, mode="comprehensive", include_observations=False):
+    """只使用同标的、同来源、分析日前的截面。历史事件与分析日均按各自可见数据分级。"""
+    days, events = _prepare_baseline(snapshot, history)
+    return _assess_current(snapshot, days, events, mode, include_observations)
+
+
+def assess_batch(snapshots: list[dict], history: list[dict]) -> list[dict]:

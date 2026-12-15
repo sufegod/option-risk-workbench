@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "dc188d3f-aa56-4de9-9a15-dbfedf15e426",
+  "status": "SUCCESS",
+  "response": "总评：B1须整改；B2通过；B3待补证。\n\n一、B1：须整改\n依据：web_tasks/desk_api实现真模拟互斥；desk限S01–S08/合法强度/P01–P08/无持仓/调仓并禁as_of；单测证非法组合入队前422拒单；保留无workbench的M08通路并拒含workbench重提。\n阻断：Selection.strength默认\"standard\"，真实日仅判非该值，显式传该值仍放行并入冻结快照，违背真实日禁传强度。\n缺口：缺desk::preview源码，未测预览拒越界/模拟/冻结快照；缺旧回放源码（test_web_tasks仅见通过）及旧叠加scenario快照重提拒单用例。\n\n二、B2：通过\n依据：desk_sim实现S01–S08共20组并显式标【模拟市场】【模拟持仓】；check_history校500日同源基线；Decimal复算160组一阶Vega损益与预算全过，80组对M08基准一致，强度不强映等级；单测证持仓变化不改市场等级/特征，无持仓不报损益/预算；desk_quant及实测证真实日仅相邻有效交易日同标准合约可比时附previous_iv。\n\n三、B3：待补证\n依据：新来源SIM-DESK-V2；160次模拟预览不落盘、清单哈希不变；market跳过新模拟/workbench写索引，真模拟隔离；business_tools禁模拟查案例及归档非not_requested；M08单测21项含88组回归及扰动全过；测试用临时仓、线程替身并直调业务层。\n缺口：1)缺真实预览源码及只读断言；2)缺新模拟合法归档成功与非空matches拒单实测；3)手动浏览案例仅见通过名目，缺路由及用例源码。\n\n四、修复与复测\n必改（阻断）：strength默认改None，真实日须None、模拟日必传合法强度；补测真实日传该值返422。\n补测：补交上述源码及B1/B3缺口用例后重跑原两项复现命令。\n可选优化：张数未变不标“已调整”；无清单冻结避写基线入公共索引；新模拟评估限comprehensive；清理真实叠加残留分支。\n",
+  "usage": {
+    "input_tokens": 36771,
+    "output_tokens": 44551,
+    "thinking_tokens": 43972,
+    "cache_read_tokens": 0,
+    "total_tokens": 81322
+  },
+  "duration_seconds": 294.5161888,
+  "num_turns": 1,
+  "input_sha256": "1fcfb3d9beb7d6678cc69f270afec591a47f0e19264656ac6be22ba640626f23",
+  "received_at": "2026-12-14T09:15:49.622010+00:00"
+}

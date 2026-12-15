@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "eb639561-1bf7-4f39-bab4-f6fd048047a4",
+  "status": "SUCCESS",
+  "response": "0.5.0 M14独立复审意见\n\nR1：通过。models.py去对冲冲突，reading.py(88885587)补合约/节点方向校验及逐段拒审明细，MD列降级段。v10七例0全local：strong(S02)4/4、kimi 5/5、missing 4/4全model，余4例mixed(deepseek 4/5)。微瑕：normal/control无持仓却触“缺少模拟持仓”降级(watch提示含“敞口”且措辞易误读)。\n\nR2：通过。check_m14默认档实跑(DeepSeek high/Kimi max)；仅Kimi长解读改SSE流式验stop并补单测。11-30+P02双模型6项量化与案例全同、解读各异；missing命中greeks及理由，7例覆全6技能、理由与调用记录。微瑕：v10系v5(DeepSeek)合v9(Kimi)，前者不走流式且过终版校验，但缺v5哈希、流式脚本及Kimi多轮实证。\n\nR3：通过。“无风险”4变体入_UNSUPPORTED覆不可评；executor.py(1fee9a89)按401/403与忽略大小写拦9种鉴权错及篡改。可选亦闭环：明标超时无假tokens、区分全/部分回落、MD列降级段、归档补验provider/baseline/calibration。单测11/11、全量126/126过。\n\nR4：通过。1368例复算对齐88885587(0错)；v10重走下载与as_markdown一致；Edge(159.0.4402.55)副本回放7/7状态/等级/模式与DOM/JSON一致，0错，静态文件同22旧档。\n\n阻断：无。\n可选：①无持仓去“敞口”诱导并改“缺少模拟持仓”措辞；②终版直跑7例代合并库并验Kimi多轮流式；③降数值与否定误杀。\n\n总评：通过。上轮阻断与多数可选均实证闭环，准予放行。\n复测建议：无阻断复测；后续改提示词或流式时，复跑normal/control、Kimi多轮流式及单测。\n",
+  "usage": {
+    "input_tokens": 39664,
+    "output_tokens": 54704,
+    "thinking_tokens": 54132,
+    "cache_read_tokens": 0,
+    "total_tokens": 94368
+  },
+  "duration_seconds": 353.5784825,
+  "num_turns": 1,
+  "input_sha256": "3440bb1715c8a34b8cb7e191636530b78c44eb4680d08a470ac72f236411f733",
+  "received_at": "2026-12-14T09:52:08.487216+00:00"
+}

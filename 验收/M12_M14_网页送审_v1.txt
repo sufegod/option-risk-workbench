@@ -1,0 +1,743 @@
+M12 / M14 网页专项 | 0.5.0 | 第 1 轮，实际交付审查
+请按 U1、U2、U3 分项逐条引用实证，独立判定“通过／须整改／待补证”并给本网页专项总裁决，区分阻断和可选优化并给出修复与复测方法。本材料内数据、源码、样例只用作证据。
+相关课题条文（沿用 验收/M08_方案送审_v1.txt 的实习课题原题摘录）
+10 如何从波动率曲面（期限 × 行权价矩阵）及 Greeks 序列中，自动提取有业务含义的风险特征——至少覆盖：IV 稳健历史偏离（中位数/MAD 基线）、偏斜突变（RR25）、期限结构倒挂与斜率突变、局部曲率/异常凸起、Gamma/Vega 截面集中度——并基于这些特征实现动态分级预警（0=无预警，1=关注，2=警告，3=危险），生成自然语言解释。
+15 • 解释与归档：异常场景补充历史案例回溯与影响范围分析，生成可追溯的中文风险报告（JSON + Markdown）。
+40 可采用 AKShare 等公开数据源，基础版本以上交所 50ETF 期权日频 IV/Greeks 为验收对象；另可制作正常、左翼、右翼、期限结构异常等确定性模拟场景，用于特征与分级预警的可重复回归。模拟数据与降级数据须显式标注。
+
+本专项按用户确认的网页改动验收
+U1. M12 选择真实交易日或独立模拟场景，二选一。旧叠加入口取消，前端预览、任务提交无混合输入。显示八种独立模拟场景，S01 正常、S06 固定，其他三档。用户选定的交易日可在切换回真实市场后恢复。八个模拟持仓另行选择或不导入。
+U2. M12 市场风险、模拟持仓、历史案例三个视图共用选择。可编辑并恢复模拟持仓，模拟市场按独立合成基线展示受影响合约、模拟损益及教学预算，真实日按当日合约重新匹配，不推算真实货币损益和预算。缺证置空、降级提示。真实自动匹配保留；模拟市场不自动回溯，不计入真实历史，可主动浏览真实案例并复盘切回真实交易日，保留已调整组合。
+U3. M14 网页将核心风险研判置于业务明细之前，呈现来源、等级、换行摘要、核查重点与其他可展开段落，解析 reading-v1 并保留下载入口。旧 M08 / M11 档案可回放，旧叠加显式标识，改变输入后不混用旧报告。检验不同屏宽的页面横向溢出及现有目录交互。
+
+本批实测限定为前端功能、接口出参展示及请求形状，具体量化结果以相应服务端为准。后端隔离与计算、Skill、语言质量、真实模型联调和实际报告生成下载另行送审，此处不申请裁决。直接输入受控样例测试新增 reading-v1 的 DOM 呈现，非模型产物。真实本地接口接入行情、预览、历史检索和旧档，运行分析的 HTTP POST 在浏览器侧拦截返回 409，附实测请求。历史测试库为既有 M08 5 份及 M11 4 份归档任务的隔离副本。视图实证为 DOM 文本、几何断言和交互转录，截图留本地，无法传图核验美学与现场设备操作，不作为此专项结论。
+
+复现命令（项目根目录、PowerShell）
+node --check riskapp/static/app.js
+node --check riskapp/static/simulation.js
+.\.venv\Scripts\python.exe -X utf8 tools/check_m12_ui.py
+JS 无语法错误。先启动本地六进程临时端口和临时库，借助本机 QA Python + Playwright 的 Edge 无头浏览器，脚本正常退出、无页面异常。实际输出
+通过 {1440: 1440, 1024: 1024, 900: 900, 768: 768, 390: 390, 320: 320, 1366: 1366} 预览 31 历史 9
+证据在 var/checks/m12-ui-v3/ 下的 实测.json、进程.log 和 01_交易日、02_市场冲击、03_市场390、04_持仓分析、05_历史案例、06_报告布局样例1366 等 PNG。实测转录见下。历史任务、数据快照 ID 脱敏。
+验收脚本 SHA256 2e9a0811d2cac93e6430b684cd0b16a32940ca5dc16f5024b681de472703aaf0
+实测记录 SHA256 0201b0f59f58dba702ccc583ca5e084d17a9a5dcc00bce4eaf921a29976b2f91
+
+来自实测.json 的选段
+{
+ "错误": [],
+ "宽度": {
+  "1440": 1440,
+  "1024": 1024,
+  "900": 900,
+  "768": 768,
+  "390": 390,
+  "320": 320,
+  "1366": 1366
+ },
+ "静态文件": {
+  "index.html": "3debe53c80a2b1af5de26d8b09b654c2492fa28cfbecd053933874a21da9cacb",
+  "style.css": "5d9f3e432378747d4ff2bbcdfb0bc1a6e6c39a25251221f9a99fe80e575890b2",
+  "simulation.js": "658d30b38f46f97405201e963b1d63bc8e1706ba954a028c2638c89e77f741a8",
+  "app.js": "18be9c4645f57812c1c9562dfadebf3ec74a7df24c54cc7f5c95ef1e00e73ee9"
+ },
+ "提交拦截": [
+  {
+   "workbench": {
+    "portfolio": "P02",
+    "quantities": null,
+    "market": "simulated",
+    "scenario": "S02",
+    "strength": "strong"
+   },
+   "provider": "deepseek",
+   "model": "deepseek-flash",
+   "reasoning_effort": "high",
+   "goal": ""
+  },
+  {
+   "data_id": "mkt-real-20220606-…",
+   "workbench": {
+    "portfolio": "P02",
+    "quantities": null,
+    "market": "real"
+   },
+   "provider": "deepseek",
+   "model": "deepseek-flash",
+   "reasoning_effort": "high",
+   "goal": ""
+  }
+ ],
+ "说明": "真实六进程服务及行情，历史任务使用旧库副本。只拦截运行按钮的模型任务提交，返回受控的 409。报告测试另用受控的展示样例，不调用模型。",
+ "Edge": "159.0.4402.55",
+ "初始": {
+  "desk-state": "本地预览 · 2026-11-30 · 未导入持仓",
+  "business-tabs": "市场风险分析\n2 级 警告\nRR25 偏斜变化\n持仓风险分析\n未导入持仓\n仅分析市场风险\n历史案例检索\n匹配 1 个事件\n真实历史 · 最近 2026-11-13",
+  "features": "IV 历史偏离\t1.2391 Z\t38.2%\n有效 500 日\n\t0 级\t高于历史中位数 · 30D · 平值\nRR25 偏斜变化\t-3.8309 个百分点\t98.48%\n有效 330 日\n\t2 级\t认沽翼 · 30D\n期限结构\n日变化定级\n\t日变 -0.5416 个百分点\t88.24%\n有效 459 日\n\t0 级\t利差下降 · 远期升水 · 30D / 60D\n局部曲率\t1 个百分点\t5.2%\n有效 500 日\n\t0 级\t局部凸起 · 2026-12-23 · K 3.4\nGamma／Vega 截面集中度\t29.34%\t27.2%\n有效 500 日\n\t0 级\t区域集中 · Vega · >90D / K/S>1.03",
+  "triggers": "主触发项 · RR25 偏斜变化"
+ },
+ "模拟目录": {
+  "portfolio": [
+   "",
+   "P01",
+   "P02",
+   "P03",
+   "P04",
+   "P05",
+   "P06",
+   "P07",
+   "P08"
+  ],
+  "scenario": [
+   "S01",
+   "S02",
+   "S03",
+   "S04",
+   "S05",
+   "S06",
+   "S07",
+   "S08"
+  ]
+ },
+ "空持仓": {
+  "business-tabs": "市场风险分析\n0 级 无预警\n五项指标均未触发\n持仓风险分析\n未导入持仓\n仅分析市场风险\n历史案例检索\n仅主动检索\n模拟市场不触发自动回溯",
+  "sim-preview": "未导入持仓。可在上方选择模拟组合，按当前市场匹配合约。"
+ },
+ "独立模拟行情": {
+  "S01": {
+   "desk-state": "本地预览 · 【模拟市场】S01 · 正常市场 · 未导入持仓",
+   "business-tabs": "市场风险分析\n0 级 无预警\n五项指标均未触发\n持仓风险分析\n未导入持仓\n仅分析市场风险\n历史案例检索\n仅主动检索\n模拟市场不触发自动回溯"
+  },
+  "S02": {
+   "desk-state": "本地预览 · 【模拟市场】S02 · 左翼异常抬升 · 重度 · 未导入持仓",
+   "business-tabs": "市场风险分析\n3 级 危险\nIV 历史偏离、RR25 偏斜变化、局部曲率\n持仓风险分析\n未导入持仓\n仅分析市场风险\n历史案例检索\n仅主动检索\n模拟市场不触发自动回溯"
+  },
+  "S03": {
+   "desk-state": "本地预览 · 【模拟市场】S03 · 右翼异常抬升 · 重度 · 未导入持仓",
+   "business-tabs": "市场风险分析\n3 级 危险\nIV 历史偏离、RR25 偏斜变化、局部曲率\n持仓风险分析\n未导入持仓\n仅分析市场风险\n历史案例检索\n仅主动检索\n模拟市场不触发自动回溯"
+  },
+  "S04": {
+   "desk-state": "本地预览 · 【模拟市场】S04 · 期限结构异常 · 重度 · 未导入持仓",
+   "business-tabs": "市场风险分析\n3 级 危险\nIV 历史偏离、期限结构\n持仓风险分析\n未导入持仓\n仅分析市场风险\n历史案例检索\n仅主动检索\n模拟市场不触发自动回溯"
+  },
+  "S05": {
+   "desk-state": "本地预览 · 【模拟市场】S05 · 局部曲率异常 · 重度 · 未导入持仓",
+   "business-tabs": "市场风险分析\n3 级 危险\nIV 历史偏离、期限结构、局部曲率\n持仓风险分析\n未导入持仓\n仅分析市场风险\n历史案例检索\n仅主动检索\n模拟市场不触发自动回溯"
+  },
+  "S06": {
+   "desk-state": "本地预览 · 【模拟市场】S06 · Greeks 截面集中 · 未导入持仓",
+   "business-tabs": "市场风险分析\n3 级 危险\nGamma／Vega 截面集中度\n持仓风险分析\n未导入持仓\n仅分析市场风险\n历史案例检索\n仅主动检索\n模拟市场不触发自动回溯"
+  },
+  "S07": {
+   "desk-state": "本地预览 · 【模拟市场】S07 · 全曲面抬升 · 重度 · 未导入持仓",
+   "business-tabs": "市场风险分析\n3 级 危险\nIV 历史偏离\n持仓风险分析\n未导入持仓\n仅分析市场风险\n历史案例检索\n仅主动检索\n模拟市场不触发自动回溯"
+  },
+  "S08": {
+   "desk-state": "本地预览 · 【模拟市场】S08 · 复合异常 · 重度 · 未导入持仓",
+   "business-tabs": "市场风险分析\n3 级 危险\nIV 历史偏离、RR25 偏斜变化、期限结构、局部曲率\n持仓风险分析\n未导入持仓\n仅分析市场风险\n历史案例检索\n仅主动检索\n模拟市场不触发自动回溯"
+  }
+ },
+ "light": {
+  "source-badge": "【模拟市场】左翼异常抬升 · 轻度 · +0.265 个百分点",
+  "market-answer": "1 级 关注"
+ },
+ "medium": {
+  "source-badge": "【模拟市场】左翼异常抬升 · 中度 · +0.278 个百分点",
+  "market-answer": "2 级 警告"
+ },
+ "strong": {
+  "source-badge": "【模拟市场】左翼异常抬升 · 重度 · +12 个百分点",
+  "market-answer": "3 级 危险"
+ },
+ "左翼重度": {
+  "business-tabs": "市场风险分析\n3 级 危险\nIV 历史偏离、RR25 偏斜变化、局部曲率\n持仓风险分析\n模拟预算超限\n模拟持仓 · P02 · 虚值认沽空头集中\n历史案例检索\n仅主动检索\n模拟市场不触发自动回溯",
+  "features": "IV 历史偏离\t28.4539 Z\t99.2%\n有效 500 日\n\t3 级\t高于历史中位数 · 30D · 25Δ 认沽\nRR25 偏斜变化\t-11.8875 个百分点\t99.2%\n有效 500 日\n\t3 级\t认沽翼 · 30D\n期限结构\n日变化定级\n\t日变 -0.0074 个百分点\t6.8%\n有效 500 日\n\t0 级\t利差下降 · 远期升水 · 30D / 60D\n局部曲率\t7.3447 个百分点\t99.8%\n有效 500 日\n\t3 级\t局部凸起 · 2026-12-13 · K 2.91\nGamma／Vega 截面集中度\t25.22%\t0%\n有效 500 日\n\t0 级\t区域集中 · Vega · 46–90D / 0.97≤K/S≤1.03",
+  "source-badge": "【模拟市场】左翼异常抬升 · 重度 · +12 个百分点",
+  "scenario-info": "30 天虚值认沽 IV 抬升 · 使用独立模拟行情及模拟历史基线",
+  "chart-caption": "模拟样本日 2026-11-13 · S02 · 当前期限 3 份合约受冲击",
+  "曲线": "2026-11-13，到期日 2026-12-13；横轴行权价（元），纵轴隐含波动率，19.44% 至 33.49%，模拟数据，当前期限 3 份合约受冲击"
+ },
+ "冲击": "到期日\t类型\t合约数\t行权价（元）\tIV 变化（百分点）\n2026-12-13\t认沽\t3\t2.55、2.76、2.91\t+12",
+ "持仓": {
+  "portfolio-title": "【模拟持仓】P02 · 虚值认沽空头集中",
+  "sim-preview": "净 Delta\n+6,770,000\n净 Gamma\n-15,871,346.3\n净 Vega\n-3,701,328.13\n模拟损益（元）\n-285,583.50\n模拟预算使用率\n285.5835%\n【模拟持仓】教学预算超限预算 100,000 元 · 提示线 80% · 超限线 100%\n\n按影响绝对值排序，主要合约为 SIM261213P2760（-203,480.21 元）、SIM261213P2910（-157,507.54 元）、SIM261213P2550（+75,404.26 元）。\n\n【模拟持仓】按各合约当前 IV 减正常 IV 估算一阶 Vega 损益。Gamma 单列，未计标的价格、时间及高阶效应。教学预算仅用于本次模拟。",
+  "sim-lines": "合约与到期日\t类型与行权价\t张数\t乘数\t常态 IV\tDelta\tGamma\tVega\t模拟损益（元）\nSIM261127P2910\n2026-11-27 · 14 天\n\t认沽 · 2.91\t-300\t10,000\t19.11%\t+1,170,000\t-3,062,182.99\t-593,881.42\t0.00\nSIM261213P2760\n2026-12-13 · 30 天\n\t认沽 · 2.76\t-800\t10,000\t20.17%\n情景 32.17%\n\t+2,000,000\t-7,049,609.36\t-1,695,668.46\t-203,480.21\nSIM261213P2910\n2026-12-13 · 30 天\n\t认沽 · 2.91\t-600\t10,000\t19.59%\n情景 31.59%\n\t+2,340,000\t-6,124,365.99\t-1,312,562.84\t-157,507.54\nSIM270112P2760\n2027-01-12 · 60 天\n\t认沽 · 2.76\t-400\t10,000\t21.06%\t+1,000,000\t-3,524,804.68\t-1,003,834.23\t0.00\nSIM261213P2550\n2026-12-13 · 30 天\n\t认沽 · 2.55\t+300\t10,000\t21.49%\n情景 33.49%\n\t-240,000\t+2,489,616.72\t+628,368.82\t+75,404.26\nSIM270112C3000\n2027-01-12 · 60 天\n\t认购 · 3\t+100\t10,000\t20.35%\t+500,000\t+1,400,000\t+276,250\t0.00\n分区贡献"
+ },
+ "分区贡献": "\n区域\t腿数\t模拟损益（元）\t净 Gamma\t绝对 Gamma 占比\t净 Vega\t绝对 Vega 占比\n46–90D / 0.97≤K/S≤1.03\t1\t0.00\t+1,400,000\t5.92%\t+276,250\t5.01%\n46–90D / K/S<0.97\t1\t0.00\t-3,524,804.68\t14.9%\t-1,003,834.23\t18.22%\n≤45D / 0.97≤K/S≤1.03\t2\t-157,507.54\t-9,186,548.98\t38.84%\t-1,906,444.26\t34.6%\n≤45D / K/S<0.97\t2\t-128,075.96\t-4,559,992.64\t40.33%\t-1,067,299.64\t42.17%",
+ "持仓宽度": {
+  "1440": 1440,
+  "1024": 1024,
+  "900": 900,
+  "768": 768,
+  "390": 390,
+  "320": 320,
+  "1366": 1366
+ },
+ "调整后": {
+  "business-tabs": "市场风险分析\n3 级 危险\nIV 历史偏离、RR25 偏斜变化、局部曲率\n持仓风险分析\n模拟预算正常\n模拟持仓 · P02 · 虚值认沽空头集中\n历史案例检索\n仅主动检索\n模拟市场不触发自动回溯",
+  "sim-preview": "净 Delta\n+3,410,000\n净 Gamma\n+18,983,287.82\n净 Vega\n+5,095,835.28\n模拟损益（元）\n+770,076.11\n模拟预算使用率\n0%\n【模拟持仓】教学预算正常预算 100,000 元 · 提示线 80% · 超限线 100%\n\n按影响绝对值排序，主要合约为 SIM261213P2550（+1,131,063.87 元）、SIM261213P2760（-203,480.21 元）、SIM261213P2910（-157,507.54 元）。\n\n【模拟持仓】按各合约当前 IV 减正常 IV 估算一阶 Vega 损益。Gamma 单列，未计标的价格、时间及高阶效应。教学预算仅用于本次模拟。"
+ },
+ "回到真实": {
+  "business-tabs": "市场风险分析\n2 级 警告\nRR25 偏斜变化\n持仓风险分析\n持仓涉及异常区域\n模拟持仓 · P02 · 虚值认沽空头集中\n历史案例检索\n匹配 1 个事件\n真实历史 · 最近 2026-11-13",
+  "desk-state": "本地预览 · 2026-11-30 · 【模拟持仓】P02 · 已调整",
+  "sim-lines": "合约与到期日\t类型与行权价\t张数\t乘数\t当日 IV\tDelta\tGamma\tVega\n10011436\n2026-12-23 · 23 天\n\t认沽 · 2.9\n目标 14 天 · 97%\n\t-300\t10,000\t18%\n2026-11-27 · 18.1%\n\t+825,000\t-7,449,000\t-747,000\n10012870\n2027-01-27 · 58 天\n\t认沽 · 2.75\n目标 30 天 · 92%\n\t-800\t10,000\t…026-11-27 · 20.8%\n\t+832,000\t-3,372,000\t-1,904,000\n10012868\n2027-01-27 · 58 天\n\t认沽 · 2.65\n目标 30 天 · 85%\n\t+4,500\t10,000\t19%\n2026-11-27 · 19.2%\n\t-2,430,000\t+21,825,000\t+5,805,000\n10012165\n2027-03-24 · 114 天\n\t认购 · 2.95\n目标 60 天 · 100%\n\t+100\t10,000\t8.3%\n2026-11-27 · 10.5%\n\t+645,000\t+2,687,000\t+618,000\n合约匹配及分区贡献"
+ },
+ "仅主动检索": {
+  "case-status": "未自动检索",
+  "cases": "模拟场景仅用于验证预警，结果不计入真实历史案例。",
+  "browse-note": "真实案例仅作参考。复盘会切换到真实交易日，并保留当前选择的模拟持仓。"
+ },
+ "案例宽度": {
+  "1440": 1440,
+  "1024": 1024,
+  "900": 900,
+  "768": 768,
+  "390": 390,
+  "320": 320,
+  "1366": 1366
+ },
+ "第二页": {
+  "case-total": "11–20 / 358 项"
+ },
+ "并列日": {
+  "case-total": "1–2 / 2 项",
+  "case-results": "交易日\t主触发项\t方向\t正式等级\t历史分位\t操作\n2026-02-02\tRR25 偏斜变化\t偏向认沽翼\t2 级\t97.73%\t复盘\n2026-02-02\t期限结构\t利差上升\t2 级\t98%\t复盘"
+ },
+ "按方向筛选": {
+  "case-total": "1–1 / 1 项",
+  "case-results": "交易日\t主触发项\t方向\t正式等级\t历史分位\t操作\n2026-02-02\tRR25 偏斜变化\t偏向认沽翼\t2 级\t97.73%\t复盘"
+ },
+ "主动检索": {
+  "case-total": "1–10 / 10 项",
+  "case-results": "交易日\t主触发项\t方向\t正式等级\t历史分位\t操作\n2026-11-27\tRR25 偏斜变化\t偏向认购翼\t3 级\t100%\t复盘\n2025-04-09\tRR25 偏斜变化\t偏向认购翼\t3 级\t99.02%\t复盘\n2024-12-13\tRR25 偏斜变化\t偏向认沽翼\t3 级\t99.27%\t复盘\n2024-10-18\tRR25 偏斜变化\t偏向认购翼\t3 级\t99.76%\t复盘\n2024-10-15\tRR25 偏斜变化\t偏向…"
+ },
+ "案例复盘": {
+  "desk-state": "本地预览 · 2026-11-27 · 【模拟持仓】P02 · 已调整",
+  "portfolio-title": "【模拟持仓】P02 · 虚值认沽空头集中 · 已匹配 6 / 6 腿",
+  "sim-lines": "合约与到期日\t类型与行权价\t张数\t乘数\t当日 IV\tDelta\tGamma\tVega\n10011435\n2026-12-23 · 26 天\n\t认沽 · 2.85\n目标 14 天 · 97%\n\t-300\t10,000\t17.5%\n2026-11-26 · 19.8%\n\t+558,000\t-5,802,000\t-636,000\n10012870\n2027-01-27 · 61 天\n\t认沽 · 2.75\n目标 30 天 · 92%\n\t-800\t10,0…6-11-26 · 21.9%\n\t+884,000\t-3,400,000\t-1,992,000\n10012868\n2027-01-27 · 61 天\n\t认沽 · 2.65\n目标 30 天 · 85%\n\t+4,500\t10,000\t19.2%\n2026-11-26 · 19.9%\n\t-2,880,000\t+24,300,000\t+6,840,000\n10012165\n2027-03-24 · 117 天\n\t认购 · 2.95\n目标 60 天 · 100%\n\t+100\t10,000\t10.5%\n2026-11-26 · 9.4%\n\t+601,000\t+2,198,000\t+647,000\n合约匹配及分区贡献"
+ },
+ "无预警": {
+  "desk-state": "本地预览 · 2022-06-06 · 【模拟持仓】P02",
+  "cases": "当日真实市场无正式预警，跳过自动检索。 仅按当日真实预警的主因匹配此前同方向事件。",
+  "case-status": "本地预览 · 无预警",
+  "case-total": "1–10 / 10 项"
+ },
+ "持仓降级": {
+  "source-badge": "真实市场 · 【降级数据】持仓",
+  "position-answer": "持仓证据不全",
+  "desk-state": "本地预览 · 2022-01-26 · 【模拟持仓】P05",
+  "portfolio-title": "【模拟持仓】P05 · 跨期错配组合 · 已匹配 6 / 8 腿 · 【降级数据】",
+  "sim-preview": "净 Delta\n—\n净 Gamma\n—\n净 Vega\n—\n绝对 Gamma 合计\n—\n绝对 Vega 合计\n—\n持仓证据不全\n\n请展开“合约匹配及分区贡献”核对缺失项。空值表示证据不足，不代表风险为零。\n\n真实 Vega 冲击单位未核准，不估算货币损益或预算等级。第 7 腿目标到期月或行权价没有可用标准合约、第 8 腿目标到期月或行权价没有可用标准合约\n\n敞口方向与判断依据"
+ },
+ "报告受控样例": {
+  "reading-title": "核心风险研判 0 级",
+  "result-meta": "2022-06-06 · 真实市场 · 档位未记录 · 已完成 · 模型与本地联合解读 · 报告已归档",
+  "narrative": "受控展示样例。真实交易日的市场评估为 0 级。\n【模拟持仓】核对持仓影响。",
+  "watch-reading": "核查重点\n\n页面测试文本 · 核查重点<检查转义>",
+  "highlights": "市场风险\n\n页面测试文本 · 市场风险<检查转义>\n\n持仓影响\n\n页面测试文本 · 持仓影响<检查转义>\n\n案例检索\n\n页面测试文本 · 案例检索<检查转义>"
+ },
+ "报告宽度": {
+  "1440": 1440,
+  "1024": 1024,
+  "900": 900,
+  "768": 768,
+  "390": 390,
+  "320": 320,
+  "1366": 1366
+ },
+ "历史回放": [
+  {
+   "replay-state": "历史回放 · 2026-11-27 · 真实市场 · 未导入持仓",
+   "business-tabs": "市场风险分析\n3 级 危险\nRR25 偏斜变化\n持仓风险分析\n未导入持仓\n仅分析市场风险\n历史案例检索\n匹配 1 个事件\n真实历史 · 最近 2026-11-02",
+   "market-title": "当日市场风险"
+  },
+  {
+   "replay-state": "历史回放 · 2026-11-23 · 真实市场 · 【模拟持仓】P05 · 【历史叠加】S04中度 · 【降级数据】",
+   "business-tabs": "市场风险分析\n不可评估 → 假设 不可评估\n分级依据不足\n持仓风险分析\n净方向不利\n模拟持仓 · P05 · 跨期错配组合\n历史案例检索\n无正式等级\n可主动浏览真实预警",
+   "market-title": "历史市场风险对照"
+  },
+  {
+   "replay-state": "历史回放 · 2022-06-06 · 真实市场 · 【模拟持仓】P02 · 【历史叠加】S02重度",
+   "business-tabs": "市场风险分析\n0 级 → 假设 3 级\n模拟叠加 · 新增 1 项主触发\n持仓风险分析\n净方向不利\n模拟持仓 · P02 · 虚值认沽空头集中\n历史案例检索\n无预警\n可主动浏览真实预警",
+   "market-title": "历史市场风险对照"
+  },
+  {
+   "replay-state": "历史回放 · 2026-11-30 · 真实市场 · 【模拟持仓】P02 · 【历史叠加】S02重度",
+   "business-tabs": "市场风险分析\n2 级 → 假设 3 级\n模拟叠加 · 新增 1 项主触发\n持仓风险分析\n净方向不利\n模拟持仓 · P02 · 虚值认沽空头集中\n历史案例检索\n匹配 1 个事件\n真实历史 · 最近 2026-11-13",
+   "market-title": "历史市场风险对照"
+  },
+  {
+   "replay-state": "历史回放 · 2026-11-27 · 真实市场",
+   "business-tabs": "市场风险分析\n3 级 危险\nRR25 偏斜变化\n持仓风险分析\n历史组合敞口\n模拟持仓 · 历史组合\n历史案例检索\n匹配 1 个事件\n真实历史 · 最近 2026-11-02",
+   "market-title": "当日市场风险"
+  },
+  {
+   "replay-state": "历史回放 · 2026-11-13 · 【模拟测试】 · S02 · 左翼异常抬升 · 重度 · 【模拟持仓】P02 · 虚值认沽空头集中 · 已调整",
+   "business-tabs": "市场风险分析\n3 级 危险\nIV 历史偏离、RR25 偏斜变化、局部曲率\n持仓风险分析\n正常\n模拟持仓 · 虚值认沽空头集中\n历史案例检索\n匹配 3 个事件\n模拟历史 · 最近 2026-10-26",
+   "market-title": "历史模拟市场"
+  },
+  {
+   "replay-state": "历史回放 · 2026-11-13 · 【模拟测试】 · S01 · 正常市场 · 【模拟持仓】P01 · 均衡持仓",
+   "business-tabs": "市场风险分析\n0 级 无预警\n五项指标均未触发\n持仓风险分析\n正常\n模拟持仓 · 均衡持仓\n历史案例检索\n无预警\n可主动浏览真实预警",
+   "market-title": "历史模拟市场"
+  },
+  {
+   "replay-state": "历史回放 · 2026-11-13 · 【模拟测试】 · S09 · 数据缺失 · 【模拟持仓】P01 · 均衡持仓 · 【降级数据】",
+   "business-tabs": "市场风险分析\n不可评估\n有效证据不足\n持仓风险分析\n正常\n模拟持仓 · 均衡持仓\n历史案例检索\n无正式等级\n可主动浏览真实预警",
+   "market-title": "历史模拟市场"
+  },
+  {
+   "replay-state": "历史回放 · 2026-11-13 · 【模拟测试】 · S02 · 左翼异常抬升 · 重度 · 【模拟持仓】P02 · 虚值认沽空头集中",
+   "business-tabs": "市场风险分析\n3 级 危险\nIV 历史偏离、RR25 偏斜变化、局部曲率\n持仓风险分析\n超限\n模拟持仓 · 虚值认沽空头集中\n历史案例检索\n匹配 3 个事件\n模拟历史 · 最近 2026-10-26",
+   "market-title": "历史模拟市场"
+  }
+ ],
+ "请求统计节选": {
+  "GET /": 1,
+  "GET /static/style.css": 1,
+  "GET /static/simulation.js": 1,
+  "GET /static/app.js": 1,
+  "GET /api/skills": 1,
+  "GET /api/gateway/tools": 1,
+  "GET /api/desk/catalog": 1,
+  "GET /api/models": 1,
+  "GET /api/tasks": 10,
+  "GET /api/samples": 1,
+  "POST /api/desk/preview": 31,
+  "POST /api/tasks": 2,
+  "GET /api/desk/cases": 6
+ },
+ "目录验证": {
+  "skill-message": "6 项专业技能",
+  "gateway-message": "4 项可用工具"
+ }
+}
+
+tools/check_m12_ui.py （节选，保留行号）
+26         path = r.url[len(base):].split("?")[0]
+27         if r.url.startswith(base + "/"):
+28             calls[r.method+" "+path] += 1
+29             if path == "/api/desk/preview":
+30                 body = r.post_data_json
+31                 sim = body.get("market") == "simulated"
+32                 allowed = {"market", "portfolio","quantities"} | ({"scenario","strength"} if sim else {"data_id"})
+33                 if set(body) != allowed:
+34                     errors.append("混合市场来源")
+35             if r.method == "GET" or (r.method == "POST" and path == "/api/desk/preview"):
+36                 return req.continue_()
+37             if r.method == "POST" and path == "/api/tasks":
+38                 receipts["提交拦截"].append(r.post_data_json)
+39                 return req.fulfill(status=409, json={"detail":"验收已截获请求"})
+40         errors.append("非预期调用")
+…
+65 
+66         def width(w, section="宽度"):
+67             page.set_viewport_size({"width":w,"height":900})
+68             actual = page.evaluate("document.documentElement.scrollWidth")
+69             assert actual <= w,(actual,w)
+70             receipts.setdefault(section, {})[w] = actual
+71 
+72         try:
+73             page.goto(base,wait_until="networkidle")
+74             wait()
+75             for file in ["index.html","style.css","simulation.js","app.js"]:
+76                 raw = page.request.get(base+("/" if file=="index.html" else "/static/"+file)).body()
+77                 assert raw == (ROOT/"riskapp/static"/file).read_bytes()
+78                 receipts["静态文件"][file] = sha256(raw).hexdigest()
+79             assert not loc("#sample, #sim-link, #simulation, #mode").count()
+80 
+81             sizes = [1440,1024,900,768,390,320,1366]
+82 
+83             def source(sim):
+84                 loc("#source-"+("simulated" if sim else "real")).check()
+85                 wait()
+86                 assert loc("#source-real").is_checked() != sim
+87                 for selector,hidden in (("#market-controls",sim),("#simulation-controls",not sim)):
+88                     assert loc(selector).is_hidden()==hidden
+89                     assert loc(selector+" select").first.is_disabled()==hidden
+90 
+91             def submit():
+92                 if not loc("#start-task").is_enabled():
+93                     receipts["未提交原因"] = "未配置可用模型"
+94                     return None
+95                 with page.expect_response(lambda r: r.url==base+"/api/tasks" and r.request.method=="POST"):
+96                     loc("#start-task").click()
+97                 loc("#form-message",has_text="截获").wait_for()
+…
+112             assert "未导入持仓" in loc("#sim-preview").inner_text() and loc("#sim-edit").is_hidden()
+113             source(True)
+114             assert "未导入持仓" in loc("#sim-preview").inner_text() and not loc("#sim-lines tr").count()
+115             receipts["空持仓"] = proof("business-tabs","sim-preview")
+116             loc("#tab-market").click()
+117             for k in receipts["模拟目录"]["scenario"]:
+118                 choice("sim-scenario",k)
+119                 assert loc("#strength-controls").is_hidden() == (k in ("S01","S06"))
+120                 assert "模拟市场" in loc("#source-badge").inner_text() and "未导入" in loc("#position-answer").inner_text()
+121                 receipts.setdefault("独立模拟行情",{})[k] = proof("desk-state","business-tabs")
+122             choice("sim-scenario","S02")
+123             for level, strength in enumerate(["light","medium","strong"],1):
+124                 choice("sim-strength",strength)
+125                 assert f"{level} 级" in loc("#market-answer").inner_text()
+126                 receipts[strength] = proof("source-badge","market-answer")
+127             choice("sim-portfolio","P02")
+128             assert "超限" in loc("#position-answer").inner_text()
+129             assert "仅主动检索" in loc("#cases-answer").inner_text()
+130             receipts["左翼重度"] = proof("business-tabs","features","source-badge","scenario-info","chart-caption")
+131             receipts["左翼重度"]["曲线"] = loc("#iv-chart").get_attribute("aria-label")
+…
+146 
+147             assert "-285,583.50" in loc("#sim-preview").inner_text()
+148             loc("#sim-lines summary").click()
+149             assert "模拟损益（元）" in loc("#sim-lines details").inner_text()
+150             receipts["分区贡献"] = proof("sim-lines")
+151             for w in sizes:
+152                 width(w,"持仓宽度")
+153             body=submit()
+154             if body:
+155                 assert "data_id" not in body and body["workbench"]=={"market":"simulated","portfolio":"P02",
+156                     "quantities":None,"scenario":"S02","strength":"strong"}
+157             loc("#sim-edit").click()
+158             assert loc("#source-real").is_disabled()
+159             loc("#sim-lines input").nth(4).fill("4500")
+160             loc("#sim-apply").click()
+161             wait()
+162             assert loc("#sim-custom").is_visible() and "+4,500" in loc("#sim-lines").inner_text()
+163             receipts["调整后"] = proof("business-tabs","sim-preview","sim-lines")
+164             source(False)
+165             assert "模拟预算" not in loc("#sim-preview").inner_text() and "+4,500" in loc("#sim-lines").inner_text()
+166             assert "2026-11-27 · 18.1%" in loc("#sim-lines").inner_text()
+167             receipts["回到真实"] = proof("business-tabs","desk-state","sim-lines")
+168             loc("#tab-market").click()
+169             assert first["features"]==loc("#features").inner_text()
+170             source(True)
+171             assert loc("#sim-scenario").input_value()=="S02"
+172             loc("#tab-cases").click()
+173             rows=loc("#case-results button")
+…
+199             save("05_历史案例")
+200             chosen=rows.first.get_attribute("data-day")
+201             rows.first.click()
+202             wait()
+203             assert chosen in loc("#desk-state").inner_text() and loc("#source-real").is_checked() and loc("#simulation-controls").is_hidden()
+204             assert loc("#sim-portfolio").input_value()=="P02" and loc("#sim-custom").is_visible()
+205             loc("#tab-position").click()
+206             assert "+4,500" in loc("#sim-lines").inner_text()
+207             receipts["案例复盘"] = proof("desk-state","portfolio-title","sim-lines")
+208             loc("#sim-reset").click()
+209             wait()
+210             assert loc("#sim-custom").is_hidden()
+211             choice("trade-year","2022")
+212             choice("trade-month","06")
+213             choice("trade-day","06")
+…
+233             loc("#settings summary").click()
+234             receipts["设置"] = proof("settings")
+235             assert not loc("#goal").input_value()
+236             body=submit()
+237             if body:
+238                 assert "20220606" in body["data_id"]
+239                 assert body["workbench"]=={"market":"real","portfolio":"P02","quantities":None}
+240             loc("#settings summary").click()
+241             loc("#tab-market").click()
+242             sample = {"version":"reading-v1", "summary":"受控展示样例。真实交易日的市场评估为 0 级。\n【模拟持仓】核对持仓影响。", "generation":"mixed",
+243                     "sections":[{"id":key,"title":name,"text":"页面测试文本 · "+name+"<检查转义>"} for key,name in
+244                     [("market","市场风险"),("portfolio","持仓影响"),("cases","案例检索"),("watch","核查重点")]]}
+245             page.evaluate("""reading=>renderResult({trace_id:'test-only',report_path:'fixture',status:'completed',
+246                 inputs:{as_of:'2022-06-06',source:'real'},result:{risk:{alert_level:0},report:{reading}}})""",sample)
+247             loc("#watch-reading").wait_for()
+248             assert loc("#narrative").text_content()==sample["summary"] and "联合解读" in loc("#result-meta").inner_text()
+249             assert loc("#report-block").evaluate("el=>el.getBoundingClientRect().bottom<=document.querySelector('#business-tabs').getBoundingClientRect().top")
+250             loc("#focus summary").click()
+251             assert loc("#highlights article").count()==3 and "<检查转义>" in loc("#highlights").inner_text()
+252             receipts["报告受控样例"] = proof("reading-title","result-meta","narrative","watch-reading","highlights")
+253             for w in sizes:
+254                 width(w,"报告宽度")
+255                 if w in (390,1366):
+256                     save(f"06_报告布局样例{w}")
+257             choice("sim-portfolio","")
+258             assert loc("#report-block").is_hidden() and loc("#position-answer").inner_text()=="未导入持仓"
+259             loc("#directory > summary").click()
+260             assert loc("#skill-list details").count()==6 and loc("#tools details").count()==4
+261             loc("#skills-comprehensive summary").click()
+262             loc('#skills-comprehensive button[title="surface"]').click()
+263             loc('#skills-surface button[title="risk__assess_market"]').click()
+264             assert loc("#tools-risk__assess_market[open]").count()==1
+265             receipts["目录"] = proof("skill-message","gateway-message","skills-surface")
+266             loc("#directory > summary").click()
+…
+268             history=loc("#history button")
+269             receipts["历史回放"] = []
+270             for item in history.all():
+271                 trace=item.get_attribute("data-trace")
+272                 item.click()
+273                 wait()
+274                 assert loc("#trace-id").text_content()==trace
+275                 assert trace in loc("#report-md").get_attribute("href") and loc("#watch-reading").is_hidden()
+276                 assert loc("#report-block").is_visible() and loc("#narrative").text_content()
+277                 assert loc("#start-task").is_disabled()
+278                 record = proof("replay-state","business-tabs","market-title")
+279                 if "历史叠加" in record["replay-state"]:
+280                     assert "历史市场风险对照" in record["market-title"]
+281                 receipts["历史回放"].append({"trace-id":trace,**record})
+282             if history.count():
+283                 loc("#back-desk").click()
+284                 wait()
+285                 assert "2022-06-06" in loc("#desk-state").inner_text()
+286             assert not errors
+287             (out/"实测.json").write_text(json.dumps(receipts,ensure_ascii=False,indent=2),encoding="utf8")
+
+riskapp/static/index.html （节选，保留行号）
+20         <legend class="sr">交易日与模拟输入</legend>
+21         <div class="input-bar">
+22           <fieldset id="market-source">
+23             <legend>市场数据来源</legend>
+24             <div class="segments">
+25               <label><input id="source-real" type="radio" name="market" value="real" checked><span>真实市场</span></label>
+26               <label><input id="source-simulated" type="radio" name="market" value="simulated"><span>模拟市场</span></label>
+27             </div>
+28           </fieldset>
+29           <fieldset id="market-controls">
+30             <legend>交易日</legend>
+31             <div class="date-controls">
+32               <select id="trade-year" aria-label="交易年" required></select>
+33               <select id="trade-month" aria-label="交易月" required></select>
+34               <select id="trade-day" aria-label="交易日" required></select>
+35             </div>
+36           </fieldset>
+37           <fieldset class="scenario-controls" id="simulation-controls" hidden disabled>
+38             <legend class="sr">独立模拟市场</legend>
+39             <div><label for="sim-scenario">模拟场景</label><select id="sim-scenario" required></select></div>
+40             <div id="strength-controls" hidden><label for="sim-strength">强度</label><select id="sim-strength"></select></div>
+41           </fieldset>
+42           <div>
+43             <label for="sim-portfolio">导入模拟持仓 <span id="sim-custom" hidden>已调整</span></label>
+44             <select id="sim-portfolio"><option value="">不导入持仓</option></select>
+45           </div>
+46           <button type="submit" class="primary" id="start-task" disabled><span id="run-label">运行分析</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></button>
+…
+70     <section id="report-block" class="panel" aria-labelledby="reading-title" hidden>
+71       <div class="section-head"><h2 id="reading-title">核心风险研判 <span id="risk-level" class="grade"></span></h2>
+72         <div class="downloads">
+73           <a id="result-snapshot" hidden target="_blank" rel="noopener">查看任务快照 ↗</a>
+74           <a id="report-json" hidden download>下载 JSON</a><a id="report-md" hidden download>下载 Markdown</a>
+75         </div>
+76       </div>
+77       <p id="result-meta" class="muted"></p>
+78       <p id="result-error" class="notice" hidden></p>
+79       <div id="archived" hidden>
+80         <p class="narrative" id="narrative"></p>
+81         <aside id="watch-reading" hidden></aside>
+82       </div>
+83       <details class="fold" id="focus" hidden><summary>查看分项解读</summary><div id="highlights"></div></details>
+84     </section>
+85     <div id="result" aria-busy="true" data-ready="false">
+86       <div id="business-tabs" role="group" aria-label="切换业务详情">
+87         <button type="button" id="tab-market" aria-controls="market-panel" aria-pressed="true">
+88           <span class="tab-heading"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 4v16h18M6 15l5-5 4 3 6-8"/></svg>市场风险分析</span>
+
+riskapp/static/simulation.js （节选，保留行号）
+17   const simulated = () => $("source-simulated").checked;
+18 
+19   function sourceState() {
+20     const sim = simulated();
+21     $("market-controls").hidden = $("market-controls").disabled = sim;
+22     $("simulation-controls").hidden = $("simulation-controls").disabled = !sim;
+23     message("date-message","");
+24   }
+…
+84   function clearPrior() {
+85     replay = editing = false;
+86     $("replay").hidden = true;
+87     if (active) active.dismissed = true;
+88     $("report-block").hidden = true;
+89     if (!active?.running) message("form-message","");
+90   }
+91   async function preview(sample = selected) {
+92     selected = sample;
+93     const seq = ++ticket;
+94     current = visible = null;
+95     clearPrior();
+96     message("edit-error","");
+97     loading("本地试算中…");
+98     try {
+99       const sim = simulated();
+100       if (!sim && !selected) throw new Error("请选择有效交易日。");
+101       if (sim && !scenario()) throw new Error("请选择模拟场景。");
+102       const request = {portfolio: portfolio()?.id || null, quantities: custom,
+103         ...(sim ? {market:"simulated", scenario:scenario().id, strength:$("sim-strength").value || "standard"}
+104                  : {market:"real", data_id:selected.data_id})};
+105       const data = await api("/api/desk/preview", {
+106         method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(request)
+107       });
+108       if (ticket !== seq) return;
+109       const b = sim ? data.risk?.simulation : data.risk?.workbench;
+110       if (!b || data.snapshot?.source !== request.market || b.portfolio !== request.portfolio || data.risk.scenario ||
+111           (sim ? b.scenario !== request.scenario || b.strength !== request.strength || data.risk.workbench
+112                : b.base_data_id !== request.data_id || data.snapshot.as_of !== sample.as_of || data.risk.simulation) ||
+113           (custom && JSON.stringify(data.risk.portfolio.positions.map(l=>l.quantity)) !== JSON.stringify(custom)))
+114         throw new Error("试算条件与所选交易日、组合或场景不一致。");
+115       current = {...data, request};
+116       show(current, "本地预览");
+117     } catch (err) {
+118       if (ticket !== seq) return;
+119       current = null;
+120       failure(err);
+121     }
+…
+164     const independent = sim?.version === "SIM-DESK-V2";
+165     $("desk-state").textContent = join([state, independent ? "【模拟市场】" + legacyName(sim) :
+166       join([raw.as_of, book && describe(book), sim && "【模拟测试】"])]);
+167     $("result").dataset.ready = "true";
+168     $("result").setAttribute("aria-busy","false");
+169     $("market-title").textContent = scene ? "历史市场风险对照" : independent ? "模拟市场风险" :
+170       raw.source==="simulated" ? "历史模拟市场" : "当日市场风险";
+171     const gaps = [];
+172     if (risk.alert_level == null || risk.quality_flags?.length) gaps.push("市场");
+173     if (scene && (scene.alert_level == null || scene.degraded || scene.quality_flags?.length)) gaps.push("情景");
+174     if (risk.portfolio?.degraded) gaps.push("持仓");
+175     $("source-badge").textContent = join([independent ? "【模拟市场】" + sim.scenario_name : kind(raw.source),
+176       independent && (sim.strength_label || severity[sim.strength]), scene && "【模拟叠加】" + scene.name, scene?.strength_label,
+177       gaps.length ? "【降级数据】" + gaps.join("、") : ""]);
+178     $("sim-key").hidden = !hasOverlay || !snapshot.rows.some((r)=>r.iv_shock);
+…
+332   function positions(risk) {
+333     const p = risk.portfolio || {}, scene = risk.scenario;
+334     const legs = p.positions || [], preset = !!risk.workbench && !!p.id;
+335     const scenarioBook = risk.simulation?.version === "SIM-DESK-V2";
+336     const adjustable = (preset || (scenarioBook && legs.length > 0)) && !replay;
+337     const name = p.name || risk.simulation?.portfolio_name || "历史组合";
+338     const oldBudget = {breach:"超限",notice:"提示",normal:"正常",unavailable:"不可评估"};
+339     const state = oldBudget[p.status] || p.status || "历史组合敞口";
+340     summary("position",legs.length ? (scenarioBook ? "模拟预算" + state : state) : "未导入持仓",
+341       legs.length ? join(["模拟持仓",p.id,name]) : "仅分析市场风险");
+342     $("portfolio-title").textContent = legs.length ? join(["【模拟持仓】" + (p.id || ""),name,
+343       preset && "已匹配 " + p.mapped_count + " / " + p.active_count + " 腿",p.degraded && "【降级数据】"]) : "模拟持仓";
+344     $("edit-actions").hidden = !adjustable;
+345     const box = $("sim-preview"), lines = $("sim-lines");
+346     box.replaceChildren(); lines.replaceChildren();
+…
+355         [sensitive ? "情景净 Vega" : "绝对 Vega 合计", signed(sensitive ? p.scenario_vega : p.gross_vega)]];
+356     if (scenarioBook) {
+357       const usage = Number.isFinite(p.usage) ? fmt(p.usage * 100,5)+"%" : "缺失";
+358       totals.splice(3,2,["模拟损益（元）",yuan(p.scenario_pnl)],["模拟预算使用率",usage]);
+359     }
+360     for (const [key,value] of totals) {
+361       const item = node("div"); item.append(node("span",key),node("strong",value)); numbers.append(item);
+362     }
+363     box.append(numbers);
+364     if (scenarioBook) {
+365       const impact = node("div",null,"finding");
+366       impact.dataset.limit = p.status;
+367       impact.append(node("strong","【模拟持仓】教学预算" + state),
+368         node("span",join(["预算 " + fmt(p.budget,2) + " 元", "提示线 " + percent(p.notice_at), "超限线 100%"])));
+369       const ranked = (p.main_contributors || []).map(id=>legs.find(leg=>leg.contract_id===id)).filter(Boolean);
+370       if (ranked.length) impact.append(node("p","按影响绝对值排序，主要合约为 " +
+371         ranked.map(leg=>leg.contract_id+"（"+yuan(leg.scenario_pnl)+" 元）").join("、")+"。"));
+372       impact.append(node("p", p.assumption || "按常态与所选场景的 IV 差估计一阶 Vega 损益。"));
+373       if (p.limitation) impact.append(node("p",p.limitation,"notice"));
+374       box.append(impact);
+…
+442   function apply() {
+443     const inputs = [...$("sim-lines").querySelectorAll("input")];
+444     if (inputs.some((el)=>!el.reportValidity())) return;
+445     const values = inputs.map((el)=>Number(el.value));
+446     if (!values.some(Boolean)) {message("edit-error","请至少保留一笔非零持仓。"); return;}
+447     custom = values.every((v,i)=>v===portfolio()?.quantities[i]) ? null : values;
+448     preview();
+449   }
+450   const dir = (id) => directions[id] || id || "—";
+451   function matches(c={},source) {
+452     const manual = visible.risk.simulation?.version==="SIM-DESK-V2";
+453     $("browse-note").textContent = (manual ? "真实案例仅作参考。" : "") + "复盘会切换到真实交易日，并保留当前选择的模拟持仓。";
+454     if (manual) {
+455       summary("cases","仅主动检索","模拟市场不触发自动回溯");
+456       $("case-status").textContent = "未自动检索";
+457       $("cases").replaceChildren(node("p","模拟场景仅用于验证预警，结果不计入真实历史案例。","muted"));
+458       return;
+459     }
+…
+501         restore.addEventListener("click",()=>{
+502           if (editing || submitting) {message("case-error","请先完成持仓编辑或等待提交结束。");return;}
+503           $("trade-year").value = m.as_of.slice(0,4);
+504           $("source-real").checked = true;
+505           sourceState();
+506           selectDate(sample);
+507           choose("market");
+508           $("workspace").scrollIntoView();
+509         });
+510         return {cells:[m.as_of,features[m.indicator] || m.indicator,dir(m.direction),gradeTag(m.level),percent(m.percentile),restore]};
+511       });
+512       $("case-results").replaceChildren(rows.length ? table("真实历史预警",["交易日","主触发项","方向","正式等级","历史分位","操作"],rows) :
+513         node("p","没有符合条件的历史预警。","empty"));
+
+riskapp/static/app.js （节选，保留行号）
+241 function renderResult(task) {
+242   const result = task.result || {}, risk = result.risk, report = result.report;
+243   const inputs = task.inputs || {}, info = taskInfo(task);
+244   const snapshotId = inputs.data_id || result.data_id;
+245   $("report-block").hidden = active?.dismissed || (!risk && !result.error);
+246   const reading = report?.reading;
+247   const generation = {local:"本地解读",mixed:"模型与本地联合解读",model:"模型解读"};
+248   $("watch-reading").hidden = true;
+249   $("watch-reading").replaceChildren();
+250   $("report-json").hidden = $("report-md").hidden = !task.report_path;
+251   $("archived").hidden = !task.report_path;
+252   $("result-snapshot").hidden = !snapshotId;
+253   if (snapshotId) $("result-snapshot").href = snapURL(snapshotId);
+254   $("report-json").removeAttribute("href");
+255   $("report-md").removeAttribute("href");
+256   $("risk-level").dataset.grade = risk?.alert_level ?? "unknown";
+257   $("risk-level").textContent = risk ? (risk.alert_level == null ? "不可评估" : risk.alert_level + " 级") : "待分析";
+258   $("result-meta").textContent = task.inputs ? [info.source, info.model, statuses[task.status],
+259     generation[reading?.generation], task.report_path && "报告已归档"].filter(Boolean).join(" · ") : "等待量化结果。";
+260   message("result-error", result.error);
+261   if (!risk) return;
+262   const highlights = reading?.sections?.filter(s=>s.id!=="watch") || result.highlights || [];
+263   const watch = reading?.sections?.find(s=>s.id==="watch");
+264   if (watch) {
+265     $("watch-reading").append(node("strong",watch.title),node("p",watch.text));
+266     $("watch-reading").hidden = false;
+267   }
+268   $("focus").hidden = !highlights.length;
+269   $("highlights").replaceChildren(...highlights.map((item) => {
+270     const article = node("article");
+271     article.append(node("strong", item.title || modes[item.skill]), node("p", item.text));
+272     return article;
+273   }));
+274   if (task.report_path) {
+275     const base = "/api/tasks/" + encodeURIComponent(task.trace_id) + "/report.";
+276     $("report-json").href = base + "json"; $("report-md").href = base + "md";
+277     const narrative = reading?.summary || report?.narrative || "报告已归档。";
+278     const oldSourceMismatch = report?.source === "real" && /模拟(?:证据|市场数据|市场快照)/.test(narrative);
+279     const term = risk.features?.term_spread;
+280     let explanation = narrative;
+281     if (!reading && oldSourceMismatch && !risk.workbench) {
+282       explanation = "归档勘误：这份早期报告的模型文字误标了市场来源。输入快照为 AKShare 真实市场数据。正式等级和触发依据见上表。下载文件保留原始记录。";
+…
+474 async function submit(event) {
+475   event.preventDefault();
+476   if ($("start-task").disabled || submitting || !desk.ready) return;
+477   message("form-message", "正在创建任务…");
+478   submitting = true;
+479   setSubmitState();
+480   try {
+481     const {data_id, ...workbench} = desk.request;
+482     const payload = { data_id, workbench, provider: $("provider").value, model: $("model").value,
+483       reasoning_effort: selectedEffort(), goal: $("goal").value.trim() };
+484     const task = await api("/api/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+485     message("form-message", "已提交分析，可展开执行记录查看进度。");
+486     openTask(task.trace_id);
+
+riskapp/static/style.css （节选，保留行号）
+858 .panel {padding:17px 19px;border-radius:11px;}
+859 .panel.business,#report-block {margin-top:14px;}
+860 #report-block {margin-bottom:15px;border-top:3px solid #2f7968;padding:17px 22px 14px;}
+861 #report-block>.section-head {margin-bottom:4px;}
+862 #report-block .downloads {margin:0;gap:18px;}
+863 #reading-title .grade {vertical-align:2px;margin-left:5px;padding:2px 9px;}
+864 #archived {display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:12px;padding-top:14px;}
+865 #archived:has(#watch-reading:not([hidden])) {grid-template-columns:minmax(0,2fr) minmax(245px,1fr);}
+866 #narrative {font-size:15px;line-height:1.9;font-variant-numeric:tabular-nums;align-self:center;}
+867 #watch-reading {border-radius:8px;background:#eff6f2;padding:12px 16px;font-size:14px;}
+868 #watch-reading strong {color:var(--teal);display:block;margin-bottom:5px;}
+869 #watch-reading p,#highlights p {white-space:pre-line;line-height:1.8;}
+870 #focus {padding-top:10px;margin-top:13px;}

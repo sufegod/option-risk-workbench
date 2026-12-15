@@ -74,8 +74,10 @@ def _validate(snapshot, choice):
         _validate_quantities(qty, len(_PRESETS[pid][2]))
     if sid is not None and (not isinstance(sid, str) or sid not in SCENARIOS):
         raise ValueError("未知市场压力场景")
-    if (type(choice["strength"]) is not str or
-            choice["strength"] not in (_strengths(sid) if sid else ("standard",))):
+    # 真实日无强度。standard 仅为旧版冻结记录保留。
+    if sid is None and choice["strength"] in (None, "standard"):
+        return
+    if sid is None or type(choice["strength"]) is not str or choice["strength"] not in _strengths(sid):
         raise ValueError("场景与强度不匹配")
 
 
@@ -452,7 +454,7 @@ def _portfolio(snapshot, choice, months, real, scenario):
         "vega_iv_step": None, "degraded": bool(notes) or direction == "方向待核实",
         "assumption": ("【模拟持仓】模板 14/30/60/90 天按当日未到期的前四个标准合约月顺次匹配。"
                        "按相对行权价重建，保留虚值方向及保护顺序。Vega 以行情原值乘张数及乘数。"
-                       "情景仅比较局部 IV 变化乘带符号 Vega 的一阶净方向。") if pid else "未选择模拟组合。",
+                       + ("情景仅比较局部 IV 变化乘带符号 Vega 的一阶净方向。" if scenario else "")) if pid else "未选择模拟组合。",
         "limitation": ("真实 Vega 冲击单位未核准，不估算货币损益或预算等级。"
                        + ("、".join(notes) if notes else "")) if pid else None,
     }
@@ -463,7 +465,14 @@ def prepare(snapshot, history):
     _validate_base(snapshot)
     days, events = quant._prepare_baseline(snapshot, history)
     market = quant._assess_current({**snapshot, "positions": []}, days, events, "comprehensive", False)
-    return {"digest": sha256(canonical(snapshot)).hexdigest(), "market": market,
+    # 仅用紧邻交易日同一份标准合约的观测，禁止沿用前日模板的另一份合约。
+    prior = next((h for h in history if days and h.get("data_id") and h["data_id"] == days[-1]["data_id"]
+                  and h["source"] == "real" and h["as_of"] == days[-1]["as_of"]
+                  and quant._consecutive(days[-1], {"previous_trading_day": snapshot.get("previous_trading_day"),
+                                                    "source": "real", "as_of": snapshot["as_of"]})), None)
+    previous = {(r["contract_id"], r["side"], r["expiry"], r["strike"]): (prior["as_of"], r["iv"])
+                for r in (prior["rows"] if prior else []) if r.get("version") == "M" and _positive(r.get("iv"))}
+    return {"digest": sha256(canonical(snapshot)).hexdigest(), "market": market, "previous": previous,
             "days": days[-quant.WINDOW:], "events": events[-quant.WINDOW:]}
 
 
@@ -479,4 +488,7 @@ def evaluate(snapshot, history, choice, *, prepared=None):
                          prepared["days"], prepared["events"], market)
     market.update(workbench=deepcopy(choice), scenario=scenario,
                   portfolio=_portfolio(snapshot, choice, months, market, scenario))
+    for leg in market["portfolio"]["positions"]:
+        key = (leg["contract_id"], leg["side"], leg["expiry"], leg["strike"])
+        leg["previous_day"], leg["previous_iv"] = prepared["previous"].get(key, (None, None))
     return market

@@ -15,18 +15,25 @@ router = APIRouter(prefix="/api/desk")
 
 
 class PreviewInput(Selection):
-    data_id: str = Field(min_length=1, max_length=200)
+    data_id: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 @router.get("/catalog")
 def options():
-    from riskapp.desk_quant import catalog
+    from riskapp.desk_sim import catalog
     return catalog()
 
 
 @router.post("/preview", dependencies=[Depends(require_local_action)])
 def preview_day(body: PreviewInput):
     try:
+        if body.market == "simulated":
+            from riskapp.desk_sim import preview_simulation
+            if body.data_id is not None:
+                raise ValueError("独立模拟市场不得指定交易日快照。")
+            return preview_simulation(body)
+        if body.data_id is None:
+            raise ValueError("请选择真实交易日。")
         return preview(load_snapshot(body.data_id), body)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None

@@ -44,7 +44,11 @@ def _history_ids(root, manifest_mtime):
                 or any(not ref.startswith("mkt-simulated-") for ref in refs)):
             raise ValueError("模拟基线引用异常，请核对 v4 常态样本")
         return tuple(refs)
-    # 与原 scenarios.prepare_scenarios 的模拟工作日和相位保持一致，不写旧清单。
+    return tuple(save_snapshot(s, index=False) for s in generated_history())
+
+
+def generated_history():
+    """与原 scenarios.prepare_scenarios 的模拟工作日和相位保持一致，不写旧清单。"""
     days = []
     day = AS_OF
     while len(days) < HISTORY_DAYS:
@@ -52,8 +56,8 @@ def _history_ids(root, manifest_mtime):
         if day.weekday() < 5:
             days.append(day)
     events = {41: "left", 42: "left", 52: "term", 56: "left"}
-    return tuple(save_snapshot(simulated_day(d, .61 * phase, events.get(phase, "baseline")))
-                 for phase, d in enumerate(reversed(days), start=70 - HISTORY_DAYS))
+    for phase, d in enumerate(reversed(days), start=70 - HISTORY_DAYS):
+        yield simulated_day(d, .61 * phase, events.get(phase, "baseline"))
 
 
 def market_snapshot(scenario: str, strength: str = "standard") -> dict:
