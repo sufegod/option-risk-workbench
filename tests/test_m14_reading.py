@@ -93,8 +93,8 @@ class ReadingTests(unittest.TestCase):
             "<script>测试</script>",
         ):
             with self.subTest(note=item):
-                a, _ = generate(self.r, self.case, market=item, watch="检查局部报价是否偏离相邻节点。")
-                self.assertEqual(a["model_sections"], ["watch"])
+                a, _ = generate(self.r, self.case, market=item, summary="应分开比较相邻行权价的报价。")
+                self.assertEqual(a["model_sections"], ["summary"])
                 self.assertEqual(a["generation"], "mixed")
                 self.assertNotIn(item, a["sections"][0]["text"])
 
@@ -123,21 +123,16 @@ class ReadingTests(unittest.TestCase):
         self.assertEqual(a["generation"], "local")
         self.assertNotIn("portfolio", e["需要字段"])
         self.assertIn("未导入", a["sections"][1]["text"])
-        self.assertIn("不自动匹配", a["sections"][2]["text"])
+        self.assertEqual([s["id"] for s in a["sections"]], ["market", "portfolio"])
 
     def test_cases_status_range_and_guard(self):
         self.r.pop("simulation")
         self.r.update(source="real", portfolio={})
-        for state, word in (
-            ("no_match", "未找到"),
-            ("unavailable", "不可用"),
-            ("no_alert", "无预警"),
-            ("unevaluable", "缺少综合等级"),
-            ("not_requested", "未请求"),
-        ):
+        for state in ("no_match", "unavailable", "no_alert", "unevaluable", "not_requested"):
             case = {"status": state, "matches": []}
             a, _ = generate(self.r, case, cases="上次出现过类似情况。")
-            self.assertIn(word, a["sections"][2]["text"])
+            self.assertNotIn("cases", [s["id"] for s in a["sections"]])
+            self.assertNotIn("上次出现过类似情况", str(a))
             self.assertNotIn("cases", a["model_sections"])
         case = {
             "status": "matched",
@@ -154,7 +149,8 @@ class ReadingTests(unittest.TestCase):
             ],
         }
         a, _ = generate(self.r, case, cases="回看历史上从未出现过类似情况。")
-        self.assertIn("2025-11-01 至 2025-11-03", a["sections"][2]["text"])
+        self.assertNotIn("2025-11-01", str(a))
+        self.assertNotIn("cases", [s["id"] for s in a["sections"]])
         self.assertNotIn("cases", a["model_sections"])
 
     def test_fine_precision_and_units(self):
@@ -246,7 +242,7 @@ class ReportFlow(unittest.IsolatedAsyncioTestCase):
     async def test_timeout_is_marked_and_no_fake_tokens(self):
         doc = await self.run_flow(AsyncMock(side_effect=TimeoutError()))
         self.assertIsNone(doc["analysis"]["tokens"])
-        self.assertIn("解读降级", as_markdown(doc))
+        self.assertIn("采用本地解读的原因", as_markdown(doc))
         self.assertIn("报告解读超时", as_markdown(doc))
         self.assertIn("持仓风险分析使用本地解读", as_markdown(doc))
 

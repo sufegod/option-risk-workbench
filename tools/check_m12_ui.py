@@ -1,24 +1,25 @@
-"""M12 / M14 网页验收，在隔离端口使用真实行情，只拦截外部模型任务提交。"""
-from collections import Counter
-from hashlib import sha256
+"""M12 / M14 网页回归。按 M18 交互显式运行本地试算，隔离模型目录并拦截模型任务。"""
 import json
 import os
-from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
 import sys
+from collections import Counter
+from hashlib import sha256
+from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
 def verify(base, out):
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
 
     receipts = {"错误": [], "统计": Counter(), "宽度": {}, "静态文件": {}, "提交拦截": [],
-                "说明":"隔离六进程，旧库副本。拦截所有模型提交，返回受控 409 或 202（延迟响应测试）。报告样例使用受控内容，不调用模型。"}
+                "说明":"隔离六进程，旧库副本。显式运行本地试算。模型目录为样例，拦截所有模型提交，返回受控 409 或 202（延迟响应测试）。报告样例使用受控内容，不调用模型。"}
     errors, calls = receipts["错误"], receipts["统计"]
     mock={}
 
@@ -27,6 +28,12 @@ def verify(base, out):
         path = r.url[len(base):].split("?")[0]
         if r.url.startswith(base + "/"):
             calls[r.method+" "+path] += 1
+            if path == "/api/models":
+                return req.fulfill(json=[{"provider":"deepseek", "name":"DeepSeek", "configured":True,
+                                          "model":"deepseek-flash", "models":[{"id":"deepseek-flash",
+                                          "name":"V4.1 Flash", "efforts":["low","high"], "default_effort":"high"}]}])
+            if path == "/api/model-admin/overview":
+                return req.fulfill(json={"managed": False})
             if path=="/api/tasks/test-only/timeline":
                 return req.fulfill(json=[])
             if path=="/api/tasks/test-only":
@@ -41,6 +48,7 @@ def verify(base, out):
             if r.method == "GET" or (r.method == "POST" and path == "/api/desk/preview"):
                 return req.continue_()
             if r.method == "POST" and path == "/api/tasks":
+                assert r.post_data_json["provider"] == "deepseek"
                 receipts["提交拦截"].append(r.post_data_json)
                 if mock.get("hold"):
                     return req.fulfill(status=202,json={"trace_id":"test-only"})
@@ -63,13 +71,35 @@ def verify(base, out):
         def proof(*items):
             return {k: loc("#"+k).inner_text() for k in items}
 
-        def wait():
-            loc('#result[data-ready="true"]').wait_for()
+        def provider(name):
+            if loc("#provider").input_value() != name:
+                folded = not loc("#settings").evaluate("e=>e.open")
+                if folded:
+                    loc("#settings summary").click()
+                loc("#provider").select_option(name)
+                if folded:
+                    loc("#settings summary").click()
+
+        def preview():
+            provider("local")
+            if loc("#source-real").is_checked() and not loc("#trade-day").input_value():
+                expect(loc("#start-task")).to_be_disabled()
+                expect(loc("#date-message")).to_be_visible()
+                return
+            before = calls["POST /api/desk/preview"]
+            with page.expect_response(base + "/api/desk/preview", timeout=60000) as result:
+                loc("#start-task").click()
+            assert result.value.ok, result.value.status
+            expect(loc("#start-task")).to_be_enabled()
+            expect(loc("#result")).to_have_attribute("data-ready", "true")
+            expect(loc("#draft-message")).to_be_hidden()
+            expect(loc("#form-message")).to_be_hidden()
+            assert calls["POST /api/desk/preview"] == before + 1
             assert not errors, errors
 
         def choice(name, value):
             loc("#"+name).select_option(value)
-            wait()
+            preview()
 
         def width(w, section="宽度"):
             page.set_viewport_size({"width":w,"height":900})
@@ -79,7 +109,10 @@ def verify(base, out):
 
         try:
             page.goto(base,wait_until="networkidle")
-            wait()
+            expect(loc("#start-task")).to_be_enabled()
+            expect(loc("#result")).to_have_attribute("data-ready", "false")
+            assert calls["POST /api/desk/preview"] == calls["POST /api/tasks"] == 0
+            receipts["等待运行"] = proof("desk-state", "business-tabs")
             for file in ["index.html","style.css","simulation.js","app.js"]:
                 raw = page.request.get(base+("/" if file=="index.html" else "/static/"+file)).body()
                 assert raw == (ROOT/"riskapp/static"/file).read_bytes()
@@ -90,19 +123,19 @@ def verify(base, out):
 
             def source(sim):
                 loc("#source-"+("simulated" if sim else "real")).check()
-                wait()
+                preview()
                 assert loc("#source-real").is_checked() != sim
                 for selector,hidden in (("#market-controls",sim),("#simulation-controls",not sim)):
                     assert loc(selector).is_hidden()==hidden
                     assert loc(selector+" select").first.is_disabled()==hidden
 
             def submit():
-                if not loc("#start-task").is_enabled():
-                    receipts["未提交原因"] = "未配置可用模型"
-                    return None
+                provider("deepseek")
+                expect(loc("#start-task")).to_be_enabled()
                 with page.expect_response(lambda r: r.url==base+"/api/tasks" and r.request.method=="POST"):
                     loc("#start-task").click()
                 loc("#form-message",has_text="截获").wait_for()
+                provider("local")
                 return receipts["提交拦截"][-1]
 
             def downloads(trace):
@@ -120,8 +153,10 @@ def verify(base, out):
             choice("trade-day","23")
             receipts["市场降级"]=proof("desk-state","features","source-badge","market-answer","quality","triggers")
             assert "【降级数据】市场" in loc("#source-badge").inner_text()
-            assert "不可评估" in loc("#market-answer").inner_text()
-            assert "—" in loc("#features tr",has_text="RR25").inner_text()
+            assert "3 级" in loc("#market-answer").inner_text()
+            assert "截面集中度" in loc("#triggers").inner_text()
+            assert loc("#features tr", has_text="RR25").locator("td").all_inner_texts() == ["—"] * 4
+            assert not loc("#quality").inner_text()
             choice("trade-day","30")
             for kind in ("portfolio","scenario"):
                 values = loc("#sim-"+kind+" option").evaluate_all("a=>a.map(o=>o.value)")
@@ -181,7 +216,7 @@ def verify(base, out):
             assert loc("#source-real").is_disabled()
             for w in sizes:
                 width(w,"编辑宽度")
-            for box in loc("#sim-lines input").all():
+            for box in loc("#draft-legs input").all():
                 box.fill("0")
             loc("#sim-apply").click()
             assert "非零" in loc("#edit-error").inner_text()
@@ -189,9 +224,10 @@ def verify(base, out):
             loc("#sim-cancel").click()
             assert loc("#sim-preview").inner_text()==receipts["持仓"]["sim-preview"]
             loc("#sim-edit").click()
-            loc("#sim-lines input").nth(4).fill("4500")
+            loc("#draft-legs input").nth(4).fill("4500")
             loc("#sim-apply").click()
-            wait()
+            assert "+4,500" not in loc("#sim-lines").inner_text()
+            preview()
             assert loc("#sim-custom").is_visible() and "+4,500" in loc("#sim-lines").inner_text()
             receipts["调整后"] = proof("business-tabs","sim-preview","sim-lines","desk-state")
             body=submit()
@@ -219,7 +255,7 @@ def verify(base, out):
             for w in [1440,1024,900,768,390,320,1366]:
                 width(w,"案例宽度")
             loc("#case-next").click()
-            loc("#case-total",has_text="11–20 / 358").wait_for()
+            loc("#case-total",has_text="11–20 / 487").wait_for()
             receipts["第二页"] = proof("case-total")
             for field in ("start","end"):
                 loc("#case-"+field).fill("2026-02-02")
@@ -231,7 +267,7 @@ def verify(base, out):
             loc("#case-total",has_text="1–1 / 1 项").wait_for()
             receipts["按方向筛选"] = proof("case-total","case-results")
             loc("#case-search button[type=reset]").click()
-            loc("#case-total",has_text="1–10 / 358").wait_for()
+            loc("#case-total",has_text="1–10 / 487").wait_for()
             loc("#case-level").select_option("3")
             loc("#case-indicator").select_option("rr25_change")
             with page.expect_response(lambda r: "/api/desk/cases?" in r.url and "level=3" in r.url):
@@ -242,14 +278,16 @@ def verify(base, out):
             save("05_历史案例")
             chosen=rows.first.get_attribute("data-day")
             rows.first.click()
-            wait()
+            expect(loc("#desk-state")).to_contain_text("模拟市场")
+            preview()
             assert chosen in loc("#desk-state").inner_text() and loc("#source-real").is_checked() and loc("#simulation-controls").is_hidden()
             assert loc("#sim-portfolio").input_value()=="P02" and loc("#sim-custom").is_visible()
             loc("#tab-position").click()
             assert "+4,500" in loc("#sim-lines").inner_text()
             receipts["案例复盘"] = proof("desk-state","portfolio-title","sim-lines","sim-preview")
+            loc("#sim-edit").click()
             loc("#sim-reset").click()
-            wait()
+            preview()
             assert loc("#sim-custom").is_hidden()
             post_reset=proof("sim-lines","sim-preview","desk-state")
             assert "+300" in loc("#sim-lines tbody tr").nth(4).inner_text() and "+4,500" not in post_reset["sim-lines"]
@@ -275,9 +313,9 @@ def verify(base, out):
             choice("trade-day","26")
             loc("#tab-position").click()
             loc("#sim-edit").click()
-            loc("#sim-lines input").nth(4).fill("4500")
+            loc("#draft-legs input").nth(4).fill("4500")
             loc("#sim-apply").click()
-            wait()
+            preview()
             assert loc("#sim-custom").is_visible()
             choice("sim-portfolio","P05")
             assert loc("#sim-custom").is_hidden() and "+4,500" not in loc("#sim-lines").inner_text()
@@ -290,7 +328,7 @@ def verify(base, out):
             assert "核对缺失项" in loc("#sim-preview").inner_text()
             assert "查看净敏感度" not in loc("#sim-preview").inner_text()
             loc("#sim-edit").click()
-            assert loc("#sim-lines input").count()==8
+            assert loc("#draft-legs input").count()==8
             loc("#sim-cancel").click()
             assert loc("#sim-preview").inner_text()==receipts["持仓降级"]["sim-preview"]
             choice("trade-month","06")
@@ -308,11 +346,14 @@ def verify(base, out):
             loc("#settings summary").click()
             loc("#tab-market").click()
             sample = {"version":"reading-v1", "summary":"受控展示样例。真实交易日的市场评估为 0 级。\n【模拟持仓】核对持仓影响。", "generation":"mixed",
+                    "limitations":{"title":"数据完整性与分析局限","text":"受控缺项说明。\n<检查转义>"},
                     "sections":[{"id":key,"title":name,"text":"页面测试文本 · "+name+"<检查转义>"} for key,name in
                     [("market","市场风险"),("portfolio","持仓影响"),("cases","案例检索"),("watch","核查重点")]]}
             page.evaluate("""reading=>renderResult({trace_id:'test-only',report_path:'fixture',status:'completed',
                 inputs:{as_of:'2022-06-06',source:'real'},result:{risk:{alert_level:0},report:{reading}}})""",sample)
             loc("#watch-reading").wait_for()
+            assert "数据完整性与分析局限" in loc("#report-limitations").inner_text()
+            assert "<检查转义>" in loc("#report-limitations").inner_text()
             assert loc("#narrative").text_content()==sample["summary"] and "联合解读" in loc("#result-meta").inner_text()
             assert loc("#report-block").evaluate("el=>el.getBoundingClientRect().bottom<=document.querySelector('#business-tabs').getBoundingClientRect().top")
             receipts["样例下载入口可见且路径一致"]=downloads("test-only")
@@ -324,7 +365,7 @@ def verify(base, out):
             receipts["换行"]=lines
             loc("#focus summary").click()
             assert loc("#highlights article").count()==3 and "<检查转义>" in loc("#highlights").inner_text()
-            receipts["报告受控样例"] = proof("reading-title","result-meta","narrative","watch-reading","highlights")
+            receipts["报告受控样例"] = proof("reading-title","result-meta","narrative","watch-reading","highlights","report-limitations")
             for w in sizes:
                 width(w,"报告宽度")
                 if w in (320,390):
@@ -336,6 +377,7 @@ def verify(base, out):
             page.evaluate("""()=>renderResult({trace_id:'err-only',status:'failed',
                 inputs:{as_of:'2022-06-06',source:'real'},result:{error:'测试失败'}})""")
             assert loc("#report-block").is_visible() and loc("#result-error").inner_text()=="测试失败"
+            assert loc("#report-limitations").is_hidden() and not loc("#report-limitations").text_content()
             assert loc("#focus").is_hidden() and not loc("#focus").evaluate("e=>e.open")
             assert not loc("#highlights article").count() and not loc("#narrative").text_content()
             assert not loc("#report-md[href],#report-json[href]").count()
@@ -349,27 +391,33 @@ def verify(base, out):
             assert loc("#report-block").is_hidden() and loc("#position-answer").inner_text()=="未导入持仓"
             source(True)
             sim={"version":"SIM-DESK-V2","scenario":"S02","scenario_name":"左翼异常抬升","strength":"strong"}
+            sample.pop("limitations")
             sample["summary"]="【模拟市场】受控展示样例。S02 左翼异常抬升。"
             test={"trace_id":"test-only","report_path":"fixture","status":"completed",
                   "inputs":{"source":"simulated","simulation":sim},
                   "result":{"risk":{"alert_level":3,"simulation":sim},"report":{"reading":sample}}}
             page.evaluate("item=>renderResult(item)",test)
+            assert loc("#report-limitations").is_hidden()
             assert "【模拟市场】" in loc("#result-meta").inner_text() and downloads("test-only")
             receipts["模拟报告受控样例"]=proof("result-meta","narrative")
-            if loc("#start-task").is_enabled():
-                mock["hold"]=True
-                with page.expect_request(base+"/api/tasks/test-only"):
-                    loc("#start-task").click()
-                page.wait_for_function("active?.id==='test-only' && active.running")
-                source(False)
-                assert page.evaluate("active.dismissed")
-                mock["waiting"].fulfill(json=test)
-                page.wait_for_function("active?.dismissed && !active.running && active.task?.trace_id==='test-only'")
-                assert loc("#report-block").is_hidden() and "2022-06-06" in loc("#desk-state").inner_text()
-                receipts["阻止迟到模拟任务"]=proof("desk-state","business-tabs")
-                mock.clear()
-            else:
-                source(False)
+            provider("deepseek")
+            mock["hold"]=True
+            previous = proof("desk-state","business-tabs","narrative")
+            before = calls["POST /api/desk/preview"]
+            with page.expect_request(base+"/api/tasks/test-only"):
+                loc("#start-task").click()
+            page.wait_for_function("active?.id==='test-only' && active.running")
+            loc("#source-real").check()
+            expect(loc("#start-task")).to_be_disabled()
+            mock["waiting"].fulfill(json=test)
+            page.wait_for_function("!active.running && active.task?.trace_id==='test-only'")
+            assert calls["POST /api/desk/preview"] == before
+            assert previous == proof("desk-state","business-tabs","narrative")
+            assert downloads("test-only") and loc("#report-block").is_visible()
+            receipts["阻止迟到模拟任务"]=proof("desk-state","business-tabs","form-message")
+            mock.clear()
+            preview()
+            assert loc("#report-block").is_hidden() and "2022-06-06" in loc("#desk-state").inner_text()
             loc("#directory > summary").click()
             assert loc("#skill-list details").count()==6 and loc("#tools details").count()==4
             loc("#skills-comprehensive summary").click()
@@ -383,15 +431,17 @@ def verify(base, out):
             loc("#archive > summary").click()
             history=loc("#history button")
             receipts["历史回放"] = []
-            for item in history.all():
-                trace=item.get_attribute("data-trace")
-                item.click()
-                wait()
+            workspace = proof("desk-state", "business-tabs", "features")
+            before = calls["POST /api/desk/preview"]
+            for trace in history.evaluate_all("rows=>rows.map(row=>row.dataset.trace)"):
+                loc(f'#history [data-trace="{trace}"]').click()
+                expect(loc("#report-json")).to_have_attribute("href",f"/api/tasks/{trace}/report.json")
+                page.wait_for_function("active?.replay && !active.running")
                 assert loc("#trace-id").text_content()==trace
                 assert downloads(trace) and loc("#watch-reading").is_hidden()
                 assert loc("#report-block").is_visible() and loc("#narrative").text_content()
                 assert loc("#start-task").is_disabled()
-                assert page.evaluate("active.replay && !active.dismissed")
+                assert loc("#replay").is_visible()
                 if not receipts["历史回放"]:
                     for w in sizes:
                         width(w,"回放宽度")
@@ -401,12 +451,14 @@ def verify(base, out):
                 receipts["历史回放"].append({"trace-id":trace, "两个下载可见且与任务一致":True,**record})
             if history.count():
                 loc("#back-desk").click()
-                wait()
+                expect(loc("#start-task")).to_be_enabled()
+                assert workspace == proof("desk-state", "business-tabs", "features")
+                assert calls["POST /api/desk/preview"] == before
                 assert "2022-06-06" in loc("#desk-state").inner_text()
                 assert loc("#report-block").is_hidden()
                 if receipts["提交拦截"]:
                     assert loc("#start-task").is_enabled()
-            assert not errors
+            assert len(receipts["提交拦截"]) == 4 and not errors
             (out/"实测.json").write_text(json.dumps(receipts,ensure_ascii=False,indent=2),encoding="utf8")
             print("通过",receipts["宽度"],"预览",calls["POST /api/desk/preview"],"历史",history.count())
         except Exception:
@@ -419,8 +471,17 @@ def verify(base, out):
 
 def run():
     import yaml
+
     from run_stack import LocalStack
     from tools.check_t03 import free_ports
+
+    class IsolatedStack(LocalStack):
+        # 不调用 run.py 的配置迁移。模型目录与提交在浏览器中使用受控响应。
+        def launch(self, name, *args):
+            if name == "web":
+                args = ("-m", "uvicorn", "riskapp.app:app", "--host", "127.0.0.1",
+                        "--port", str(self.web_port))
+            super().launch(name, *args)
 
     qa = os.environ.get("QA_PYTHON") or Path(os.environ["TEMP"])/"option-risk-qa/Scripts/python.exe"
     out = next(path for n in range(1,1000) if not (path:=ROOT/f"var/checks/m12-ui-v{n}").exists())
@@ -428,7 +489,7 @@ def run():
     print(out,flush=True)
     with TemporaryDirectory() as tmp:
         ports = free_ports(6)
-        assert not set(ports).intersection({8765,8785})
+        assert not set(ports).intersection({8765, 8770, 8771, 8772, 8773, 8774, 8785})
         config = yaml.safe_load((ROOT/"config/gateway.yaml").read_bytes())
         for port,service in zip(ports,config["services"].values()):
             service["url"] = f"http://127.0.0.1:{port}/mcp"
@@ -454,7 +515,27 @@ def run():
                     con.commit()
                 finally:
                     con.close()
-        with (out/"进程.log").open("w",encoding="utf8") as log, LocalStack(cfg,ports[4],ports[5],db_path=db,log=log) as stack:
+        root = Path(tmp)
+        market = root / "market"
+        (market / "index").mkdir(parents=True)
+        for item in (ROOT / "var/market/index").glob("mkt-real-*.json"):
+            shutil.copyfile(item, market / "index" / item.name)
+            shutil.copyfile(item.parent.parent / item.name, market / item.name)
+        if db.exists():
+            con = sqlite3.connect(db)
+            try:
+                for (raw,) in con.execute("SELECT inputs FROM tasks"):
+                    ref = json.loads(raw)["data_id"] + ".json"
+                    assert Path(ref).name == ref and ref.startswith("mkt-")
+                    shutil.copyfile(ROOT / "var/market" / ref, market / ref)
+            finally:
+                con.close()
+        shutil.copytree(ROOT / "var/study_v5", root / "study_v5")
+        clean = {k: v for k, v in os.environ.items()
+                 if not k.endswith(("_KEY", "_TOKEN", "_PROXY")) and not k.startswith(("RISK", "OPENAI_", "GATEWAY_"))}
+        clean.update(RISKAPP_DATA_DIR=tmp, PYTHONDONTWRITEBYTECODE="1", OPENAI_AGENTS_DISABLE_TRACING="1")
+        with (patch.dict(os.environ, clean, clear=True), (out/"进程.log").open("w",encoding="utf8") as log,
+              IsolatedStack(cfg,ports[4],ports[5],db_path=db,log=log) as stack):
             assert len(stack.children)==6
             subprocess.run([str(qa),"-X","utf8",str(Path(__file__).resolve()),"--browser",base,str(out)],check=True,cwd=ROOT)
             assert all(p.poll() is None for p in stack.children.values())

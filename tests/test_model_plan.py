@@ -1,4 +1,6 @@
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -33,6 +35,11 @@ class PlanValidationTests(unittest.TestCase):
     def test_omitted_required_tool(self):
         with self.assertRaises(ValueError):
             self.parse(("risk__assess_market", {}, "always"), required=["case__search_cases"])
+
+
+def setUpModule():
+    root = Path(unittest.enterModuleContext(TemporaryDirectory()))
+    unittest.enterModuleContext(patch("riskapp.models.ACCESS_FILE", root / "models.json"))
 
 
 class SelectionTests(unittest.TestCase):

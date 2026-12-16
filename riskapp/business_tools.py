@@ -1,9 +1,11 @@
 """可通过网关调用的本地业务工具。"""
+import re
+
 from riskapp.contracts import ToolRequest
 from riskapp.desk_sim import VERSION as SIM_VERSION, check_history
 from riskapp.gateway_types import GatewayError, GatewayResult
 from riskapp.market import list_snapshots, load_snapshot
-from riskapp.risk_archive import archive_report, assessment_for, similar_cases, store_assessment
+from riskapp.risk_archive import V1_TITLES, archive_report, assessment_for, similar_cases, store_assessment
 
 
 def get_iv_surface(request: ToolRequest) -> GatewayResult:
@@ -102,9 +104,10 @@ def search_cases(request):
                          payload={"matches": matches})
 
 
-def _validate_simulation_reading(supplied):
-    """独立模拟报告必须使用分段解读，不能回落到旧版模拟回归模板。"""
-    from riskapp.reading import TITLES
+def _validate_reading(supplied, record):
+    """真实和模拟报告共用分段约束，核查内容以本次归档引用的量化证据为准。"""
+    from riskapp.reading import TITLES, watch_items
+
     analysis = supplied.get("analysis")
     required = {"intent", "provider", "requested_model", "tokens", "latency_ms", "skills",
                 "skill_reasons", "model_calls", "reading"}
@@ -114,17 +117,66 @@ def _validate_simulation_reading(supplied):
             or not isinstance(analysis["model_calls"], list)
             or any(not isinstance(c, dict) or not {"stage", "total_tokens", "latency_ms"} <= c.keys()
                    for c in analysis["model_calls"])):
-        raise GatewayError("独立模拟报告缺少分析过程或模型调用记录。")
+        raise GatewayError("报告缺少分析过程或模型调用记录。")
     reading = analysis["reading"]
-    if (not isinstance(reading, dict) or reading.get("version") != "reading-v1"
-            or reading.get("generation") not in ("local", "mixed", "model")
+    if not isinstance(reading, dict) or reading.get("version") not in ("reading-v1", "reading-v2"):
+        raise GatewayError("报告缺少支持的分段解读版本。")
+    current = reading["version"] == "reading-v2"
+    checks = watch_items(record) if current else []
+    titles = ({k: title for k, title in TITLES.items() if k != "watch" or checks} if current else V1_TITLES)
+    if (reading.get("generation") not in ("local", "mixed", "model")
             or not isinstance(reading.get("summary"), str) or not reading["summary"].strip()
             or reading["summary"] != supplied.get("narrative")
-            or not isinstance(reading.get("sections"), list) or len(reading["sections"]) != len(TITLES)
+            or not isinstance(reading.get("sections"), list) or len(reading["sections"]) != len(titles)
             or any(not isinstance(block, dict) or block.get("id") != key or block.get("title") != title
                    or not isinstance(block.get("text"), str) or not block["text"].strip()
-                   for block, (key, title) in zip(reading["sections"], TITLES.items()))):
-        raise GatewayError("独立模拟报告缺少完整分段解读，或摘要与正文不一致。")
+                   or (current and block.keys() != {"id", "title", "text"})
+                   for block, (key, title) in zip(reading["sections"], titles.items()))):
+        raise GatewayError("报告缺少完整分段解读，或摘要与正文不一致。")
+    if not current:
+        return
+    if checks and reading["sections"][-1]["text"] != "\n".join(checks):
+        raise GatewayError("报告的重点核查事项与本次量化证据不一致。")
+    paragraphs = [reading["summary"], *(s["text"] for s in reading["sections"] if s["id"] != "watch")]
+    if any(re.search(r"(?m)^\s*#|历史案例|案例对照|代表日|相似事件|重点核查事项", text)
+           for text in paragraphs):
+        raise GatewayError("市场和持仓正文不得插入额外标题、历史案例分析或核查段落。")
+    allowed = {"version", "generation", "heading", "summary", "standalone_summary", "sections",
+               "model_sections", "fallback_sections", "fallback_details", "fallback_reason", "limitations"}
+    highlights = analysis.get("highlights", [])
+    if (reading.keys() - allowed or supplied["case"].keys() - {"status", "matches", "reason", "preview"}
+            or not isinstance(highlights, list)
+            or any(not isinstance(h, dict) or h.get("skill") not in ("surface", "greeks", "portfolio")
+                   for h in highlights)):
+        raise GatewayError("报告包含额外解读，历史案例仅保留结构化结果。")
+    model, local = reading.get("model_sections"), reading.get("fallback_sections")
+    details = reading.get("fallback_details")
+    if (not isinstance(model, list) or not isinstance(local, list)
+            or any(k not in ("summary", "market", "portfolio") for k in model + local)
+            or len(set(model + local)) != len(model + local)
+            or not {"summary", "market"} <= set(model + local)
+            or not isinstance(details, dict) or details.keys() != set(local)
+            or any(not isinstance(why, str) or not why.strip() for why in details.values())
+            or (reading.get("fallback_reason") is not None and not isinstance(reading["fallback_reason"], str))
+            or reading["generation"] != ("local" if not model else "mixed" if local else "model")):
+        raise GatewayError("报告的解读来源与分段记录不一致。")
+
+
+def _validate_skill_versions(analysis):
+    """兼容无版本的离线调用。声明版本时必须与实际选用的 Skill 一一对应。"""
+    if not isinstance(analysis, dict) or "skill_versions" not in analysis:
+        return
+    from riskapp.skill_catalog import NAMES, SKILL_VERSION_PATTERN
+
+    skills = analysis.get("skills")
+    reasons = analysis.get("skill_reasons")
+    versions = analysis["skill_versions"]
+    if (not isinstance(skills, list) or not isinstance(versions, dict) or not isinstance(reasons, dict)
+            or any(name not in NAMES for name in skills)
+            or len(skills) != len(versions) or set(skills) != versions.keys() or reasons.keys() != versions.keys()
+            or any(not isinstance(reasons.get(name), str) or not reasons[name].strip() for name in skills)
+            or any(not isinstance(v, str) or not re.fullmatch(SKILL_VERSION_PATTERN, v) for v in versions.values())):
+        raise GatewayError("报告中的 Skill 版本、调用名单与调用原因不一致。")
 
 
 def save_report(request):
@@ -134,10 +186,13 @@ def save_report(request):
     if not isinstance(case, dict):
         raise GatewayError("归档缺少案例检索状态")
     status = case.get("status")
-    if record.get("simulation", {}).get("version") == SIM_VERSION:
+    simulated_desk = record.get("simulation", {}).get("version") == SIM_VERSION
+    if simulated_desk:
         if status != "not_requested" or case.get("matches", []) != []:
             raise GatewayError("独立模拟报告禁止引用自动匹配的历史案例。")
-        _validate_simulation_reading(supplied)
+    if simulated_desk or (isinstance(supplied.get("analysis"), dict) and "reading" in supplied["analysis"]):
+        _validate_reading(supplied, record)
+    _validate_skill_versions(supplied.get("analysis"))
     matches = case.get("matches", [])
     grade = record["alert_level"]
     if status in ("matched", "no_match"):
@@ -156,6 +211,31 @@ def save_report(request):
         result["analysis"] = dict(supplied["analysis"])
         if "reading" in result["analysis"]:
             result["reading"] = result["analysis"].pop("reading")
+    if "valid_indicator_count" in record or (result.get("reading") or {}).get("version") == "reading-v2":
+        from riskapp.reading import limitations
+        note = limitations(record)
+        if "reading" in result:
+            if not isinstance(result["reading"], dict) or result["reading"].get("limitations") != note:
+                raise GatewayError("归档的数据完整性说明与量化证据不一致。")
+        elif note:
+            # 旧版离线回归和直接归档未提供分段解读，也须保留同源缺项说明。
+            result["limitations"] = note
+    reading = result.get("reading")
+    if reading and (reading["version"] == "reading-v2" or "heading" in reading or "standalone_summary" in reading):
+        from riskapp.reading import _heading
+        heading = _heading(record)
+        if reading["version"] == "reading-v1":
+            # 旧版使用单一质量标签及“自调张数”，不把新标签写回旧归档。
+            from riskapp.reading import _quality_label, quality_tags
+
+            if tags := quality_tags(record):
+                heading = heading.removesuffix(" · " + " · ".join(tags))
+            heading = heading.replace("（自定义张数）", "（自调张数）")
+            if tag := _quality_label(record):
+                heading += " · " + tag
+        if (reading.get("heading") != heading or reading.get("summary") != result["narrative"]
+                or reading.get("standalone_summary") != heading + "\n\n" + result["narrative"]):
+            raise GatewayError("归档的报告题头、独立摘要或正文与本次分析不一致。")
     path = archive_report(result)
     return GatewayResult(trace_id=request.trace_id, tool=request.tool, as_of=request.as_of,
                          source=request.source, data_id=request.data_id, summary="已归档中文风险报告。",

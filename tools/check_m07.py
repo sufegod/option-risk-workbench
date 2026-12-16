@@ -1,4 +1,4 @@
-"""离线重放固定的 V4 规则，独立核对逐日分位、案例与研究统计。"""
+"""离线重放当前规则，独立核对逐日分位、案例与研究统计。"""
 import csv
 import hashlib
 import json
@@ -76,14 +76,20 @@ def verify_percentiles(calendar, refs):
                 assert row[k+"_level"] == ("" if expected is None else str(expected)), (day, k)
                 assert int(row[k+"_count"]) == counts[k], (day, k, "有效数不符")
                 checks += 1
-            grade = max(levels.values()) if None not in levels.values() else None
+            valid = [v for v in levels.values() if v is not None]
+            grade = max(valid, default=None)
+            assert int(row["valid_indicator_count"]) == len(valid)
+            assert int(row["valid_iv_nodes"]) == len(nodes)
+            missing = json.loads(row["missing_indicators"])
+            assert [issue["name"] for issue in missing] == [k for k, v in levels.items() if v is None]
+            assert all(issue["code"] and issue["reason"] for issue in missing)
             histogram[str(grade)] += 1
             expected_triggers = [k for k in FEATURES if grade and levels[k] == grade]
             assert row["level"] == ("" if grade is None else str(grade)) and row["triggers"] == ",".join(expected_triggers)
         for k, v in values.items():
             measures[k].append(v)
         history.append(current)
-    assert read("features.json")["grades"] == dict(histogram)
+    assert read("features.json")["grades"] == {g: histogram[g] for g in ("0", "1", "2", "3", "None")}
     return checks
 
 
@@ -100,6 +106,9 @@ def analysis_notes(summary, old, new):
     for k, n in summary["grades"].items():
         label = "不可评级" if k == "None" else f"{k} 级"
         notes.append(f"| {label} | {n} | {summary['share_all'][k]:.2%} |")
+    notes.extend(["", "其中" + "、".join(f"{n} 日有 {k} 项可定级"
+                  for k, n in sorted(summary["valid_indicator_days"].items(), reverse=True))
+                  + "。缺项不计零，缺项日的结论仅覆盖可定级指标。逐日分级表保留原因和有效指标数。"])
     longest = [r for r in read("alert_runs.json") if r["days"] == summary["longest_alert_run"]]
     notes.extend(["", f"全期预警共 {summary['alert_run_count']} 段，最长连续 {summary['longest_alert_run']} 个交易日"
                   + "，对应" + "、".join(f" {r['start']} 至 {r['end']}" for r in longest)
@@ -133,10 +142,10 @@ def analysis_notes(summary, old, new):
     notes.extend(["## 计算与证据", "",
                   "- 各节点使用此前 60 个交易日内的有效观测计算中位数及 MAD，少于 40 个或 MAD 为零时排除该节点。保留绝对稳健 Z 值最大的节点。",
                   "- 分位仅比较此前完整 500 个交易日，每个定级序列至少 250 个有效值，分子仅计严格小于当前强度的历史值。期限结构选倒挂与利差日变化两者中较高的有效分位。",
-                  "- 五个指标全部有等级时取最高值，90%、95%、99% 是单项分级阈值。综合 3 级的实际频率受多项指标共同影响，不能直接按 1% 推算。",
+                  "- 在可定级指标中取最高等级。仅当全部无法定级时留空。90%、95%、99% 是单项分级阈值。综合 3 级的实际频率受多项指标共同影响，不能直接按 1% 推算。",
                   "- 数据来源为 AKShare 上交所合约风险截面、腾讯未复权标的收盘价和新浪交易日历。Gamma/Vega 集中度反映标准合约敏感度分布，不代表实际市场持仓。",
                   "- [逐日分级](features.csv) · [统计与质量标记](features.json) · [连续预警区间](alert_runs.json) · [原样本重评](original_cases.json) · [展示案例](cases.json) · [复核记录](audit.json)", ""])
-    write_text(study_dir() / "全样本风险复盘_v1.md", "\n".join(notes))
+    write_text(study_dir() / "全样本风险复盘_v2.md", "\n".join(notes))
 
 
 def main():

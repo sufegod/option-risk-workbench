@@ -1,0 +1,610 @@
+独立验收 M15、M16，候选 0.7.0，量化规则 50etf-daily-v5。请按本次用户新决议裁决各项「通过／须整改／待补证」，逐项引用下列事实。区分阻断与可选建议，明确可执行修法和复测方法。请以 1200 字以内中文回答。仅据下列脱敏证据，禁止读取文件、外部工具或网络。非 T09 三模型对照及云端账号验收。用户指定本轮先实现两个模块、再经你评审修订。模型管理通过受控传输验证，用户未选择真实账户/付费测试，不能据此声称新厂商实网已通过。
+A. M15 用户最终口径。保留五项及计算规则，单项未定级时仅排除该项，综合取其余最高等级并保留非零并列，全部缺失才为空，0 级不得宣称全部无风险。工作台正常显示等级，缺项行的值/分位/等级显示 —，原因统一在报告末尾仅有缺项时说明，质量标记保留。真实正等级照常查案例、模拟市场不写入真实案例。同步六项 Skill、提示、结构化及 Markdown，重算真实全期和案例索引，保护原归档。这一决定取代过去五项齐备才定级的要求。
+复现 .venv/Scripts/python.exe -B -m tools.check_m15。复用 V4 同一市场快照、同一交易日历，预热 650 日，2022-01 至 2026-11。逐行检查原 features.csv 中除 level、triggers 外所有旧字段相等，旧有正式等级另检查 level、triggers 相等，冻结输入与参数未改，历史窗口仍 500/250，IV 60/40，Delta 跨度上限 0.35，分位严格小于，阈值 .90/.95/.99。
+
+{
+ "rule_version": "50etf-daily-v5",
+ "expected_days": 1188,
+ "rated_days": 1188,
+ "unrated_days": 0,
+ "grades": {
+  "0": 794,
+  "1": 182,
+  "2": 161,
+  "3": 51,
+  "None": 0
+ },
+ "alert_days": 394,
+ "trigger_days": {
+  "iv_deviation": 91,
+  "rr25_change": 82,
+  "term_spread": 131,
+  "curvature": 85,
+  "concentration": 98
+ }
+}
+
+{
+ "rule_version": "50etf-daily-v5",
+ "same_indicator_checks": 5940,
+ "newly_rated": {
+  "0": 187,
+  "1": 46,
+  "3": 21,
+  "2": 37
+ },
+ "new_alert_days": 104,
+ "case_rows": 487,
+ "index_sha256": "c49059baaedac7ec51deb0f9c8a59d21f294d1db65e3d7703659f4f80271f900"
+}
+
+原有 897 日等级与主因未变；5/4/3 项有效分别为 897、216、75 日。预警 394 日，保留并列形成 487 条主因记录。证据 var/study_v5/全样本风险复盘_v2.md 与 M15_复核_v2.json。riskapp/quant.py 实现摘录
+        item["level"] = sum(rank >= cut for cut in LEVEL_CUTS) if rank is not None else None
+        if item["value"] is None or rank is None:
+            flags.append(("missing_" if item["value"] is None else "insufficient_baseline_") + name)
+    valid = [item["level"] for item in features.values() if item["level"] is not None]
+    level = max(valid, default=None)
+    triggers = [k for k, v in features.items() if level and v["level"] == level]
+    missing = [_missing_indicator(k, v, day, past) for k, v in features.items() if v["level"] is None]
+    return {"as_of": day["as_of"], "data_id": day["data_id"], "source": day["source"],
+            "alert_level": level, "features": features, "triggers": triggers, "quality_flags": flags,
+            "valid_indicator_count": len(valid), "missing_indicators": missing,
+            "baseline": {"start": past[0]["as_of"] if past else None,
+                         "end": past[-1]["as_of"] if past else None, "count": len(past),
+                         "iv_start": past[-IV_WINDOW:][0]["as_of"] if past else None,
+
+riskapp/reading.py 及归档末尾摘录
+def limitations(risk):
+    """直接引用本次量化证据，模型不能增删报告末尾的缺项说明。"""
+    missing = risk.get("missing_indicators")
+    if not missing:
+        return None
+    n = risk["valid_indicator_count"]
+    total = len(FEATURE_NAMES)
+    lines = [
+        f"本次 {total} 项市场风险指标中，{n} 项可定级。综合评级取有效指标中的最高等级，缺项未按零计算。"
+        if n else f"本次 {total} 项市场风险指标均无法定级，综合等级留空。"
+    ]
+    for item in missing:
+        key = item["name"]
+        lines.append(f"{FEATURE_NAMES[key]}未参与评级。{item['reason']}")
+    if n:
+        blind_spots = "、".join(_LIMITS[item["name"]] for item in missing)
+        lines.append(f"本次评级未覆盖{blind_spots}，不能据此排除相关风险。")
+    return {"title": "数据完整性与分析局限", "text": "\n".join(lines)}
+        result += ["", f"原始行情　{doc['workbench']['base_data_id']}"]
+    result += ["", f"计算证据　{doc['evidence_ref']}", ""]
+    if note := reading.get("limitations"):
+        result += [f"## 八、{note['title']}", "", note["text"].replace("\n", "\n\n"), ""]
+    return "\n".join(result)
+
+六份 Skill 关键句
+case_review 5. 有效指标给出的正式预警同样参与检索，不能因其他指标缺项跳过。比较时限定在共同可核验的触发项及方向，不假设两天有相同的数据覆盖。全部指标无效时跳过，区别于有效项均未触发的 0 级。
+comprehensive 2. 综合等级取有效指标的最高等级，保留全部并列最高的非零触发项。其他已预警指标按严重程度归纳。说明不同信号是否落在相近区域，缺乏证据时不建立因果关系。无预警时可点出最接近阈值的有效指标，不把接近写成已触发。 3. 单项不可评时排除该项，保留【降级数据】标记。至少一项有效即有正式综合等级，五项全部无效才留空。例如偏斜变化无法定级、截面集中度为 3 级时，综合预警为 3 级，按真实市场正式预警规则检索案例。部分有效且为 0 级时，只说明有效指标均未触发，不能概括为所有风险均正常。缺项原因由系统在报
+greeks - 每份标准 M 合约计一次，保留到期日合约，排除已过期与调整合约。报告有效数量与排除情况。版本不明、重复、缺值或分母无效时，不用剩余子集代表完整截面。集中度无法定级时，保留其余有效指标给出的正式等级，文末说明缺项原因。
+portfolio 当市场指标缺项时，仅对有依据的异常做持仓映射。有效指标未触发预警，仍须核对组合自身敞口，不能推断未覆盖的风险也与组合无关。持仓数据不全时单独标明受限项目，不改变市场综合等级。
+report outputs: [核心研判, 市场与持仓解读, 历史案例对照, 核查事项, 存在缺项时附数据完整性与分析局限, 同源 JSON 和 Markdown] 1. **核心风险研判**。明确分析日、来源、正式等级及全部并列主因。综合等级取有效指标中的最高等级，仅在全部无效时留空。0 级只说明参评指标未触发预警，可简述是否接近阈值。关注级交代异常位置和程度，警告级解释形成过程，危险级突出影响范围、同步异常和核查优先级。 8. **数据完整性与分析局限**。仅当有指标未参与评级时，由程序依据本次核验结果
+surface IV 历史偏离可在合格节点中比较，不能把部分节点的结果外推到未覆盖区域。计算 25Δ 节点时，未精确命中须有双侧有效观测且 Delta 跨度不超过 0.35。RR25 的日变化要求相邻交易日各有 30 天期认购、认沽两翼；仅有今日水平不能推断日变化。插值超限、期限覆盖不足和历史样本不足是不同限制，文末按本次证据说明。单项失效不影响其他可定级项。
+
+tools.check_m15_reports，真实快照对四业务函数真实执行，受控规划及故意伪造的‘五项指标全部正常’在缺项时均遭拒绝，断言 JSON 等于执行结果，MD 等于 JSON 重新渲染的全文。var/checks/m15-reports-v2/result.json 摘录
+[
+ {
+  "day": "2025-11-28",
+  "valid": 4,
+  "level": 0,
+  "case": "no_alert",
+  "tools": [
+   "market__get_iv_surface",
+   "risk__assess_market",
+   "report__save_report"
+  ]
+ },
+ {
+  "day": "2026-11-23",
+  "valid": 4,
+  "level": 3,
+  "case": "matched",
+  "tools": [
+   "market__get_iv_surface",
+   "risk__assess_market",
+   "case__search_cases",
+   "report__save_report"
+  ]
+ },
+ {
+  "day": "2024-09-30",
+  "valid": 3,
+  "level": 3,
+  "case": "matched",
+  "tools": [
+   "market__get_iv_surface",
+   "risk__assess_market",
+   "case__search_cases",
+   "report__save_report"
+  ]
+ },
+ {
+  "day": "2026-11-30",
+  "valid": 5,
+  "level": 2,
+  "case": "matched",
+  "tools": [
+   "market__get_iv_surface",
+   "risk__assess_market",
+   "case__search_cases",
+   "report__save_report"
+  ]
+ }
+]
+
+tools.check_m12_ui 隔离本地工作台，40 次预览及旧版任务回放，桌面与移动端未见横向溢出。文字转录来自 var/checks/m12-ui-v9/实测.json 并非你直接看图。
+{
+ "错误": [],
+ "宽度": {
+  "1440": 1440,
+  "1024": 1024,
+  "900": 900,
+  "768": 768,
+  "390": 390,
+  "320": 320,
+  "1366": 1366
+ },
+ "市场降级": {
+  "desk-state": "本地预览 · 2026-11-23 · 未导入持仓",
+  "features": "IV 历史偏离\t1.8325 Z\t66.4%\n有效 500 日\n\t0 级\t高于历史中位数 · 30D · 25Δ 认沽\nRR25 偏斜变化\t—\t—\t—\t—\n期限结构\n日变化定级\n\t日变 -0.4393 个百分点\t82.79%\n有效 459 日\n\t0 级\t利差下降 · 远期升水 · 30D / 60D\n局部曲率\t12.4 个百分点\t90.2%\n有效 500 日\n\t1 级\t局部凸起 · 2026-11-25 · K 3.2\nGamma／Vega 截面集中度\t49.44%\t99.6%\n有效 500 日\n\t3 级\t区域集中 · Gamma · ≤45D / 0.97≤K/S≤1.03",
+  "source-badge": "真实市场 · 【降级数据】市场",
+  "market-answer": "3 级 危险",
+  "quality": "",
+  "triggers": "主触发项 · Gamma／Vega 截面集中度"
+ }
+}
+
+B. M16 验收标准。模型管理不再常驻选择厂商。基于既有连接、密钥特征本地判断，歧义确认服务地址，不跨厂商试密钥；官方及兼容接口/手动指定型号，没有目录权限也可接入。结构化目录、精确型号规则、实测三层能力和来源，按本服务原生档位和别名区分默认、关闭和未确认；不能把成功或推理用量当档位生效。引入 Gemini 官方原生目录及 OpenAI 兼容对话。用户勾选，显示预计请求数，仅模拟数据测试有依赖及参数的双步骤规划和结构化中文报告，两项都通过才能同步；保留 DPAPI、15 分钟票据、任务互斥、旧账户隔离、已有同名更新需显式确认，模型/地址/协议变化须复测。工作台不重启立即使用。无自动全测试、运行时网页抓取、额外 Skill/MCP、余额功能。
+技术与实测。浏览器只在本地匹配注册表公开前缀，sk- 有歧义时不预选，明确目标域名后用户点击才提交。新连接使用随机本机账户，同绑定复用；内置密钥不可重定向。后端会话失效 900 秒，最多16个，探测票据不由客户端提交结论。自定义地址仅校验通过的公网 HTTPS + 连接固定解析 IP，不跟随跳转。密钥不写入回执或日志，同名更新必须 confirm_updates。Windows 单用户 DPAPI 加密，并绑定账户/协议/地址，原子替换。以下为脱敏代码摘录。
+
+function recognize() {
+    const key = keyInput.value.trim();
+    // 规则来自本机，所有输入事件仅在当前页面匹配。通用前缀不预选任何一个服务。
+    const matches = registry.flatMap(p => p.prefixes.filter(s => key.startsWith(s))
+      .map(s => [s.length, p.kind]));
+    const max = Math.max(0, ...matches.map(([n]) => n));
+    const ids = key.startsWith("sk-ant-") ? [] : matches.filter(([n]) => n === max).map(([,id]) => id);
+    source.value = ids.length === 1 ? ids[0] : "";
+    $("source-field").hidden = !key || ids.length === 1;
+    $("change-source").hidden = !key || !$("source-field").hidden;
+    updateSource();
+  }
+
+  function updateSource() {
+    const key = keyInput.value.trim(), provider = registry.find(p => p.kind === source.value);
+    const custom = provider?.kind === "custom";
+    $("model-endpoint-field").hidden = $("connection-name-field").hidden = !custom;
+    endpoint.required = custom;
+    let domain = "";
+    try {
+      const url = new URL(custom ? endpoint.value.trim() : provider?.endpoint);
+      if (url.protocol === "https:" && !url.username && !url.password &&
+          !url.search && !url.hash && !url.host.includes(key.toLowerCase())) domain = url.host;
+    } catch {}
+    const manual = $("manual-connection").open && $("manual-model").value.trim();
+    $("discover-models").disabled = busy || !key || !provider || !domain;
+    $("discover-models").textContent = manual ? "解析指定型号" : "解析模型";
+    $("connection-hint").textContent = !key ? "在本地识别密钥来源，同步后加密保存在本机。" :
+      key.startsWith("sk-ant-") && !provider ? "尚未接入 Claude 原生协议。请核实密钥来源。" :
+      !provider ? "请确认来源。若通过第三方平台接入，请选择其他兼容服务。" :
+      !domain ? "请填写有效的公网 HTTPS 基地址。" :
+      provider.name + " · " + (manual ? "测试时" : "解析和测试时") + "密钥仅发送至 " + domain;
+  }
+
+def _match_account(target, specs):
+    for provider, spec in specs.items():
+        if not spec.enabled:
+            continue
+        try:
+            existing = models.model_target(provider)
+        except models.ModelAccessError:
+            continue
+        if secrets.compare_digest(existing.key.encode(), target.key.encode()):
+            if target != existing:
+                raise HTTPException(422, "此凭据已有绑定服务，请选择原有连接。")
+            return provider
+    return None
+
+def canonical_effort(kind: str, model: str, value) -> str | None:
+    if not isinstance(value, str):
+        return None
+    level = value.lower()
+    if kind == "deepseek":
+        level = {"minimal": "low", "medium": "high", "xhigh": "high"}.get(level, level)
+    if kind == "gemini" and model in RULES["gemini"] and level == "minimal" and model.startswith(("gemini-4-", "gemini-2.5-")):
+        level = "low"
+    return level if level in get_args(Effort) and level != "default" else None
+
+meta = info.get("effort") if isinstance(info.get("effort"), dict) else {}
+    declared = meta.get("supported_levels", info.get("reasoning_efforts", info.get("supported_reasoning_efforts")))
+    default = canonical_effort(kind, model, meta.get("default_level", info.get("default_effort")))
+    disable = _flag(info, ("supports_disable_reasoning", "can_disable_thinking"))
+    # 强制推理的协议不暴露关闭按钮。DeepSeek 的 supported_levels 只枚举开启时的档位。
+    if kind in {"kimi", "gemini"} and rule and "none" not in rule.levels:
+        disable = False
+    if flags["thinking"] is False or flags["reasoning_control"] is False:
+        levels = []
+    elif isinstance(declared, list):
+        levels = [canonical_effort(kind, model, v) for v in declared]
+        if rule and kind == "deepseek" and disable is None:
+            levels.append("none")
+        if rule and default is None:
+            default = rule.default
+    elif rule:
+        levels = list(rule.levels)
+        default = default or rule.default
+    elif known and not known.tested_at:
+        levels = list(known.efforts)
+        default = default or known.default_effort
+    else:
+        levels = []
+    if disable is True and flags["thinking"] is not False and flags["reasoning_control"] is not False:
+        levels.append("none")
+    if disable is False:
+        levels = [e for e in levels if e != "none"]
+    efforts = [e for e in get_args(Effort) if e != "default" and e in levels]
+    if default not in efforts:
+        default = "default"
+        efforts.insert(0, default)
+    adjustable = any(e not in {"default", "none"} for e in efforts)
+
+def _check_reading(text):
+    # 只对模拟用例验证输出协议与关键事实。正式任务另有完整逐段证据校验。
+    doc = json.loads(text)
+    if not isinstance(doc, dict) or set(doc) != {"summary", "market", "watch"}:
+        raise ValueError
+    values = list(doc.values())
+    if (any(not isinstance(v, str) or len(re.findall(r"[\u4e00-\u9fff]", v)) < 6
+            or len(v) > 400 for v in values) or len({v.strip() for v in values}) != 3
+            or "模拟" not in doc["summary"] or "2级" not in doc["summary"].replace(" ", "")
+            or "认沽" not in doc["market"] or re.search(r"(?:[013一三零]|无)\s*级|无预警|无风险", text)):
+        raise ValueError
+
+
+def _verify(row, names, source):
+    for name in names:
+        row["capabilities"][name] = {"status": "verified", "source": source}
+
+
+@router.post("/probe")
+async def probe(body: Probe):
+    session = _session(body.session_id)
+    if body.model not in session.rows:
+        raise HTTPException(422, "型号不在本次接入清单内。")
+    if body.model in session.testing:
+        raise HTTPException(409, "该型号正在实测，请稍候。")
+    if body.use_default and body.model not in session.retry_default:
+        raise HTTPException(422, "当前型号无需改用服务端默认参数。")
+    session.retry_default.discard(body.model)
+    row = deepcopy(session.rows[body.model])
+    session.passed.pop(body.model, None)
+    session.testing.add(body.model)
+    row.update(status="failed", checks={"planning": "pending", "report": "pending"},
+               effort_status="untested", retry_default=False)
+    if body.use_default:
+        row.update(efforts=["default"], default_effort="default")
+        row["capabilities"]["reasoning_control"] = {"status": "unknown", "source": "原推理参数不兼容"}
+    checks = row["checks"]
+    effort = row["default_effort"]
+    selection = {"provider": session.provider, "model": body.model, "reasoning_effort": effort}
+    checks.update(effort=effort, protocol=pc.PROTOCOL, binding=models.check_binding(session.target, body.model))
+    start = monotonic()
+    stage = "planning"
+    try:
+        instructions, payload = models._plan_prompt(
+            "模拟测试。先取得市场曲面，再基于该曲面评估市场风险，仅按此顺序执行这两个步骤。",
+            CATALOG, "两个工具都必须无条件执行，行情参数为空对象，风险评估的 mode 必须是 comprehensive。", [TOOL, RISK])
+        async with asyncio.timeout(120):
+            first = await models._run_model(session.target, selection, instructions, payload,
+                                            planning=True, probe=True)
+        plan = models.validate_plan(first.text, CATALOG, [TOOL, RISK])
+        if [s.tool for s in plan.steps] != [TOOL, RISK]:
+            raise ValueError
+        checks["planning"] = "passed"
+        row["json_mode"] = "supported"
+        _verify(row, ["text", "json_mode", "planning"], "模拟工具规划实测")
+        stage = "report"
+        async with asyncio.timeout(120):
+            second = await models._run_model(
+                session.target, selection,
+                "根据模拟证据只输出一个 JSON 对象。summary 必须含“模拟”和“2级”，"
+                "market 解释认沽翼变化并包含“认沽”，watch 写复核建议。每项用不同的完整中文句子，至少六个汉字。",
+                {"格式": "reading-v1", "需要字段": ["summary", "market", "watch"],
+                 "模拟结果": "模拟市场综合预警2级，认沽翼隐含波动率相对上升，需复核近月认沽报价。"},
+                planning=False, probe=True)
+        _check_reading(second.text)
+        checks["report"] = "passed"
+        _verify(row, ["report"], "模拟解读实测")
+        replies = (first, second)
+        actual = {r.actual_model for r in replies if r.actual_model}
+        if any(not re.fullmatch(models.MODEL_ID, name) for name in actual) or len(actual) > 1:
+            raise ValueError
+        checks["actual_model"] = next(iter(actual), "")
+        if any((r.reasoning_tokens or 0) > 0 for r in replies):
+            row["thinking"] = "supported"
+            _verify(row, ["thinking"], "服务返回推理用量")
+        if effort == "default":
+            row["effort_status"] = "default"
+        elif any(r.actual_effort and r.actual_effort != effort for r in replies):
+            raise models.ModelAccessError("服务回执的实际档位与请求不一致。", effort_rejected=True)
+        elif all(r.actual_effort == effort for r in replies):
+            row["effort_status"] = "verified"
+            _verify(row, ["reasoning_control"], "两次请求均有实际档位回执")
+        else:
+            row["effort_status"] = "accepted"
+        row.update(status="passed", message="工具规划和模拟报告均已通过。",
+                   tested_at=datetime.now(UTC).isoformat(timespec="seconds"))
+        row["source"] += " · 双项实测"
+        session.passed[body.model] = row
+    except models.ModelAccessError as exc:
+        row["message"] = _http_message(exc.status_code) if exc.status_code else str(exc)
+        if exc.effort_rejected and effort != "default":
+            session.retry_default.add(body.model)
+            row.update(effort_status="unsupported", retry_default=True,
+                       message="服务未接受指定的推理档位，可改用默认参数重新测试。")
+    except TimeoutError:
+        row["message"] = "请求超时，请稍后重试。"
+    except (ValueError, TypeError, AttributeError, RecursionError):
+        row["message"] = "输出缺少必要内容、参数或执行顺序不符合要求，或两次回执型号不一致。"
+    finally:
+        session.testing.discard(body.model)
+    _session(body.session_id)
+    if row["status"] != "passed":
+        checks[stage] = "failed"
+        row["message"] = ("工具规划" if stage == "planning" else "报告解读") + "未通过。" + row["message"]
+    row["latency_ms"] = round((monotonic() - start) * 1000)
+    return row
+
+@router.post("/sync")
+async def sync(body: Sync):
+    session = _session(body.session_id)
+    ids = body.models
+    if len(set(ids)) != len(ids) or any(
+        m not in session.passed or m in session.testing for m in ids
+    ):
+        raise HTTPException(422, "仅可同步本次已通过工具规划和报告解读测试的型号，每项限选一次。")
+    updates = [m for m in ids if m in session.installed]
+    if updates and not body.confirm_updates:
+        raise HTTPException(422, "请先确认更新已接入型号的能力和测试记录。")
+    provider = session.provider
+    fields = ("id", "name", "efforts", "default_effort", "capabilities", "context_length",
+              "max_output_tokens", "source", "tested_at", "checks", "effort_status")
+    additions = [models.ModelSpec(**{k: session.passed[m][k] for k in fields}) for m in ids]
+    try:
+        records = models.saved_models()
+        specs = models._specs()
+        if session.new:
+            if provider in records or _match_account(session.target, specs):
+                raise HTTPException(409, "连接已存在，请从已接入模型重新解析。")
+            name = _unique_name(session.name, specs)
+            target = session.target
+            records[provider] = models.SavedModels(
+                kind=target.kind, name=name, models=additions, secret=models.protect_key(provider, target),
+                endpoint=target.endpoint if target.kind == "custom" else "",
+            )
+        else:
+            if (provider not in specs or not specs[provider].enabled
+                    or session.target != models.model_target(provider)
+                    or {m.id: m for m in specs[provider].models} != session.installed):
+                raise HTTPException(409, "原有配置已变更，请重新获取模型。")
+            name = specs[provider].name
+            if provider in records:
+                merged = {m.id: m for m in records[provider].models}
+                merged.update({m.id: m for m in additions})
+                records[provider].models = list(merged.values())
+            else:
+                records[provider] = models.SavedModels(kind=session.target.kind, models=additions)
+        models.save_models(records)
+        _sessions.pop(body.session_id, None)
+        return {"provider": provider, "name": name, "added": [m for m in ids if m not in updates],
+                "updated": updates, "catalog": models.provider_catalog()}
+    except models.ModelAccessError as exc:
+        raise HTTPException(503, str(exc)) from None
+
+版本绑定及实际返回型号核对
+def _checked_spec(provider: str, record: SavedModels, item: ModelSpec) -> ModelSpec:
+    if not item.tested_at and not item.checks:
+        return item  # 兼容早期未记录双测的型号。
+    checks = item.checks
+    if (item.tested_at and checks.get("planning") == checks.get("report") == "passed"
+            and checks.get("protocol") == catalog_rules.PROTOCOL
+            and checks.get("binding") == _probe_signature(record.kind, _endpoint(record), item.id)
+            and _record_id(provider, item) not in _changed_versions):
+        return item
+    return item.model_copy(update={"tested_at": "", "checks": {"state": "stale"}, "effort_status": "untested",
+                                   "capabilities": {}, "source": "", "context_length": None, "max_output_tokens": None,
+                                   "efforts": ["default"], "default_effort": "default"})
+async def _complete(provider: str, instructions: str, payload: dict, *, planning: bool,
+                    model: str | None = None, reasoning_effort: str | None = None) -> ModelReply:
+    item, selection = _selection(provider, model, reasoning_effort)
+    target = model_target(provider)
+    if item.tested_at and item.checks["binding"] != check_binding(target, item.id):
+        raise ModelAccessError("模型服务与测试记录不符，请重新测试。")
+    reply = await _run_model(target, selection, instructions, payload, planning=planning)
+    expected = item.checks.get("actual_model")
+    if expected and reply.actual_model and reply.actual_model != expected:
+        _changed_versions.add(_record_id(provider, item))
+        raise ModelAccessError("服务返回的实际型号已发生变化，请在模型管理中重新测试并同步。")
+    return reply
+
+模型接口 HTTP 传输受控，tests/test_model_admin.py、tests/test_provider_catalog.py。覆盖同一 Key 跨地址复用拒绝，sk-前缀，Gemini 两页单一域名原生目录 x-goog-api-key / 兼容 POST Bearer，兼容商同名不冒用厂商能力。测试中未选型号零生成调用。档位成功仅 accepted，返回明确 effective 才 verified；指定档位被拒后用户可手动用默认参数重测。规划缺步、多步、顺序/参数/执行条件错误、报告缺字段、误报级别或格式不符均拒同步；失败撤销同会话上次通过状态。临时账户实测凭据保存与解密、同名更新确认、任务占用拒绝、票据过期、旧版本可选。tools.check_management 的浏览器端拦截目录、探测和同步，后台真实网关检查；端到端另见下项。
+C. M15+M16 端到端验证。tools.check_m15_m16 复制真实行情到临时目录，启动四个实际 MCP 服务、本机网关及 FastAPI 网页，隔离 SQLite 和模型凭据，仅在 Python HTTP 传输层模拟外部厂商，真实 DOM 操作及 OpenAI Agents SDK。用临时假密钥识别目标域，返回2款仅勾1款，校验请求序列和生成参数后立即使用 XHigh 跑三次真实市场分析。专门返回错误的“全部正常”文本测试本地解读回退。逐项断言 0/3/2 级、案例状态、缺项数据行四个 —、桌面和 390px 无横向溢出、网页和 JSON 附注一致，Markdown 在统一换行后以相同附注结尾，完整输入不显示附注，凭据未进浏览器存储、正文和下载文件。视觉细节由开发方核对，以下为实际可读文字与动作记录。
+
+var/checks/m15-m16-v3/网页.json 及 受控厂商.json
+{
+ "Edge": "159.0.4402.55",
+ "接入": "gemini-4-neon\n\nGoogle Gemini · generativelanguage.googleapis.com · OpenAI 兼容协议\n\n推理档位　默认 / Low / Medium / High / XHigh　默认由服务端决定\n\n上下文 8,192　最大输出 待确认 tokens\n\n文本生成\n实测通过\n模拟工具规划实测\nJSON 输出\n实测通过\n模拟工具规划实测\n工具规划\n实测通过\n模拟工具规划实测\n报告解读\n实测通过\n模拟解读实测\n深度思考\n支持\n本地型号规则 2026-12-15\n调节档位\n支持\n本地型号规则 2026-12-15\n图片理解\n支持\n本地型号规则 2026-12-15\n原生工具\n支持\n本地型号规则 2026-12-15\n流式响应\n支持\n本地型号规则 2026-12-15\n\n工具规划 通过　报告解读 通过\n\n测试档位 默认 · 使用服务端默认\n\n回执型号 gemini-4-neon\n\n最近通过测试 2026/12/15 11:06:35",
+ "选择": "Google Gemini · gemini-4-neon · XHigh",
+ "任务": [
+  {
+   "日期": "2025-11-28",
+   "等级": 0,
+   "有效": 4,
+   "案例": "no_alert",
+   "触发": [],
+   "报告末尾": "数据完整性与分析局限本次 5 项市场风险指标中，4 项可定级。综合评级取有效指标中的最高等级，缺项未按零计算。\nRR25 偏斜变化未参与评级。当日和上一交易日（2025-11-27）估算 25Δ 认购期权 IV 所需的 Delta 跨度分别为 0.375 和 0.369，均超过上限 0.35。无法计算 30 天 RR25 日变化。\n本次评级未覆盖认购与认沽两翼相对定价的日变化，不能据此排除相关风险。"
+  },
+  {
+   "日期": "2026-11-23",
+   "等级": 3,
+   "有效": 4,
+   "案例": "matched",
+   "触发": [
+    "concentration"
+   ],
+   "报告末尾": "数据完整性与分析局限本次 5 项市场风险指标中，4 项可定级。综合评级取有效指标中的最高等级，缺项未按零计算。\nRR25 偏斜变化未参与评级。上一交易日（2026-11-20），估算剩余期限为 5 天的 25Δ 认购期权 IV 所需的 Delta 跨度为 0.434，超过上限 0.35。当日 RR25 水平可计算，但无法计算日变化。\n本次评级未覆盖认购与认沽两翼相对定价的日变化，不能据此排除相关风险。"
+  },
+  {
+   "日期": "2026-11-30",
+   "等级": 2,
+   "有效": 5,
+   "案例": "matched",
+   "触发": [
+    "rr25_change"
+   ],
+   "报告末尾": ""
+  }
+ ]
+}
+["目录", "规划测试", "报告测试", "任务规划", "任务解读", "任务规划", "任务解读", "任务规划", "任务解读"]
+
+var/checks/management-v4/管理界面.json
+{
+ "宽度": {
+  "01_模型接入-1366": {
+   "page": 1366,
+   "left": 253,
+   "right": 1113,
+   "dialog": 0,
+   "body": 0
+  },
+  "01_模型接入-320": {
+   "page": 320,
+   "left": 8,
+   "right": 312,
+   "dialog": 0,
+   "body": 0
+  },
+  "02_模型测试-1366": {
+   "page": 1366,
+   "left": 253,
+   "right": 1113,
+   "dialog": 0,
+   "body": 0
+  },
+  "02_模型测试-320": {
+   "page": 320,
+   "left": 8,
+   "right": 312,
+   "dialog": 0,
+   "body": 0
+  },
+  "04_模型详情-1366": {
+   "page": 1366,
+   "left": 253,
+   "right": 1113,
+   "dialog": 0,
+   "body": 0
+  },
+  "04_模型详情-320": {
+   "page": 320,
+   "left": 8,
+   "right": 312,
+   "dialog": 0,
+   "body": 0
+  },
+  "03_网关配置-1366": {
+   "page": 1366,
+   "left": 253,
+   "right": 1113,
+   "dialog": 0,
+   "body": 0
+  },
+  "03_网关配置-320": {
+   "page": 320,
+   "left": 8,
+   "right": 312,
+   "dialog": 0,
+   "body": 0
+  }
+ },
+ "错误": [],
+ "受控解析失败": "鉴权或模型权限校验失败（HTTP 401）。",
+ "同步后分析设置": "研究组模型 · research/analysis-2026 · 默认"
+}
+
+D. .venv/Scripts/python.exe -X utf8 -B -m unittest discover -s tests -v，var/checks/M15_M16_单测_v2.txt 核心通过项摘录（仅保留方法名，套件无失败、无跳过）
+test_omission_and_tampering_rejected_before_writing
+test_tied_alerts_and_appendix_are_same_in_both_formats
+test_without_any_grade_and_without_any_gap
+test_zero_is_limited_to_effective_scope_and_rejects_unsupported_claims
+test_zero_percentile_tie_does_not_promote_a_missing_indicator
+test_atomic_write_failure_and_concurrent_duplicate
+test_cannot_redirect_existing_credentials_or_send_to_private_networks
+test_custom_discover_probe_sync_and_runtime
+test_discard_timeout_and_credential_change
+test_double_test_invalid_order_arguments_and_report_never_sync
+test_existing_identity_append_only_and_nested_efforts
+test_failed_probe_cancels_previous_success_and_hides_untrusted_data
+test_gemini_discovery_native_pages_chat_and_unambiguous_receipt
+test_manual_id_reuse_and_update_with_confirmation
+test_new_official_account_and_later_append
+test_official_addresses_and_defaults
+test_rejected_level_requires_explicit_default_retry
+test_tampered_endpoint_cannot_receive_saved_credentials
+test_workbench_rejects_foreign_origins_and_masks_bad_input
+test_workbench_submit_synced_model_and_block_changes_during_task
+test_binding_requires_same_model_protocol_and_service
+test_builtin_update_requires_both_checks_and_respects_disabled_flag
+test_deepseek_aliases_and_protocol_specific_capabilities
+test_gemini_known_and_unknown
+test_key_hints_do_not_guess_custom_owners
+test_kimi_and_openai_have_distinct_defaults
+test_new_declaration_beats_static_config
+test_no_inferred_compatibility_by_brand_or_untrusted_claim
+test_change_in_actual_model_requires_retest
+test_google_auth_channel_and_confirmed_service_only
+test_kimi_budget_and_truncation
+test_new_openai_account_cannot_inherit_existing_environment_scope
+test_only_explicit_receipt_can_confirm_effort
+test_rejection_is_distinct_from_generic_errors
+test_499_500_slots_and_249_250_observations
+test_concentration_and_portfolio
+test_curve_residual_and_term
+test_equal_contract_weight_bucket_sum_expiry_day_and_adjustment
+test_exact_thresholds_and_term_series_counts
+test_historical_values_do_not_change_with_future_inputs
+test_iv_60_days_node_specific_39_40_and_mad
+test_mad_zero_gap_and_sparse_grid
+test_missing_core_no_fake_grade_and_no_lookahead
+test_missing_days_do_not_extend_slots_or_join_rr
+test_missing_expiry_and_outside_delta_are_not_span_rejections
+test_one_missing_metric_retains_three_level_wing_and_ties
+test_rr25_interpolates_delta_then_constant_30_day_tenor
+test_rr25_rejection_details_identify_both_dates_and_side
+test_wing_mirrors_and_all_tied_triggers
+test_zero_to_five_valid_indicators
+-----------------------------------
+Ran 170 tests in 150.828s
+
+OK
+
+SHA256
+riskapp/quant.py c1bf532f6f187ebbaf92314643e2ac366ff8b80563d484727c22243b0fa595c3
+riskapp/case_index.py e6fc70d6ede58a1e7d8712d3db78e9a2a43fc6b79c9f8d887002be630983ace6
+riskapp/reading.py 6b9812b389d8a1253b5d6c111e8725e34ba3becb1f7151adb499b0778ae6adf6
+riskapp/reading_markdown.py 3144c5e8b564613e866d721c294b26895f693ce87dc38725433fd685c3d08afb
+riskapp/models.py d2b83636ab07a8f2a8314ca23df1fd735ea8589e02a23e481e82b992da726b7d
+riskapp/model_admin.py 75816ef1247d0b12c51677464eb7103107cdca43ac2691c57a4a6205aed420f2
+riskapp/provider_catalog.py fe3886f28d1d76be26adc407d4d20859a1eafefbe3cf378bd4ff1a42e6756728
+riskapp/static/app.js 0f09d7f9b35378755428359ffb9e35ee6fc1cd83693e637620a319f0e54935af
+riskapp/static/simulation.js d0a3ff1fa82e212d457e7bcf34b2aa85ba14362409b370747ff8de5429ddc167
+riskapp/static/management.js 033214aa87715e5213b64ee1b20c72c6fe19036ce65d6a52e9bd086c763dbc9b
+riskapp/static/index.html 7cfe3a462d8892b7710784eaeeb8d37325c0889c232571b7d46d9aaf5571be05
+riskapp/static/management.css d33c5af1b96ffa2201e15356c00001b7e81bce61966b7e256a390a2d17830045
+var/study_v5/features.csv 11886ad4375ed5efdc37f053035fdee36cf1b6af4ae597f15b743d243424ed60

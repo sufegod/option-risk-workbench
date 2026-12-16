@@ -1,0 +1,89 @@
+M17 工作台 0.8.0 正式独立功能验收，Windows 本机。请按 A～E 引用实测逐项判通过／须整改／待补证，给出整体结论、阻断点与可选项及复测方法。仅评本轮变更，简明中文约600字。GPT 已开发和自测。评审限下文，未附截图，UI 以 Edge 操作转录为据，不评视觉。审批后才切换原 8765 及生产迁移，真实账户鉴权、付费测试、金融模型重评与 T09 均不在本轮。测试全部使用临时目录和模拟凭据，除本次 Gemini 审查外无真实厂商请求。
+采纳的范围 
+A 01/02/04/10 静态 config/models.yaml 留作研究基线，三家存量同机迁移，原 ID 保留。网页与内置统一写 config/local/models_state.json 和 credentials.dpapi.json。保留原 .env 和 var/model_access.json 不清理、不回读，绝不改旧报告。老预设可标明历史配置沿用，无凭据的 GPT 不显示。03 另拆 providers.yaml 暂缓。
+B 05/06/11 账户改显示名、启停、移除、换钥，型号启停、移除、复测。新钥双测过且确认才换，新钥未测项待重测，失败旧配置有效。绑定服务和凭据版本。
+C 07/08/12 管理页展示全部，工作台只列可用。固定默认或记住上次正式任务，每型号独立默认档。失效不擅自跨账户切换。
+D 09 可移植脱敏配置预览再确认，只追加，换机待绑定重测，不复用凭据、回执。
+E 13 新任务独立保存名称、型号、版本回执、档位，旧报告兼容。现有工具链和分析不回退。
+复现 .venv/Scripts/python.exe -B -X utf8 -m unittest discover -s tests -v。var/checks/M17_单测_v2.txt 摘录
+Ran 200 tests in 149.319s
+
+OK
+其中 M17 以下各测试通过
+direct_execution_saves_names_even_if_planning_fails / failed_preference_write_preserves_accepted_task_and_legacy_inputs / queued_identity_survives_account_change_and_reopening / report_identity_handles_legacy_and_custom_names / 401_prevents_reuse_and_late_401_does_not_disable_new_version / activation_and_recovery_in_separate_catalogs / busy_workbench_rejects_all_managed_writes / deleted_last_choice_never_switches_to_different_fixed_account / export_roundtrip_unbound_cannot_reuse_receipts / foreign_binding_is_blocked_while_disabled / model_drift_stays_blocked_until_reprobe / no_leaks_in_views_and_export / preference_validation_and_conflicting_update / rebind_requires_success_and_explicit_confirmation / remove_does_not_resurrect_baseline_or_legacy_secret / wrong_revision_blocks_an_earlier_key_probe / disabled_or_deleted_accounts_never_use_environment_or_old_file / failed_first_decryption_leaves_previous_files_in_place / first_migration_interrupted_replays_verified_pair / interrupted_rekey_recovers_both_old_files_after_restart / manual_edits_and_missing_vault_do_not_fall_back / migrate_once_preserves_ids_receipts_and_source_files / new_key_invalidates_both_legacy_eligibility_and_previous_receipt / old_stale_marker_cannot_be_revived_by_migration / stale_writer_cannot_overwrite_new_process_revision
+A tests/test_m17_storage.py 使用真实 Windows DPAPI 和全新 Python 子进程。原预设+网页模拟账户迁移，原 ID、密钥回读相等、旧双测 revision 保留、无回执标 legacy、未配 GPT 隐藏；模板和旧网页文件逐字节相同。旧 .stale 迁入为失效。重复启动把 .env 读取替身设为抛错，仍正常；停用或删除仍无回读。手改回执、调换密文、错 revision、同时缺文件均拒绝。子进程变更后旧版本写入被拒。注入 os.replace 在密文已写、状态未写时报错，首次迁移在新进程重放完整配对，换钥时在新进程恢复旧状态和旧密文且两文件字节完全相同。git check-ignore config/local/models_state.json config/local/credentials.dpapi.json 两项都命中。run.py 启动先 migrate；跨进程写共用原有 Windows 命名锁。关键摘录如下。
+if not a or not a.key_version or provider not in self.keys or (a.auth_failed and not include_revoked):
+a.legacy_ids.clear()
+a.key_version = secrets.token_hex(16)
+if p in self.keys and not self.keys[p].startswith("dpapi:"):
+if doc["revision"] != vault["revision"] or digest != _digest(doc, keys):
+_parse(pair[STATE], pair[VAULT])
+_atomic(root / name, pair[name])
+_recover(root)
+_recover(root)
+if active():
+if _parse(before[STATE], before[VAULT]).state.revision != snap.state.revision:
+vault = {"revision": snap.state.revision, "credentials": snap.keys, "seal": _seal(doc, snap.keys)}
+_atomic(root / UNDO, before or {STATE: doc, VAULT: vault})
+_atomic(root / VAULT, vault)
+_atomic(root / STATE, doc)
+(root / UNDO).unlink()
+if active():
+snap.bind(p, target)
+a.legacy_ids.append(item.id)
+if not snap.credential(p):
+bound = bool(snap.credential(p))
+entropy = _binding(provider, target.kind, target.endpoint) + version.encode()
+data = win32crypt.CryptProtectData(target.key.encode(), None, entropy, None, None, 1)
+entropy = _binding(provider, record.kind, endpoint) + version.encode()
+mutex = win32event.CreateMutex(None, False, "Local\\riskapp-model-" + name)
+row = next((r for r in model_store.catalog(snap, management=False) if r["provider"] == provider), {})
+return model_store.catalog(model_store.read(), management=False)
+model_store.reject_key(provider, snap.state.accounts[provider].key_version)
+B 旧会话同步 409，原账户不变。换钥双测失败或未确认不得同步。运行收到明确401后阻断该版凭据，旧401不撤销新绑定。不同服务复用同钥在发出请求前拒绝，即使原账户已停用。分析执行期间同步、账号管理、导入均经 configuration_change 互斥，busy 写入模拟返回409。读取历史和本地预览不受限。
+if body.replace_key or body.endpoint or body.name:
+return p, snap.state.accounts[p].name, snap.target(p)
+if body.replace_key:
+model_settings._check_revision(snap, session.revision)
+snap.bind(p, target)
+if not confirm or _managed_match(snap, target):
+snap.bind(p, target)
+m.checks = {"state": "stale"}
+elif target != snap.target(p):
+m.checks["key_version"] = a.key_version
+m.enabled = merged[m.id].enabled
+if body.replace_key:
+snap.state.revision if snap else "", body.replace_key)
+if session.revision:
+model_settings._check_revision(model_store.read(), session.revision)
+m not in session.passed or m in session.testing for m in ids
+if session.revision:
+if not m.checks and not m.tested_at:
+return m.id in a.legacy_ids
+return (m.checks.get("key_version") == a.key_version and bool(a.key_version)
+and bool(models._checked_spec(p, a, m).tested_at))
+choice = prefs.last if prefs.mode == "last" else prefs.fixed
+return None, "启动账户的密钥鉴权失败，请重新绑定。"
+return None, "启动偏好已不可用，请手动选择可用的账户、型号和档位。"
+if not management and status not in ("legacy", "ready"):
+if a and a.key_version == version and not a.auth_failed:
+B～E 实际 Edge＋FastAPI，命令 python -B -m tools.check_m17_ui。证据 var/checks/m17-ui-v4/网页.json 及受控传输.json。网关目录与执行器替身，真实本地配置写入、DPAPI 与接入双测，在 HTTP 传输层返回厂商模拟数据。共 14 次受控请求。宽度 1366/320 的账户总览、偏好、换钥、导入预览和导入后状态均无横向溢出。{"错误": [], "Edge": "159.0.4402.55", "迁移与改名": "已迁入两家五款，未配置 GPT 隐藏。新增两款后共三家七款。改名后原账户 ID 不变。", "固定默认": "答辩专用 Gemini · gemini-4-neon · XHigh", "另一型号": "答辩专用 Gemini · gemini-4-hydrogen · Low", "上次使用": "答辩专用 Gemini · gemini-4-hydrogen · Low", "默认停用": "启动偏好已不可用，请手动选择可用的账户、型号和档位。", "启停": "停用后管理页可见，工作台隐藏。重新启用后可选。已覆盖单项型号和整账户。", "更换密钥": {"无效新密钥": "401 转为管理接口 502，原记录及版本不变", "仅重测一款": {"gemini-4-hydrogen": "stale", "gemini-4-neon": "ready"}}, "复测": "选中待复测的 Hydrogen，复用当前账户，仅测试这款。确认更新后两款均可用。", "导出导入": {"导出": "不含密钥、密文、测试记录和版本绑定", "预览未提交": true, "待绑定账户": 3, "可用账户": 3}, "重新绑定": "已绑定密钥被本地拒绝。新密钥仅复测 Neon，导入账户另一款未放行。原账户两款仍可用，偏好不变。", "工作台联动": "新增时临时选中新型号；换密钥、复测、给导入账户绑定密钥均未改变当前选择。", "移除": "移除一款不影响另一款，随后删除该测试账户，刷新后未重新出现。", "删除后历史展示": "答辩专用 Gemini · gemini-4-hydrogen · Low"}
+D 导出仅投影 PortableModel 公开字段及启停/账户描述/能力提示/偏好，以序号替代本机账户ID；检查无明文、密文、key_version、checks、绑定、测试时间和账户ID。禁止导入额外字段，伪造 checks 返回422。导入到空配置时保留固定账户偏好及档位，但当前模型为空，直到重绑重测；非空配置只追加不覆盖偏好。摘录
+self.endpoint = models.custom_endpoint(self.endpoint)
+items.append({**{k: m[k] for k in PortableModel.model_fields if k != "capabilities"},
+if _contains_key(json.dumps(doc, ensure_ascii=False), snap):
+a = store.Account(name=name, kind=account.kind, source="import", models=[],
+capabilities=flags, source="导入待核验", checks={"state": "stale"}))
+if entry.provider not in aliases:
+if not body.confirm:
+if not original:
+E tests/test_m17_history.py 合成任务通过真实队列、临时 SQLite、模拟网关、真实报告归档，验证改名后持久的账户与型号名称、请求 ID、实际返回型号、档位，偏好写失败不影响提交；老报告有原字段可读。正式数据不被测试使用。另一批 python -B -m tools.check_m15_m16 在临时配置用真实网页、任务、网关与四个 MCP 业务服务，仅厂商 HTTP 受控，使用真实市场快照副本。var/checks/m15-m16-v7/网页.json 和受控厂商.json。模型接入与分析请求顺序 ['目录', '规划测试', '报告测试', '任务规划', '任务解读', '任务规划', '任务解读', '任务规划', '任务解读']；三次归档并核对日期/有效项/等级/案例 [('2025-11-28', 4, 0, 'no_alert'), ('2026-11-23', 4, 3, 'matched'), ('2026-11-30', 5, 2, 'matched')]
+names = models.selection_names(body.provider, choice["model"])
+"reasoning_effort": choice["reasoning_effort"], **names}
+store.queue_task(trace_id, dict(inputs, provider=body.provider), body.provider)
+model_store.remember(choice)
+if provider_name and model_name else models.selection_names(provider, model))
+"goal": goal, "provider": provider, **options, **names, **info}, provider)
+state.update(provider=provider, skill_reasons={}, highlights=[], model_calls=[], **options, **names)
+metadata.update(**names, reasoning_effort=reasoning_effort, requested_model=plan_reply.model,
+Edge 复测始末源文件摘要一致，SHA256 前16位 app.py 15311344482cc592, models.py 6aba17236936e650, model_admin.py c8d6487a6de659b7, model_settings.py 77510fa67d19a158, model_store.py b0c223ba275e01f9, web_tasks.py 7a44f6afa94c7281, static/app.js ad825d54d919d5fd, static/management.js 45631b70e43ef3b4, static/index.html 11fac2c1e35206f2, static/management.css cb069598b6ca0869

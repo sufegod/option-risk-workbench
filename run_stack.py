@@ -9,9 +9,6 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from riskapp.gateway import read_config
-
-
 ROOT = Path(__file__).resolve().parent
 
 
@@ -33,14 +30,16 @@ class LocalStack:
     def launch(self, name, *args):
         env = self.env.copy()
         if name != "web":
-            for secret in ("OPENAI_API_KEY", "DEEPSEEK_API_KEY", "KIMI_API_KEY", "MOONSHOT_API_KEY"):
+            for secret in ("OPENAI_API_KEY", "DEEPSEEK_API_KEY", "KIMI_API_KEY", "MOONSHOT_API_KEY", "GEMINI_API_KEY"):
                 env.pop(secret, None)
         if name not in {"web", "gateway"}:
             env.pop("GATEWAY_API_KEY", None)
         if name == "web":
             env.pop("RISK_SERVICE_KEY", None)
-        self.children[name] = subprocess.Popen([sys.executable, *args], cwd=ROOT, env=env,
-                                               stdout=self.log, stderr=self.log)
+        self.children[name] = self.spawn(name, args, env)
+
+    def spawn(self, name, args, env):
+        return subprocess.Popen([sys.executable, *args], cwd=ROOT, env=env, stdout=self.log, stderr=self.log)
 
     def ready(self, name, port):
         end = time.monotonic() + 90
@@ -54,9 +53,14 @@ class LocalStack:
                 time.sleep(0.1)
         raise TimeoutError(f"{name} 在端口 {port} 未就绪")
 
+    def service_ports(self):
+        from riskapp.gateway import read_config
+
+        return {name: urlsplit(service.url).port for name, service in
+                read_config(self.config).services.items() if service.enabled}
+
     def __enter__(self):
-        ports = {name: urlsplit(service.url).port for name, service in
-                 read_config(self.config).services.items() if service.enabled}
+        ports = self.service_ports()
         all_ports = [*ports.values(), self.gateway_port]
         if self.web_port is not None:
             all_ports.append(self.web_port)

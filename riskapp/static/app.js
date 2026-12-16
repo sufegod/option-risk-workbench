@@ -3,12 +3,12 @@
 const $ = (id) => document.getElementById(id);
 const providers = { deepseek: "DeepSeek", kimi: "Kimi", gpt: "GPT" };
 const modes = { comprehensive: "综合预警", surface: "波动率曲面", greeks: "Greeks 截面集中度", portfolio: "持仓与情景", case_review: "历史案例回溯", report: "报告", auto: "自动选择" };
-const efforts = { none: "Off", low: "Low", high: "High", max: "Max", default: "默认" };
+const efforts = { none: "关闭思考", minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "XHigh", max: "Max", default: "默认" };
 const tools = { market__get_iv_surface: "获取波动率曲面", risk__assess_market: "执行市场风险评估", case__search_cases: "检索历史风险案例", report__save_report: "生成并归档风险报告" };
 const features = { iv_deviation: "IV 历史偏离", rr25_change: "RR25 偏斜变化", term_spread: "期限结构", curvature: "局部曲率", concentration: "Gamma／Vega 截面集中度" };
 const directions = { above: "高于历史中位数", below: "低于历史中位数", call_wing: "认购翼", put_wing: "认沽翼", inverted: "近端倒挂", upward_term: "远期升水", flat: "期限平坦", slope_rise: "利差上升", slope_fall: "利差下降", bump: "局部凸起", dip: "局部凹陷", high: "区域集中", atm: "平值" };
-const caseLabels = { matched: "已匹配", no_match: "无匹配", unavailable: "服务不可用", unevaluable: "无正式等级", no_alert: "无预警", not_requested: "未请求", failed: "检索失败", denied: "调用拒绝", attempted: "检索中" };
-const statuses = { queued: "已排队", running: "运行中", completed: "已完成", partial: "部分完成", failed: "失败", ok: "成功", skipped: "跳过", loaded: "已加载", accepted: "已校验", rejected: "已拒绝", denied: "已拒绝", started: "开始", fallback: "使用本地说明" };
+const caseLabels = { matched: "已匹配", no_match: "未匹配到相似事件", unavailable: "服务不可用", unevaluable: "暂无法确定综合等级", no_alert: "无预警", not_requested: "未请求", failed: "检索失败", denied: "调用拒绝", attempted: "检索中" };
+const statuses = { queued: "已排队", running: "运行中", completed: "已完成", partial: "部分完成", failed: "失败", ok: "成功", skipped: "跳过", loaded: "已加载", accepted: "已校验", rejected: "已拒绝", denied: "已拒绝", started: "开始", fallback: "使用本地解读" };
 const eventTypes = { task: "任务", step: "执行步骤", skill: "加载技能", plan: "规划", retry: "重试", case: "历史案例", tool: "网关调用", auth: "网关鉴权", intent: "意图识别", narrative: "报告解读", focus: "重点分析" };
 const fmt = (v, digits = 3) => Number.isFinite(v) ? v.toLocaleString("zh-CN", { maximumFractionDigits: digits }) : "缺失";
 const percent = (v) => Number.isFinite(v) ? fmt(v * 100, 2) + "%" : "缺失";
@@ -49,12 +49,19 @@ function selectedModel() {
 function selectedEffort() {
   return $("effort").querySelector("input:checked")?.value;
 }
+function workbenchChoice() {
+  if ($("provider").value === "local") return {provider:"local"};
+  const model = selectedModel();
+  return model ? {provider: $("provider").value, model: model.id, reasoning_effort: selectedEffort()} : null;
+}
 function setSubmitState() {
   const model = selectedModel();
-  const valid = model && (!model.efforts.length || model.efforts.includes(selectedEffort()));
+  const local = $("provider").value === "local";
+  const valid = local || (model && (!model.efforts.length || model.efforts.includes(selectedEffort())));
   $("start-task").disabled = submitting || !valid || !desk.ready || !!active?.running;
-  $("run-label").textContent = submitting ? "提交中…" : active?.running ? "分析中…" : "运行分析";
-  $("selected-model").textContent = model ? [providers[$("provider").value], model.name, efforts[selectedEffort()]].filter(Boolean).join(" · ") : "未配置模型";
+  $("run-label").textContent = desk.previewing ? "本地试算中…" : submitting ? "提交中…" : active?.running ? "分析中…" : "运行分析";
+  $("selected-model").textContent = local ? "仅本地试算 · 不生成报告" : model ? [providers[$("provider").value], model.name, efforts[selectedEffort()]].filter(Boolean).join(" · ") :
+    modelOptions.length ? "请选择模型" : "暂无可用模型";
   desk.lockControls();
 }
 async function loadSamples() {
@@ -65,43 +72,63 @@ async function loadSamples() {
   const years = [...new Set(dates.map((d) => d.slice(0, 4)))].reverse();
   selectChoices("trade-year", years.map((y) => [y, y + " 年"]), preferred?.as_of.slice(0, 4));
   desk.setRange(dates[0], dates.at(-1));
-  await selectDate(preferred);
+  selectDate(preferred);
 }
-async function selectDate(preferred) {
+function selectDate(preferred) {
   const year = $("trade-year").value;
   const month = preferred?.as_of.slice(5, 7) || $("trade-month").value;
   const day = preferred?.as_of.slice(8) || $("trade-day").value;
-  const inYear = dates.filter((d) => d.startsWith(year + "-"));
-  const months = [...new Set(inYear.map((d) => d.slice(5, 7)))];
-  // 用户选中的年、月优先。若原日休市则取月内最近交易日，等距取较早者。
-  const candidates = months.includes(month) ? inYear.filter((d) => d.slice(5, 7) === month) : inYear;
-  const target = [year, month, day].join("-");
-  // 跨年遇到 2 月 29 日等无效日期时，先取当月末日，再比较可用交易日。
-  const monthEnd = new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate();
-  const reference = Date.UTC(Number(year), Number(month) - 1, Math.min(Number(day), monthEnd));
-  const offset = (date) => Math.abs(Date.parse(date) - reference);
-  const selected = candidates.reduce((best, d) => !best || offset(d) < offset(best) ? d : best, "");
-  selectChoices("trade-month", months.map((m) => [m, m + " 月"]), selected.slice(5, 7));
-  const days = inYear.filter((d) => d.slice(5, 7) === $("trade-month").value).map((d) => d.slice(8));
-  selectChoices("trade-day", days.map((d) => [d, d + " 日"]), selected.slice(8));
-  message("date-message", selected && selected !== target ? "已选最近可用交易日 " + selected : "");
-  await desk.preview(samples.find((s) => s.as_of === selected));
+  const inYear = dates.filter(d => d.startsWith(year + "-"));
+  // 只保留仍然有效的值，休市日不替用户选取另一个日期。
+  function update(id, values, prior, unit) {
+    const rows = values.map(v => [v, v + " " + unit]);
+    if (!values.includes(prior)) rows.unshift(["", "选" + unit]);
+    selectChoices(id, rows, prior);
+    $(id).disabled = !values.length;
+  }
+  update("trade-month", [...new Set(inYear.map(d => d.slice(5, 7)))], month, "月");
+  update("trade-day", inYear.filter(d => d.slice(5, 7) === $("trade-month").value).map(d => d.slice(8)), day, "日");
+  const selected = [year, $("trade-month").value, $("trade-day").value].join("-");
+  desk.selectSample(samples.find(s => s.as_of === selected));
 }
-async function loadModels() {
-  modelOptions = (await api("/api/models")).filter((p) => p.configured && p.models?.length);
-  selectChoices("provider", modelOptions.map((p) => [p.provider, p.name || providers[p.provider] || p.provider]), "deepseek");
-  message("model-message", modelOptions.length ? "" : "尚未配置可用模型。请先配置模型厂商，再刷新页面。");
-  selectProvider();
+async function loadModelDirectory() {
+  const [catalog, overview] = await Promise.all([
+    api("/api/models", {cache: "no-store"}),
+    api("/api/model-admin/overview", {cache: "no-store", headers: {"X-Workbench-Action": "manage"}})
+  ]);
+  return {catalog, overview};
 }
-function selectProvider() {
+function applyModelCatalog(catalog, choice, warning = "") {
+  modelOptions = catalog.filter((p) => p.configured && p.models?.length);
+  for (const p of modelOptions) providers[p.provider] = p.name || providers[p.provider] || p.provider;
+  const selected = modelOptions.find(p => p.provider === choice?.provider);
+  const model = selected?.models.find(m => m.id === choice.model);
+  // 账户或型号失效时保留空选项，避免浏览器自动选中第一个收费账户。
+  const options = modelOptions.map(p => [p.provider, providers[p.provider]]);
+  const local = choice?.provider === "local" || !options.length;
+  if (!model && !local) options.unshift(["", "请选择账户"]);
+  options.push(["local", "仅本地试算（不调用模型）"]);
+  selectChoices("provider", options, local ? "local" : model ? selected.provider : "");
+  selectProvider(model?.id, choice?.reasoning_effort);
+  if (!warning && !model && !local) warning = "请在分析设置中选择账户与模型。";
+  if (!warning && !modelOptions.length) warning = "暂无可用模型。点击“运行分析”可在本地试算，也可在“模型管理”中接入模型。";
+  if (model && choice.reasoning_effort && !model.efforts.includes(choice.reasoning_effort)) {
+    warning = "此前档位已不可用，请在分析设置中核对当前型号的推理档位。";
+  }
+  message("model-message", warning);
+}
+function selectProvider(modelId, effort) {
   const provider = modelOptions.find((p) => p.provider === $("provider").value);
-  selectChoices("model", (provider?.models || []).map((m) => [m.id, m.name]), provider?.model);
-  selectModel();
+  selectChoices("model", (provider?.models || []).map((m) => [m.id, m.name]), modelId || provider?.model);
+  selectModel(effort);
 }
 function selectModel(previous) {
   const model = selectedModel(), levels = model?.efforts || [];
   const current = levels.includes(previous) ? previous : model?.default_effort;
   $("model").title = model?.id || "";
+  const local = $("provider").value === "local";
+  $("goal").disabled = local;
+  if (model || local) message("model-message", "");
   $("effort-group").hidden = !levels.length;
   $("effort").replaceChildren(...levels.map((level) => {
     const label = node("label"), radio = node("input");
@@ -185,7 +212,7 @@ function renderEvents(events) {
   const loaded = rows.filter((e) => e.event_type === "skill" && e.status === "loaded").map((e) => e.summary);
   const skills = result?.skills || loaded;
   $("skills").replaceChildren(...[...new Set(skills)].map((s) =>
-    node("span", [(modes[s] || s) + " Skill", result?.skill_reasons?.[s]].filter(Boolean).join(" · "))));
+    node("span", [(modes[s] || s) + " Skill", result?.skill_versions?.[s] && "v" + result.skill_versions[s], result?.skill_reasons?.[s]].filter(Boolean).join(" · "))));
   $("events").replaceChildren(...(rows.length ? rows.map((e) => {
     const row = node("li"), head = node("div", null, "evt-head");
     const time = e.created_at ? new Date(e.created_at).toLocaleTimeString("zh-CN", { hour12: false }) : "";
@@ -207,6 +234,15 @@ function featureLocation(name, f) {
     curvature: [loc.expiry, loc.strike && "K " + fmt(loc.strike)], concentration: [labels[loc.greek] || loc.greek, loc.region] };
   return [...new Set([directions[f.direction] || f.direction, ...(extras[name] || [])].filter(Boolean))].join(" · ") || "—";
 }
+function qualitySummary(risk, degraded) {
+  const notes = [], count = risk?.valid_indicator_count;
+  if (Number.isInteger(count) && count < 5) notes.push("【" + count + "/5 项参评】");
+  else if ((risk?.alert_level == null && risk?.features) || risk?.quality_flags?.length) notes.push("【市场数据不完整】");
+  if (risk?.portfolio?.degraded) notes.push("【持仓数据不完整】");
+  if (risk?.scenario?.degraded || risk?.scenario?.quality_flags?.length) notes.push("【情景数据不完整】");
+  if (!notes.length && degraded) notes.push(risk?.simulation ? "【情景数据不完整】" : "【数据不完整】");
+  return notes.join(" ");
+}
 function taskInfo(task) {
   const i = task.inputs || {}, r = task.result || {};
   const provider = i.provider || r.provider || task.model;
@@ -217,12 +253,12 @@ function taskInfo(task) {
   const book = r.risk?.workbench || i.workbench;
   const independent = simulation?.version === "SIM-DESK-V2";
   const source = simulation ? [independent ? "【模拟市场】" : i.as_of + " · 【模拟测试】", desk.legacyName(simulation),
-    (simulation.degraded || task.degraded) && "【降级数据】"] :
+    qualitySummary(r.risk, simulation.degraded || task.degraded)] :
     [i.as_of, i.source && kind(i.source), legacy && modes[r.mode || i.mode], book && desk.describe(book),
-      (r.risk?.quality_flags?.length > 0 || r.risk?.portfolio?.degraded || r.risk?.scenario?.degraded || task.degraded) && "【降级数据】"];
+      qualitySummary(r.risk, task.degraded)];
   return {
     source: source.filter(Boolean).join(" · "),
-    model: [providers[provider] || provider, model, efforts[effort] || effort || "档位未记录"].filter(Boolean).join(" · "),
+    model: [i.provider_name || providers[provider] || provider, i.model_name || model, efforts[effort] || effort || "档位未记录"].filter(Boolean).join(" · "),
     goal: i.goal?.trim() || (legacy ? "未记录" : "默认综合分析")
   };
 }
@@ -242,18 +278,25 @@ function renderResult(task) {
   const result = task.result || {}, risk = result.risk, report = result.report;
   const inputs = task.inputs || {}, info = taskInfo(task);
   const snapshotId = inputs.data_id || result.data_id;
-  $("report-block").hidden = active?.dismissed || (!risk && !result.error);
+  $("report-block").hidden = !risk && !result.error;
   const doc = report?.reading;
-  const reading = doc?.version === "reading-v1" && typeof doc.summary==="string" &&
+  const reading = ["reading-v1", "reading-v2"].includes(doc?.version) && typeof doc.summary==="string" &&
     Array.isArray(doc.sections) && doc.sections.length &&
     doc.sections.every(s=>typeof s?.text==="string" && typeof s?.title==="string") ? doc : null;
-  const generation = {local:"本地解读",mixed:"模型与本地联合解读",model:"模型解读"};
+  const concise = reading?.version === "reading-v2";
+  const generation = {local:"本地解读",mixed:concise ? "部分段落采用本地解读" : "模型与本地联合解读",model:concise ? "模型解读与本地核验" : "模型解读"};
   $("focus").hidden = true;
   $("focus").open = false;
   $("highlights").replaceChildren();
   $("narrative").replaceChildren();
   $("watch-reading").hidden = true;
   $("watch-reading").replaceChildren();
+  const limits = $("report-limitations");
+  limits.replaceChildren();
+  limits.hidden = !reading?.limitations?.text;
+  if (!limits.hidden) {
+    limits.append(node("strong", reading.limitations.title), node("p", reading.limitations.text));
+  }
   $("report-json").hidden = $("report-md").hidden = $("archived").hidden = !risk || !task.report_path;
   for (const id of ["report-json","report-md","result-snapshot"]) $(id).removeAttribute("href");
   $("result-snapshot").hidden = !snapshotId;
@@ -261,15 +304,19 @@ function renderResult(task) {
   $("report-json").removeAttribute("href");
   $("report-md").removeAttribute("href");
   $("risk-level").dataset.grade = risk?.alert_level ?? "unknown";
-  $("risk-level").textContent = risk ? (risk.alert_level == null ? "不可评估" : risk.alert_level + " 级") : "待分析";
-  $("result-meta").textContent = task.inputs ? [info.source, info.model, statuses[task.status],
+  $("risk-level").textContent = risk ? (risk.alert_level == null ? "无法定级" : risk.alert_level + " 级") : "待分析";
+  $("result-meta").textContent = task.inputs ? [reading?.heading || info.source, info.model, statuses[task.status],
     generation[reading?.generation], task.report_path && "报告已归档"].filter(Boolean).join(" · ") : "等待量化结果。";
   message("result-error", result.error);
   if (!risk) return;
-  const highlights = reading?.sections?.filter(s=>s.id!=="watch") || result.highlights || [];
-  const watch = reading?.sections?.find(s=>s.id==="watch");
-  if (watch) {
-    $("watch-reading").append(node("strong",watch.title),node("p",watch.text));
+  const highlights = reading?.sections?.filter(s => concise ? ["market", "portfolio"].includes(s.id) : s.id !== "watch") || result.highlights || [];
+  const watch = reading?.sections?.find(s => s.id === "watch");
+  if (watch?.text.trim()) {
+    const content = concise ? node("ul") : node("p", watch.text);
+    if (concise) {
+      for (const line of watch.text.split(/\r?\n/).map(s => s.trim()).filter(Boolean)) content.append(node("li", line));
+    }
+    $("watch-reading").append(node("strong", watch.title), content);
     $("watch-reading").hidden = false;
   }
   $("focus").hidden = !highlights.length;
@@ -302,11 +349,12 @@ function renderTask(task) {
   const info = taskInfo(task), r = task.result || {};
   const actualModels = [...new Set(r.model_calls?.map((c) => c.actual_model).filter(Boolean))];
   $("task-details").hidden = !task.inputs;
+  const requested = task.inputs?.model;
   keyValues("task-details", [["行情快照", info.source], ["模型配置", info.model],
+    ["请求型号", task.inputs?.model_name && task.inputs.model_name !== requested ? requested : ""],
     ["接口返回模型", actualModels.join("、") || (r.model_calls?.length && "未提供")], ["分析目标", info.goal],
     ["意图识别", r.intent], ["分析重点", r.highlights?.map((item) => item.title || modes[item.skill]).join("、")]]);
   renderPlan(task.plan);
-  renderResult(task);
 }
 async function readTask(view) {
   const task = await api(view.base);
@@ -318,15 +366,15 @@ async function readTask(view) {
   }
   return task;
 }
-async function openTask(id, replay = false) {
+async function openTask(id, replay = false, run = null) {
+  if (replay && (submitting || active?.running || desk.editing)) return;
   active?.stream?.close();
   clearTimeout(active?.timer);
-  const view = { id, base: "/api/tasks/" + encodeURIComponent(id), events: new Map() };
+  const view = { id, base: "/api/tasks/" + encodeURIComponent(id), events: new Map(), replay, run, running:true };
+  if (replay) view.previous = active?.replay ? active.previous : active;
   active = view;
-  view.running = true;
-  setSubmitState();
-  view.replay = replay;
   if (replay) desk.beginReplay();
+  setSubmitState();
   renderTask({ trace_id: id, status: "running" });
   renderEvents(view.events);
   async function follow() {
@@ -337,9 +385,13 @@ async function openTask(id, replay = false) {
       for (const row of events) view.events.set(row.event_id, row);
       renderEvents(view.events);
       if (!["running", "queued"].includes(task.status)) {
-        view.running = false;
         message("form-message", "");
-        await desk.finishTask(task, view);
+        try { await desk.finishTask(task, view); }
+        catch (e) {
+          if (active === view) message("form-message", "结果读取失败，请从历史任务重新打开。" + e.message);
+        }
+        if (active !== view) return;
+        view.running = false;
         setSubmitState();
         await loadHistory();
         return;
@@ -370,6 +422,7 @@ async function loadHistory() {
       const btn = node("button", null, "list-row");
       btn.type = "button";
       btn.dataset.trace = t.trace_id;
+      btn.disabled = !!active?.running || submitting || desk.editing;
       const info = taskInfo(t);
       const context = node("span");
       context.append(node("strong", info.source), node("small", info.model));
@@ -416,7 +469,9 @@ function directoryEntry(type, id, row) {
   const isSkill = type === "skills";
   const details = node("details"), heading = node("summary"), body = node("div", null, "details");
   details.id = type + "-" + id;
-  heading.append(node("strong", itemTitle(type, id)), node("code", id), node("span", row.description));
+  const code = isSkill && row.version ? id + " · v" + row.version : id;
+  heading.append(node("strong", itemTitle(type, id)), node("code", code),
+    node("span", (isSkill ? "职责 · " : "") + row.description));
   function block(label, value) {
     if (!value || (Array.isArray(value) && !value.length)) return;
     body.append(node("h3", label));
@@ -477,27 +532,41 @@ async function loadDirectory(type, refresh = false) {
     renderDirectories();
   }
 }
+function leaveReplay() {
+  if (!active?.replay) return;
+  active.stream?.close();
+  clearTimeout(active.timer);
+  active = active.previous;
+  renderTask(active?.task || {trace_id:"—", status:"等待任务"});
+  renderEvents(active?.events || new Map());
+  message("form-message", "");
+  desk.restore();
+}
+
 async function submit(event) {
   event.preventDefault();
   if ($("start-task").disabled || submitting || !desk.ready) return;
-  message("form-message", "正在创建任务…");
+  const run = desk.draft();
+  if (run.choice.provider === "local") return desk.preview(run);
   submitting = true;
+  message("form-message", "正在创建任务…");
   setSubmitState();
   try {
-    const {data_id, ...workbench} = desk.request;
-    const payload = { data_id, workbench, provider: $("provider").value, model: $("model").value,
-      reasoning_effort: selectedEffort(), goal: $("goal").value.trim() };
+    const {data_id, ...workbench} = run.request;
+    const payload = {data_id, workbench, ...run.choice, goal:run.goal};
     const task = await api("/api/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     message("form-message", "已提交分析，可展开执行记录查看进度。");
-    openTask(task.trace_id);
+    openTask(task.trace_id, false, run);
   } catch (err) { message("form-message", err.message); }
   finally { submitting = false; setSubmitState(); }
 }
+$("goal").addEventListener("input", setSubmitState);
+$("back-desk").addEventListener("click", leaveReplay);
 for (const part of ["year", "month", "day"]) $("trade-" + part).addEventListener("change", () => selectDate());
 $("expiry").addEventListener("change", drawChart);
-$("provider").addEventListener("change", selectProvider);
-$("model").addEventListener("change", () => selectModel(selectedEffort()));
-$("effort").addEventListener("change", setSubmitState);
+$("provider").addEventListener("change", () => selectProvider());
+$("model").addEventListener("change", () => selectModel());
+$("effort").addEventListener("change", () => {message("model-message", ""); setSubmitState();});
 $("task-form").addEventListener("submit", submit);
 for (const type of Object.keys(catalogs)) {
   $("refresh-" + type).addEventListener("click", () => loadDirectory(type, true));
@@ -516,5 +585,9 @@ for (const link of document.querySelectorAll("nav a")) {
   });
 }
 desk.init();
-loadModels().catch((e) => message("model-message", "读取模型配置失败 · " + e.message));
-loadHistory();
+const initialCatalog = loadModelDirectory().then(({catalog, overview}) => {
+  const baseline = !overview.managed && catalog[0];
+  applyModelCatalog(catalog, overview.selection || (baseline && {provider:baseline.provider,model:baseline.model}), overview.warning);
+})
+  .catch((e) => applyModelCatalog([], null, "读取模型配置失败，仅可本地试算。" + e.message));
+initialCatalog.then(loadHistory);

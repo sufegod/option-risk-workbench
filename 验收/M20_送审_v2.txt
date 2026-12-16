@@ -1,0 +1,173 @@
+M20 · 0.10.0 同档正式整改复审
+仅依据随文脱敏材料逐项裁决。上轮 Gemini 4 Neon XHigh 已判 A/B/C/D 通过，E 有两项阻断：方向校验缺省按全仓可能误放反向语句，M18 缺回放与迟到结果佐证。本轮请重点核对 E 两项是否消除，确认 A–D 能否保持通过，分别给出“通过／须整改／待补证”，引用证据，区分阻断与可选建议，给整体结论。若有阻断给出确切反例和复测方法。不要访问任何文件或工具。仅复核本批，不涉及像素级视觉、现场演示或真实厂商质量。请简明作答，约800字。
+已确认范围：动态0–3级只用于市场，持仓影响采用模拟组合，按所有已触发指标分列与整体去重，保留真实与独立模拟隔离、手动运行和旧结果，不新增图表、持仓等级和抵销率。复现命令均在项目根目录 .venv/Scripts/python.exe -B -X utf8 -m 后接 unittest discover -s tests -v、tools.check_m20、tools.check_m18_ui、tools.check_m12_ui。网页、网关、业务服务、归档下载真实执行，厂商HTTP受控模拟。
+首轮意见原回执摘要 fa436451dbf62d75dfde7df8e9cb08482f378d61571fe30593f54d5f2adc4ab7
+一、E 的方向归属。每个方向独立匹配明确主语，省略、多个含混的限定、未知主语均拒收。旧请求缺 impact 时仅允许明确全仓。相关持仓按关联并集，直接/区域按对应范围，近期与远期按实际最短及最长到期日。天数只在同一句方向与唯一实际期限核对成功后才从数字校验副本消除，不允许随意数字。仅针对可明确核实的表达，不能覆盖所有自然语言同义改写。
+_GREEK_SIGN = re.compile(
+    r"净\s*(delta|gamma|vega)\s*(?:敞口)?\s*(?:也|仍|则|却)?(?:为|呈|偏|是|处于)?\s*([正负零])"
+    r"|([正负])\s*(?:的)?净?\s*(delta|gamma|vega)",
+    re.I,
+)
+
+
+_SUBJECT = re.compile(
+    r"(?:其中|但|而|同时|本次|当前)?\s*"
+    r"(?P<scope>全仓|整个组合|全组合|整体组合|组合整体|组合|整体|直接关联|区域关联|关联|相关|重合|命中|"
+    r"[近远][月端期]|(?P<days>[1-9][0-9]{0,3})\s*天)"
+    r"\s*(?:的)?(?:持仓|合约|头寸|部分|敞口)?(?:的)?\s*"
+)
+
+
+def _direction_group(scope, days, portfolio, impact):
+    if scope in ("全仓", "整个组合", "全组合", "整体组合", "组合整体", "组合", "整体"):
+        return portfolio
+    if not impact or not impact["complete"]:
+        return None
+    if days:
+        rows = [t for t in impact["terms"] if t["days"] == int(days)]
+        return rows[0] if len(rows) == 1 else None
+    if scope.startswith(("近", "远")):
+        terms = impact["terms"]
+        if len(terms) < 2:
+            return None
+        return terms[0] if scope.startswith("近") else terms[-1]
+    key = {"直接关联": "direct", "区域关联": "regional"}.get(scope, "overall")
+    return impact[key] if impact[key]["count"] else None
+
+
+def _check_directions(text, risk):
+    """每个方向须有明确主语。仅从随后数值检查的副本去掉已绑定的实际天数。"""
+    portfolio = risk.get("portfolio") or {}
+    impact = _impact(risk)
+    checked = []
+    for part in re.split(r"([。！？；，、,;\n])", text):
+        start = 0
+        for match in _GREEK_SIGN.finditer(part):
+            subject = part[start:match.start()]
+            spec = _SUBJECT.fullmatch(subject.strip())
+            if spec is None:
+                return None
+            group = _direction_group(spec["scope"], spec["days"], portfolio, impact)
+            greek = (match[1] or match[4]).lower()
+            if not group or _sign(group.get(greek)) != (match[2] or match[3]):
+                return None
+            checked.append("该期限" if spec["days"] else subject)
+            checked.append(match[0])
+            start = match.end()
+        checked.append(part[start:])
+    return "".join(checked)
+
+
+def _rejection(name, value, risk, case):
+    if not isinstance(value, str) or not re.search("[一-龥]", value) or _UNSUPPORTED.search(value):
+        return "含无依据的结论、来源或不支持的表述"
+    if unsupported_scope(value, risk):
+        return "超出本次有效指标的解释范围"
+    # 允许多句、有数字的专业名词和持仓解读。可核验的数值句统一由本地绑定到同一段。
+    checked = _check_directions(value, risk)
+    if checked is None:
+        return "净敏感度方向不符"
+    clean = _TERMS.sub("", checked.replace("前一日", "前日"))
+    if re.search(
+        r"\d|[%％]|[零〇壹贰叁肆伍陆柒捌玖拾一二三四五六七八九十百千万亿两]+[点成倍级元张年月日]|[“”]?[A-Z_]{3,}_[A-Z_]",
+        clean,
+    ):
+        return "存在未绑定到证据的数值"
+
+    # “净额为零并不代表完全对冲”是风险提示，不能作为对冲达成的断言处理。
+    claims = re.sub(
+        r"(?:不代表|不意味着|不等于|不能证明|不能说明|不足以证明)(?:组合|风险|持仓)?(?:已经|已)?"
+        r"(?:完全|全面|充分)(?:抵[销消]|对冲)", "", value,
+    )
+    if re.search(r"缺乏(?:内部)?抵销|不存在抵销|抵[销消]率|完全抵[销消]|(?:已|充分|全面|完全)对冲", claims):
+        return "抵销程度无法核实"
+
+边界核验 v2：对 2024-10-10 P05 最新真实行情结果执行 _rejection('portfolio',句子,risk,case)，方向期望 13天负、48天负、76天正、167天正、关联负、全仓正。对2024-08-06 P02第三腿归零，预期无关联且全仓负。以下来自 var/checks/M20_边界核验_v2.json。
+{"B真实方向校验":{"关联持仓净 Vega 为负，全仓净 Vega 为正。":"采纳","相关持仓净 Vega 为负，全仓净 Vega 为正。":"采纳","相关持仓净 Vega 为正。":"净敏感度方向不符","净 Vega 为正。":"净敏感度方向不符","近期净 Vega 为负，远期净 Vega 为正。":"采纳","近期净 Vega 为正。":"净敏感度方向不符","远期净 Vega 为负。":"净敏感度方向不符","近端净 Vega 为正。":"净敏感度方向不符","远月净 Vega 为负。":"净敏感度方向不符","48天持仓净 Vega 为正。":"净敏感度方向不符","48天持仓净 Vega 为负，76 天持仓净 Vega 为正。":"采纳","49天持仓净 Vega 为正。":"净敏感度方向不符","48天持仓净 Vega 为负，占比40%。":"存在未绑定到证据的数值","48.5天持仓净 Vega 为负。":"净敏感度方向不符","相关持仓净 Vega 为负，净 Vega 为正。":"净敏感度方向不符","近端净 Vega 为负，净 Gamma 为正。":"净敏感度方向不符","抵销率证明余额可忽略。":"抵销程度无法核实","全仓净 Vega 为零。":"净敏感度方向不符"}}
+{"A0无关联校验":{"相关持仓净 Vega 为负。":"净敏感度方向不符","全仓净 Vega 为负。":"采纳"}}
+{"受控校验":{"关联持仓净 Vega 为负，全仓净 Vega 为正。":"采纳","关联持仓净 Vega 为正，全仓净 Vega 为正。":"净敏感度方向不符","组合已完全对冲。":"抵销程度无法核实","近端净 Vega 为负，远端净 Vega 为正。":"采纳"}}
+{"教学预算边界":{"79999.99":"normal","80000":"notice","99999.99":"notice","100000":"breach"}}
+{"C":{"状态":"linked","合计":{"count":2,"quantity":2,"contracts":["近","远"],"vega":0.0,"gross_vega":2000000.0,"vega_share":1.0,"top_vega":"近","gamma":10.0,"gross_gamma":10.0,"gamma_share":1.0,"top_gamma":"近"},"说明":["有 2 份合约与期限结构预警直接关联，按绝对张数合计 2 张，占组合绝对 Vega 的 100.00%，关联持仓净 Vega 为零。","合约 近 与 远 的绝对 Vega 贡献并列最大。其中，卖出的 1 张认沽合约 近 的贡献为 -1,000,000.00。该合约自身 IV 从上一交易日的 16.50% 变为 16.20%。","全仓净 Vega 为零，17 天持仓净 Vega 为 -1,000,000.00，88 天持仓为 +1,000,000.00。若前者 IV 上升、后者下降，两组持仓可能同时承压，跨期净额不能证明风险已对冲。"]}}
+{"无前日IV且另一腿缺Gamma":{"状态":"linked","合计":{"count":1,"quantity":1,"contracts":["近"],"vega":-5.0,"gross_vega":5.0,"vega_share":0.25,"top_vega":"近","gamma":5.0,"gross_gamma":5.0,"gamma_share":null,"top_gamma":"近"},"说明":["有 1 份合约与 IV 历史偏离预警直接关联，按绝对张数合计 1 张，占组合绝对 Vega 的 25.00%，关联持仓净 Vega 为 -5.00。","关联持仓为卖出的 1 张认沽合约 近。该合约缺少可比报价，无法计算自身 IV 日变化。","相关合约参与了 60 天 25Δ 认沽节点的计算。节点偏离历史基线，不能据此认定单份合约自身异常。","全仓净 Vega 为 +10.00，与关联持仓方向相反，不能用全仓方向代替局部判断。","其他条件不变时，若关联合约 IV 同幅上升，这些持仓的一阶估值将承压。","17 天持仓净 Vega 为 -5.00，88 天持仓为 +15.00。若前者 IV 上升、后者下降，两组持仓可能同时承压，跨期净额不能证明风险已对冲。","组合绝对 Gamma 不完整，不报告该项占比。"]}}
+{"部分异常位置缺失":[false,null,0.2,"已核实 1 份合约与 IV 历史偏离预警直接关联，按绝对张数合计 1 张，关联持仓净 Vega 为 -10.00。"]}
+C 构造近端-100万远端+100万，净零不代表完全对冲。部分异常位置缺失数组依次为 complete、去重总占比、完备单项占比、说明。证据不足时不报总占比。合约无前日 IV 只影响日变，不补零。实际程序把区域字段兼容为 bucket 或 region。
+二、完整的 M18 复演结果转录。tools.check_m18_ui 退出 0。var/checks/m18-ui-v7/网页.json 全文如下。正式提交等字样指隔离环境调用任务接口，冲突用例主动模拟。
+{"Edge":"159.0.4402.55","错误":[],"任务":[{"状态":"completed","上屏":true,"目标":"","样本日":"2026-11-30","来源":"real","型号":"deepseek-flash","档位":"high","解读":"mixed","等级":2,"技能版本":{"comprehensive":"1.0.0","report":"1.1.0","surface":"1.0.0","case_review":"1.0.0"},"工具":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"案例":"matched","结果":"任务结果 · 2026-11-30 · 未导入持仓 · DeepSeek · V4.1 Flash · High","报告":"2026-11-30 · 真实市场 · 未导入持仓 · DeepSeek · V4.1 Flash · High · 已完成 · 模型与本地联合解读 · 报告已归档"},{"状态":"failed","上屏":false,"目标":"","样本日":"2025-11-28","来源":"real","型号":"deepseek-v4-pro","档位":"low","原因":"deepseek API 返回 HTTP 400。"},{"状态":"completed","上屏":false,"目标":"请重点解读偏斜变化","样本日":"2026-11-23","来源":"real","型号":"deepseek-v4-pro","档位":"max","解读":"local","等级":3,"技能版本":{"comprehensive":"1.0.0","report":"1.1.0","surface":"1.0.0","greeks":"1.0.0","case_review":"1.0.0"},"工具":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"案例":"matched"},{"状态":"completed","上屏":true,"目标":"请重点解读偏斜变化","样本日":"2025-11-28","来源":"real","型号":"deepseek-v4-pro","档位":"max","解读":"local","等级":0,"技能版本":{"comprehensive":"1.0.0","report":"1.1.0","surface":"1.0.0"},"工具":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"案例":"no_alert","结果":"任务结果 · 2025-11-28 · 未导入持仓 · DeepSeek · V4 Pro · Max","报告":"2025-11-28 · 真实市场 · 未导入持仓 · 【降级数据】 · DeepSeek · V4 Pro · Max · 已完成 · 本地解读 · 报告已归档"},{"状态":"completed","上屏":true,"目标":"","样本日":"2026-11-13","来源":"simulated","型号":"deepseek-v4-pro","档位":"max","解读":"local","等级":3,"技能版本":{"comprehensive":"1.0.0","report":"1.1.0","portfolio":"1.1.0","surface":"1.0.0"},"工具":["market__get_iv_surface","risk__assess_market","report__save_report"],"案例":"not_requested","结果":"任务结果 · 【模拟市场】S02 · 左翼异常抬升 · 重度 · 【模拟持仓】P02 · 虚值认沽空头集中 · DeepSeek · V4 Pro · Max","报告":"【模拟市场】 · S02 · 左翼异常抬升 · 重度 · 【模拟持仓】P02 · 虚值认沽空头集中 · DeepSeek · V4 Pro · Max · 已完成 · 本地解读 · 报告已归档"}],"宽度":{"初始":{"1366":1366,"768":768,"390":390,"320":320},"编辑后":{"1366":1366,"768":768,"390":390,"320":320},"模拟市场":{"1366":1366,"768":768,"390":390,"320":320}},"结果完整性":[{"累计提交":1,"结果栏":"任务结果 · 2026-11-30 · 未导入持仓 · DeepSeek · V4.1 Flash · High","报告及指标内容与链接":"abdd76ec639aefd00251faa50d33aa597a7be132b97581bdcc72654b51c2860a"},{"累计提交":1,"结果栏":"任务结果 · 2026-11-30 · 未导入持仓 · DeepSeek · V4.1 Flash · High","报告及指标内容与链接":"abdd76ec639aefd00251faa50d33aa597a7be132b97581bdcc72654b51c2860a"},{"累计提交":2,"结果栏":"任务结果 · 2026-11-30 · 未导入持仓 · DeepSeek · V4.1 Flash · High","报告及指标内容与链接":"abdd76ec639aefd00251faa50d33aa597a7be132b97581bdcc72654b51c2860a"},{"累计提交":3,"结果栏":"任务结果 · 2026-11-30 · 未导入持仓 · DeepSeek · V4.1 Flash · High","报告及指标内容与链接":"abdd76ec639aefd00251faa50d33aa597a7be132b97581bdcc72654b51c2860a"},{"累计提交":4,"结果栏":"任务结果 · 2026-11-30 · 未导入持仓 · DeepSeek · V4.1 Flash · High","报告及指标内容与链接":"abdd76ec639aefd00251faa50d33aa597a7be132b97581bdcc72654b51c2860a"},{"累计提交":4,"结果栏":"任务结果 · 2026-11-30 · 未导入持仓 · DeepSeek · V4.1 Flash · High","报告及指标内容与链接":"abdd76ec639aefd00251faa50d33aa597a7be132b97581bdcc72654b51c2860a"},{"累计提交":4,"结果栏":"任务结果 · 2026-11-30 · 未导入持仓 · DeepSeek · V4.1 Flash · High","报告及指标内容与链接":"abdd76ec639aefd00251faa50d33aa597a7be132b97581bdcc72654b51c2860a"},{"累计提交":5,"结果栏":"任务结果 · 2026-11-30 · 未导入持仓 · DeepSeek · V4.1 Flash · High","报告及指标内容与链接":"abdd76ec639aefd00251faa50d33aa597a7be132b97581bdcc72654b51c2860a"},{"累计提交":5,"结果栏":"任务结果 · 2025-11-28 · 未导入持仓 · DeepSeek · V4 Pro · Max","报告及指标内容与链接":"2b736248875b0136f5eee7d22dda151e6286f90c584277137ee58ae970f491ce"},{"累计提交":6,"结果栏":"任务结果 · 【模拟市场】S02 · 左翼异常抬升 · 重度 · 【模拟持仓】P02 · 虚值认沽空头集中 · DeepSeek · V4 Pro · Max","报告及指标内容与链接":"aabc71f982bdc00334f26108e05e415465e848360e721bcc19e03ea35147e62c"},{"累计提交":6,"结果栏":"任务结果 · 【模拟市场】S02 · 左翼异常抬升 · 重度 · 【模拟持仓】P02 · 虚值认沽空头集中 · DeepSeek · V4 Pro · Max","报告及指标内容与链接":"aabc71f982bdc00334f26108e05e415465e848360e721bcc19e03ea35147e62c"},{"累计提交":6,"结果栏":"任务结果 · 【模拟市场】S02 · 左翼异常抬升 · 重度 · 【模拟持仓】P02 · 虚值认沽空头集中 · DeepSeek · V4 Pro · Max","报告及指标内容与链接":"aabc71f982bdc00334f26108e05e415465e848360e721bcc19e03ea35147e62c"},{"累计提交":6,"结果栏":"任务结果 · 【模拟市场】S02 · 左翼异常抬升 · 重度 · 【模拟持仓】P02 · 虚值认沽空头集中 · DeepSeek · V4 Pro · Max","报告及指标内容与链接":"aabc71f982bdc00334f26108e05e415465e848360e721bcc19e03ea35147e62c"},{"累计提交":6,"结果栏":"任务结果 · 【模拟市场】S02 · 左翼异常抬升 · 重度 · 【模拟持仓】P02 · 虚值认沽空头集中 · DeepSeek · V4 Pro · Max","报告及指标内容与链接":"aabc71f982bdc00334f26108e05e415465e848360e721bcc19e03ea35147e62c"}],"初始":{"desk-state":"选择条件后，点击“运行分析”","market-answer":"待分析","position-answer":"未导入持仓"},"目录":{"comprehensive":"1.0.0","surface":"1.0.0","greeks":"1.0.0","portfolio":"1.1.0","case_review":"1.0.0","report":"1.1.0"},"公开字段":"逐卡核对版本、职责、场景、输入、重点、步骤、输出、例问与工具和子技能链接","反向关联":{"market__get_iv_surface":["comprehensive","surface","greeks","portfolio","case_review","report"],"risk__assess_market":["comprehensive","surface","greeks","portfolio","case_review","report"],"case__search_cases":["comprehensive","case_review"],"report__save_report":["comprehensive","report"]},"缺月恢复":"2025-12-30 切 2026 年，月日清空、日与运行禁用。重选 11 月，日可选仍为空，手选 30 日才可运行，全程零提交与快照读取","首次运行前":{"提交":0,"快照读取":0},"无效交易日":"请重新选择有效交易日","编辑后":{"提示":"分析条件已变更。下方保留上次结果，点击“运行分析”后更新。","旧结果":"任务结果 · 2026-11-30 · 未导入持仓 · DeepSeek · V4.1 Flash · High","旧报告":"2026-11-30 · 真实市场 · 未导入持仓 · DeepSeek · V4.1 Flash · High · 已完成 · 模型与本地联合解读 · 报告已归档"},"复盘后待运行":"2026-11-30","本地试算":"本地试算 · 2026-11-30 · 【模拟持仓】P02 · 已调整","回放期间试算响应":[[200,"回放中","通过"],[200,"返回后","通过"],[409,"回放中","通过"],[409,"返回后","通过"],[500,"回放中","通过"],[500,"返回后","通过"]],"试算与回放":"S03 为旧结果，S04 本地请求在途打开已归档的 2026-11-30，实际响应 S04 在回放中或返回后到达均未覆盖。回放标题、报告和链接一致，返回后仍显示 S03，草稿仍为 S04","无模型":"首次不计算，主动试算 S03 成功，S04 试算失败保留 S03，无新增任务","显式提交":{"/api/tasks":6,"/api/desk/preview":9},"含模拟冲突":{"正式提交":1,"本地试算":1}}
+版本摘要已核实：两个网页测试覆盖的18份共同文件哈希全部相同。以下为两份版本文件的摘要及相关源码SHA256，复审前再核对一致。
+{"var\\checks\\m20-ui-v6":"d4445627215cfc806c353b0786e98ae0dceabd800192ba21f87ab6acc738ed10","var\\checks\\m18-ui-v7":"f23d1d5c285e96b5cf896c4eb7159d6daf3dfa17a3beeff89334774b8b4e73b8"}
+{"tools/check_m20.py":"8e9798b9d95e79f999819b4b0a9e152ca61c942204e80017e834e5b5630638ff","riskapp/desk_quant.py":"d9a40f5b00b080815ea1a031d42b67f238b42f4b347807a5eeee761941cd436e","riskapp/models.py":"1219560d8dcf73e3ada0446139489252200515e86661d8a46f807c81d526cb1f","riskapp/portfolio_impact.py":"314fdb6e6605203c06971e609ec5e87336bf2e448e3e5780b611957cea1236da","riskapp/quant.py":"cfae479232444dd8981861359bfc15ca21b1a489dad1bd83ecf02c53c2b1c969","riskapp/reading.py":"6adf49fd1955fbc810aeaab0edb43e337705ea5ad604909a8acf5619a57ea53b","riskapp/reading_markdown.py":"c9b5a3b12bbe99d742cd5e9c384f567a369a4ab6e0a483f1ba22ed8a749156f5","riskapp/static/simulation.js":"ac04cac8982d44018a2fa7f75ee5d894d72a7b5cebc95877ce971ce737759434","skills/portfolio/SKILL.md":"e03b96659267907d4ed9baa078ac2e7dc5385abeac48a47d71eb8dde813746b5","skills/report/SKILL.md":"1699921a0ccbde3dd4b71e8fbcdcbaef3ad1c17f8d322261ba4858a30408b50e"}
+三、M20复测。A真实日2024-08-06 P02 调整合约 10006743，预期 IV 节点与合约有别、符号规模和方向准确、归零无关联。B 2024-10-10 P05 IV、期限及RR25三个3级，关联IV与期限4份重合，去重6份，绝对Vega占比70.46%，关联净额-52.4万与全仓+99.4万相反。D 为 S02 P02重度和 S06 P06 测试预算和区域关联。E 逐笔核对双格式同源和张数来源。网页均取受控端到端实测。
+{"宽度":{"A-600":{"1366":1366,"768":768,"390":390,"320":320},"B":{"1366":1366,"768":768,"390":390,"320":320},"S06":{"1366":1366,"768":768,"390":390,"320":320},"S02":{"1366":1366,"768":768,"390":390,"320":320}},"错误":[],"Edge":"159.0.4402.55","编辑":"三次应用均零额外提交，旧结果及下载链接保留。运行后五项市场特征与主触发项均不变。","提交":{"隔离任务":7,"本地试算":2}}
+{"A-600":{"市场等级":3,"卡片":"持仓风险分析\n1 份合约关联市场异常\n【模拟持仓】P02 · 绝对 Vega 占比 33.67%","汇总":"有 1 份合约与 IV 历史偏离预警直接关联，按绝对张数合计 600 张，占组合绝对 Vega 的 33.67%，关联持仓净 Vega 为 -1,920,000.00。","张数来源":"预设张数","逐腿核对数":6,"任务快照一致":true,"规则版本":"50etf-daily-v5","模型调用记录一致":true,"JSON持仓与任务一致":true,"持仓段与网页及Markdown一致":true,"模拟损益":null,"报告持仓段":"本次采用预设张数。关联持仓为卖出的 600 张认沽合约 10006743。该合约自身 IV 从上一交易日的 16.50% 变为 16.20%。相关合约参与了 60 天 25Δ 认沽节点的计算。节点偏离历史基线，不能据此认定单份合约自身异常。其他条件不变时，若关联合约 IV 同幅上升，这些持仓的一阶估值将承压。各合约的正负 Vega 只有在 IV 同幅变动时才可直接相抵，仍需核对各行权价及购沽两翼。\n真实报价的 Vega 冲击单位尚未核准，本次不估算人民币损益或金额限额。"}}
+{"A-1":{"市场等级":3,"卡片":"持仓风险分析\n1 份合约关联市场异常\n【模拟持仓】P02 · 绝对 Vega 占比 0.085%","汇总":"有 1 份合约与 IV 历史偏离预警直接关联，按绝对张数合计 1 张，占组合绝对 Vega 的 0.085%，关联持仓净 Vega 为 -3,200.00。","张数来源":"自调张数","逐腿核对数":6,"任务快照一致":true,"规则版本":"50etf-daily-v5","模型调用记录一致":true,"JSON持仓与任务一致":true,"持仓段与网页及Markdown一致":true,"模拟损益":null,"报告持仓段":"本次采用自调张数。关联持仓为卖出的 1 张认沽合约 10006743。该合约自身 IV 从上一交易日的 16.50% 变为 16.20%。相关合约参与了 60 天 25Δ 认沽节点的计算。节点偏离历史基线，不能据此认定单份合约自身异常。其他条件不变时，若关联合约 IV 同幅上升，这些持仓的一阶估值将承压。各合约的正负 Vega 只有在 IV 同幅变动时才可直接相抵，仍需核对各行权价及购沽两翼。\n真实报价的 Vega 冲击单位尚未核准，本次不估算人民币损益或金额限额。"}}
+{"A600":{"市场等级":3,"卡片":"持仓风险分析\n1 份合约关联市场异常\n【模拟持仓】P02 · 绝对 Vega 占比 33.67%","汇总":"有 1 份合约与 IV 历史偏离预警直接关联，按绝对张数合计 600 张，占组合绝对 Vega 的 33.67%，关联持仓净 Vega 为 +1,920,000.00。","张数来源":"自调张数","逐腿核对数":6,"任务快照一致":true,"规则版本":"50etf-daily-v5","模型调用记录一致":true,"JSON持仓与任务一致":true,"持仓段与网页及Markdown一致":true,"模拟损益":null,"报告持仓段":"本次采用自调张数。关联持仓为买入的 600 张认沽合约 10006743。该合约自身 IV 从上一交易日的 16.50% 变为 16.20%。相关合约参与了 60 天 25Δ 认沽节点的计算。节点偏离历史基线，不能据此认定单份合约自身异常。全仓净 Vega 为 -426,000.00，与关联持仓方向相反，不能用全仓方向代替局部判断。其他条件不变时，若关联合约 IV 同幅下降，这些持仓的一阶估值将承压。\n141 天持仓净 Vega 为 -834,000.00，50 天持仓为 +996,000.00。若前者 IV 上升、后者下降，两组持仓可能同时承压，跨期净额不能证明风险已对冲。真实报价的 Vega 冲击单位尚未核准，本次不估算人民币损益或金额限额。"}}
+{"A0":{"市场等级":3,"卡片":"持仓风险分析\n未发现关联\n【模拟持仓】P02","汇总":"已核对的非零持仓未与本次预警位置重合。仍需关注组合自身的风险敞口。","张数来源":"自调张数","逐腿核对数":6,"任务快照一致":true,"规则版本":"50etf-daily-v5","模型调用记录一致":true,"JSON持仓与任务一致":true,"持仓段与网页及Markdown一致":true,"模拟损益":null,"报告持仓段":"本次采用自调张数。各合约的正负 Vega 只有在 IV 同幅变动时才可直接相抵，仍需核对各行权价及购沽两翼。\n真实报价的 Vega 冲击单位尚未核准，本次不估算人民币损益或金额限额。"}}
+{"B":{"市场等级":3,"卡片":"持仓风险分析\n6 份合约关联市场异常\n【模拟持仓】P05 · 绝对 Vega 占比 70.46%","汇总":"去重后有 6 份合约与 IV 历史偏离、期限结构预警直接关联，按绝对张数合计 900 张，占组合绝对 Vega 的 70.46%，关联持仓净 Vega 为 -524,000.00。","张数来源":"预设张数","逐腿核对数":8,"任务快照一致":true,"规则版本":"50etf-daily-v5","模型调用记录一致":true,"JSON持仓与任务一致":true,"持仓段与网页及Markdown一致":true,"模拟损益":null,"报告持仓段":"本次采用预设张数。合约 10007987 与 10007985 的绝对 Vega 贡献并列最大。其中，卖出的 200 张认沽合约 10007987 的贡献为 -822,000.00。该合约自身 IV 从上一交易日的 34.80% 变为 33.80%。相关合约参与了 30 天平值节点的计算。节点偏离历史基线，不能据此认定单份合约自身异常。全仓净 Vega 为 +994,000.00，与关联持仓方向相反，不能用全仓方向代替局部判断。其他条件不变时，若关联合约 IV 同幅上升，这些持仓的一阶估值将承压。\n48 天持仓净 Vega 为 -1,644,000.00，76 天持仓为 +1,548,000.00。若前者 IV 上升、后者下降，两组持仓可能同时承压，跨期净额不能证明风险已对冲。真实报价的 Vega 冲击单位尚未核准，本次不估算人民币损益或金额限额。\n关联持仓净 Vega 为负，全仓净 Vega 为正。近期与远期的波动未必同向，需要拆开核对。","分项":{"iv_deviation":{"level":3,"kind":"direct","contracts":["10007983","10007981","10007987","10007985"],"vega_share":0.4032697547683924,"gamma_share":0.6493180749333751},"rr25_change":{"level":3,"kind":"direct","contracts":[],"vega_share":null,"gamma_share":null},"term_spread":{"level":3,"kind":"direct","contracts":["10007983","10007981","10007987","10007985","10007991","10007989"],"vega_share":0.7045543012845465,"gamma_share":0.8846997962063019}},"各期限净Vega":{"13":-428000.0,"48":-1644000.0,"76":1548000.0,"167":1518000.0},"模型采纳段":["watch","portfolio"],"模拟模型调用":[{"stage":"规划","actual_model":"deepseek-flash","total_tokens":null,"latency_ms":8},{"stage":"报告解读","actual_model":"deepseek-flash","total_tokens":null,"latency_ms":4}],"技能版本":{"case_review":"1.0.0","comprehensive":"1.0.0","portfolio":"1.1.0","report":"1.1.0","surface":"1.0.0"}}}
+{"S06":{"市场等级":3,"卡片":"持仓风险分析\n模拟预算正常\n【模拟持仓】P06 · 4 份合约落在预警区域 · 绝对 Gamma 占比 99.28%","汇总":"有 4 份合约落在 Gamma／Vega 截面集中度预警区域，按绝对张数合计 1,400 张，占组合绝对 Gamma 的 99.28%，关联持仓净 Gamma 为 -14,672,000.00。","张数来源":"预设张数","逐腿核对数":6,"任务快照一致":true,"规则版本":"50etf-daily-v5","模型调用记录一致":true,"JSON持仓与任务一致":true,"持仓段与网页及Markdown一致":true,"模拟损益":0.0,"报告持仓段":"本次采用预设张数。有 4 份合约落在 Gamma／Vega 截面集中度预警区域，按绝对张数合计 1,400 张，占组合绝对 Gamma 的 99.28%，关联持仓净 Gamma 为 -14,672,000.00。30 天持仓净 Vega 为 -2,372,500.00，60 天持仓为 +112,931.35。若前者 IV 上升、后者下降，两组持仓可能同时承压，跨期净额不能证明风险已对冲。\n这个场景只改变敏感度分布，隐含波动率不变，因此一阶波动率损益为零。仍需单独核查 Gamma 敞口。\n模拟损失预算为 100,000.00 元，使用率 0.00%。达到 80% 提示，达到 100% 超限。仅按局部波动率变化与 Vega 估算，不计标的价格、时间和高阶影响。","分项":{"concentration":{"level":3,"kind":"regional","contracts":["SIM261127C3000","SIM261127P3000","SIM261213C3000","SIM261213P3000"],"vega_share":0.9607200951598637,"gamma_share":0.9928443651894069}},"各期限净Vega":{"14":-389610.00000000006,"30":-2372500.0,"60":112931.3506656019},"模型采纳段":["watch"],"模拟模型调用":[{"stage":"规划","actual_model":"deepseek-flash","total_tokens":null,"latency_ms":9},{"stage":"报告解读","actual_model":"deepseek-flash","total_tokens":null,"latency_ms":5}],"技能版本":{"comprehensive":"1.0.0","greeks":"1.0.0","portfolio":"1.1.0","report":"1.1.0"}}}
+{"S02":{"市场等级":3,"卡片":"持仓风险分析\n模拟预算超限\n【模拟持仓】P02 · 2 份合约关联市场异常 · 绝对 Vega 占比 54.59%","汇总":"去重后有 2 份合约与 IV 历史偏离、RR25 偏斜变化、局部曲率预警直接关联，按绝对张数合计 1,400 张，占组合绝对 Vega 的 54.59%，关联持仓净 Vega 为 -3,008,231.30。","张数来源":"预设张数","逐腿核对数":6,"任务快照一致":true,"规则版本":"50etf-daily-v5","模型调用记录一致":true,"JSON持仓与任务一致":true,"持仓段与网页及Markdown一致":true,"模拟损益":-285583.497954441,"报告持仓段":"本次采用预设张数。去重后有 2 份合约与 IV 历史偏离、RR25 偏斜变化、局部曲率预警直接关联，按绝对张数合计 1,400 张，占组合绝对 Vega 的 54.59%，关联持仓净 Vega 为 -3,008,231.30。模拟损益按全部持仓的场景冲击估算，未关联预警的合约也可能受到冲击。\n影响最大的是 2026-12-13 到期、行权价 2.76 元的认沽期权，卖出 800 张。相对常态，该合约隐含波动率上升 12.00 个百分点，一阶损益为 -203,480.21 元。有利头寸贡献 75,404.26 元，不利头寸合计损失 360,987.76 元，两者部分抵销。\n模拟损失预算为 100,000.00 元，使用率 285.58%。达到 80% 提示，达到 100% 超限。仅按局部波动率变化与 Vega 估算，不计标的价格、时间和高阶影响。"}}
+{"常态":{"卡片":"持仓风险分析\n模拟预算正常\n【模拟持仓】P01 · 市场未触发预警"}}
+{"未导入":{"卡片":"持仓风险分析\n未导入持仓\n仅分析市场风险"}}
+逐笔核验脚本原文摘录。每张报告的网页持仓段与JSON、Markdown同时核对，另有7份共44行14列逐腿表及14条模型调用记录。
+def verify_archive(name, request, task, doc, md, book):
+    """从下载的 Markdown 解析逐腿表和调用记录，分别与任务、JSON 对照。"""
+    risk = task["result"]["risk"]
+    assert doc["rule_version"] == risk["rule_version"] and f"规则版本　{doc['rule_version']}" in md
+    assert doc["data_id"] == risk["data_id"] == task["inputs"]["data_id"] == task["result"]["data_id"]
+    assert f"任务快照　{doc['data_id']}" in md and f"任务编号　{doc['trace_id']}" in md
+    assert task["trace_id"] == doc["trace_id"]
+    sim = doc["source"] == "simulated"
+    field = "simulation" if sim else "workbench"
+    legs = doc["portfolio"]["positions"]
+    edited = name in {"A-1", "A600", "A0"}
+    amounts = [leg["quantity"] for leg in legs] if edited else None
+    assert request["workbench"]["quantities"] == risk[field]["quantities"] == doc[field]["quantities"] == amounts
+    source = "自调张数" if edited else "预设张数"
+    assert f"本次采用{source}。" in book and f"（{source}）" in md
+    if not sim:
+        base_id = doc[field]["base_data_id"]
+        assert base_id != doc["data_id"] and f"原始行情　{base_id}" in md
+
+    calls = doc["analysis"]["model_calls"]
+    assert calls == task["result"]["model_calls"] and [c["stage"] for c in calls] == ["规划", "报告解读"]
+    lines = md.splitlines()
+    for c in calls:
+        tokens = "缺失" if c["total_tokens"] is None else c["total_tokens"]
+        assert c["actual_model"] == request["model"] and c["latency_ms"] is not None
+        expected = f"- {c['stage']}，接口返回 {c['actual_model']}，{tokens} tokens，{c['latency_ms']} ms。"
+        assert lines.count(expected) == 1, expected
+
+    def share(v):
+        if v is None:
+            return "—"
+        if 0 < v < .00001:
+            return "<0.001%"
+        return f"{v:.3%}" if 0 < v < .01 else f"{v:.2%}"
+
+    start = next(i for i, x in enumerate(lines) if x.startswith("| 合约 | 到期日 | 类型 |"))
+    rows = [list(map(str.strip, line.split("|")[1:-1])) for line in lines[start+2:start+2+len(legs)]]
+    assert not lines[start+2+len(legs)].startswith("|")
+    for row, leg in zip(rows, legs, strict=True):
+        assert len(row) == 14 and row[:3] == [leg["contract_id"], leg["expiry"], "认沽" if leg["side"] == "P" else "认购"]
+        assert [float(v) for v in row[3:6]] == [leg[k] for k in ("strike", "quantity", "multiplier")]
+        assert row[6:9] == [f"{leg[g]:,.2f}" for g in ("delta", "gamma", "vega")]
+        assert row[9] == (f"{leg['scenario_pnl']:,.2f}" if sim else f"{leg['base_iv']:.2%}")
+        if not leg["quantity"]:
+            assert row[10:] == ["已移除", "—", "—", "—"]
+            continue
+        assert all(item["name"] in row[10] and item["basis"] in row[10] for item in leg["links"])
+        diff = leg["iv_change"]
+        assert row[11] == ("—" if diff is None else f"{diff * 100:+.4f}")
+        assert row[12:] == [share(leg["vega_share"]), share(leg["gamma_share"])]
+    return {"张数来源": source, "逐腿核对数": len(rows), "规则版本": doc["rule_version"],
+            "任务快照一致": True, "模型调用记录一致": True,
+            "模拟模型调用": [{k: c[k] for k in ("stage", "actual_model", "total_tokens", "latency_ms")} for c in calls]}
+
+
+
+四、附加矩阵核对（无模型），与旧M12回放。
+{"场景强度组合":20,"持仓运行":160,"关联状态":{"no_alert":8,"linked":103,"unlinked":49},"断言":"无持仓对照五项特征、最高主因和等级逐一全等。非零合约并集、占比、预算解读、Markdown 关联附表逐组核对通过。"}
+{"错误":[],"宽度":{"1440":1440,"1024":1024,"900":900,"768":768,"390":390,"320":320,"1366":1366},"说明":"隔离六进程，旧库副本。显式运行本地试算。模型目录为样例，拦截所有模型提交，返回受控 409 或 202（延迟响应测试）。报告样例使用受控内容，不调用模型。"}
+{"显式预览":36,"受控提交":4,"旧档回放":9}
+全量单元测试 var/checks/M20_单元测试_v3.txt 末尾与M20及80%预算边界用例：
+["Ran 225 tests in 167.840s","","OK"]
+["test_simulation_budget_boundaries (test_m08_positions.SimulatedPositionsTests.test_simulation_budget_boundaries)","test_all_positive_levels_and_only_current_wings (test_m20_impact.ImpactTests.test_all_positive_levels_and_only_current_wings)","test_cross_term_net_zero_does_not_erase_risk (test_m20_impact.ImpactTests.test_cross_term_net_zero_does_not_erase_risk)","test_curvature_center_and_concentration_are_distinct (test_m20_impact.ImpactTests.test_curvature_center_and_concentration_are_distinct)","test_direction_quantity_and_small_shares (test_m20_impact.ImpactTests.test_direction_quantity_and_small_shares)","test_missing_observation_does_not_block_unrelated_fields (test_m20_impact.ImpactTests.test_missing_observation_does_not_block_unrelated_fields)","test_missing_trigger_location_suppresses_incomplete_union (test_m20_impact.ImpactTests.test_missing_trigger_location_suppresses_incomplete_union)","test_region_alias_matches_same_bucket_and_label (test_m20_impact.ImpactTests.test_region_alias_matches_same_bucket_and_label)","test_status_and_empty_denominator (test_m20_impact.ImpactTests.test_status_and_empty_denominator)","test_days_bind_to_exact_current_term_and_do_not_relax_other_numbers (test_m20_reading.PortfolioReading.test_days_bind_to_exact_current_term_and_do_not_relax_other_numbers)","test_fail_closed_when_subject_missing_or_lost_after_comma (test_m20_reading.PortfolioReading.test_fail_closed_when_subject_missing_or_lost_after_comma)","test_legacy_without_impact_only_accepts_explicit_whole_book (test_m20_reading.PortfolioReading.test_legacy_without_impact_only_accepts_explicit_whole_book)","test_linked_synonym_requires_active_matching_contracts (test_m20_reading.PortfolioReading.test_linked_synonym_requires_active_matching_contracts)","test_near_far_scope_and_opposite_direction (test_m20_reading.PortfolioReading.test_near_far_scope_and_opposite_direction)","test_net_zero_does_not_prove_hedging (test_m20_reading.PortfolioReading.test_net_zero_does_not_prove_hedging)","test_opposite_local_and_total_direction_and_redacted_evidence (test_m20_reading.PortfolioReading.test_opposite_local_and_total_direction_and_redacted_evidence)","test_partial_evidence_keeps_available_exposure (test_m20_reading.PortfolioReading.test_partial_evidence_keeps_available_exposure)","test_scenario_pnl_includes_unlinked_positions (test_m20_reading.PortfolioReading.test_scenario_pnl_includes_unlinked_positions)","test_unlinked_does_not_borrow_whole_book_direction (test_m20_reading.PortfolioReading.test_unlinked_does_not_borrow_whole_book_direction)"]

@@ -1,4 +1,4 @@
-"""M08 教学模拟持仓。局部波动率冲击由两张曲面逐合约相减，限额独立于市场分级。"""
+"""M08 模拟持仓。局部波动率冲击由两张曲面逐合约相减，限额独立于市场分级。"""
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
@@ -7,8 +7,8 @@ from math import fsum
 from riskapp.quant import _expiry_days, _number, _positive, _region
 
 
-# 同一教学本金和单次损失容忍度用于全部标准用例及临时试算。预留 20% 缓冲用于提示。
-# 本金与比例是教学假设，不是根据样例的预期等级反推的机构限额。
+# 同一模拟资金规模和单次损失容忍度用于全部标准用例及临时试算。预留 20% 缓冲用于提示。
+# 本金与比例是模拟假设，不是根据样例的预期等级反推的机构限额。
 POLICY_ID = "SIM-PNL-V1"
 CAPITAL = 10_000_000
 BUDGET_RATE = 0.01
@@ -140,21 +140,36 @@ def _buckets(active):
     return result
 
 
+def limit_display(loss, budget, notice_at):
+    """按精确到分的净损失区分触线与超限。呈现时避免舍入跨越状态边界。"""
+    if loss is None or not budget:
+        return {"status": "无法评估", "usage": "—"}
+    ratio = loss / budget
+    if loss > budget:
+        state = "已超过限额"
+    elif loss == budget:
+        state = "已达到限额"
+    elif ratio >= notice_at:
+        state = "接近限额"
+    else:
+        state = "未达提示线"
+    # 例如 99,999.99 元对应 99.99999%，不能显示为 100.00%。
+    near = any(ratio != mark and f"{ratio:.2%}" == f"{mark:.2%}" for mark in (0, notice_at, 1))
+    return {"status": state, "usage": f"{ratio:.5%}" if near else f"{ratio:.2%}"}
+
+
 def _budget(pnl):
     if pnl is None:
         return {"status": "unavailable", "loss": None, "usage": None,
-                "reasons": ["部分持仓的情景损益缺少计算依据，无法判断模拟预算使用情况。"]}
-    # 教学风控按净损失取到分后比较，保留逐腿原始精度，避免临界值的浮点误差。
+                "limit_display": limit_display(None, BUDGET, NOTICE_AT),
+                "reasons": ["部分持仓缺少情景损益估算依据，无法评估限额占用情况。"]}
+    # 限额判断沿用精确到分的组合净损失，保留各合约原始精度。
     loss = float(Decimal(str(max(0.0, -pnl))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
     usage = loss / BUDGET
-    if usage >= 1:
-        status, reason = "breach", "达到或超过模拟损失预算（100%）"
-    elif usage >= NOTICE_AT:
-        status, reason = "notice", f"进入模拟预算预警区间（{NOTICE_AT:.0%} 至不足 100%）"
-    else:
-        status, reason = "normal", f"低于模拟预算提示线（{NOTICE_AT:.0%}）"
-    return {"status": status, "loss": loss, "usage": usage,
-            "reasons": [f"模拟净损失 {loss:,.2f} 元，预算使用率 {usage:.5%}，{reason}。"]}
+    status = "breach" if usage >= 1 else "notice" if usage >= NOTICE_AT else "normal"
+    display = limit_display(loss, BUDGET, NOTICE_AT)
+    return {"status": status, "loss": loss, "usage": usage, "limit_display": display,
+            "reasons": [f"模拟净损失 {loss:,.2f} 元，限额占用率 {display['usage']}，{display['status']}。"]}
 
 
 def evaluate_positions(snapshot: dict) -> dict:
@@ -220,5 +235,5 @@ def evaluate_positions(snapshot: dict) -> dict:
             "degraded": bool(issues), "limitation": "；".join(issues) if issues else None,
             "policy_id": POLICY_ID, "capital": CAPITAL, "budget_rate": BUDGET_RATE,
             "budget": BUDGET, "notice_at": NOTICE_AT, **_budget(totals["scenario_pnl"]),
-            "assumption": "【模拟持仓】按各合约当前 IV 减正常 IV 估算一阶 Vega 损益。"
-                          "Gamma 单列，未计标的价格、时间及高阶效应。教学预算仅用于本次模拟。"}
+            "assumption": "【模拟持仓】根据情景与基准隐含波动率之差及各合约 Vega 估算一阶损益，"
+                          "不计标的价格、时间和高阶效应。模拟情景净损失限额仅用于本次情景评估。"}

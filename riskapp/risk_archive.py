@@ -103,6 +103,8 @@ FEATURE_NAMES = {"iv_deviation":"IV 历史偏离", "rr25_change":"RR25 偏斜变
                  "curvature":"局部曲率", "concentration":"Gamma／Vega 截面集中度"}
 CASE_NAMES = {"matched":"已匹配", "no_match":"无相似案例", "no_alert":"无预警，跳过检索",
               "unavailable":"案例服务不可用", "unevaluable":"缺少正式等级", "not_requested":"未请求"}
+V1_TITLES = {"market": "市场风险分析", "portfolio": "持仓风险分析",
+             "cases": "历史案例对照", "watch": "重点核查事项"}
 POSITION_STATUS = {"normal": "正常", "notice": "提示", "breach": "超限", "unavailable": "无法评估"}
 STRENGTH_NAMES = {"standard": "标准", "light": "轻度", "medium": "中度", "strong": "重度"}
 
@@ -115,6 +117,29 @@ def display(v):
     if isinstance(v, float):
         return format(v, ".6g")
     return str(v)
+
+
+def model_identity(analysis):
+    """仅使用归档时的显示名称和原始编号，旧报告保留原格式。"""
+    def label(name, identifier):
+        if not name or name == identifier:
+            return identifier
+        # 用户可自定义账户名，避免将展示文字渲染成链接或图片。
+        text = re.sub(r"([\\`*_\[\]<>|])", r"\\\1", " ".join(name.splitlines()))
+        return f"{text}（{identifier}）"
+
+    provider = label(analysis.get("provider_name"), analysis["provider"])
+    model = label(analysis.get("model_name"), analysis["requested_model"])
+    title = "账户" if analysis.get("provider_name") else "厂商"
+    return f"{title} {provider}，请求模型 {model}"
+
+
+def skill_records(analysis):
+    """沿用归档的加载顺序和版本。旧报告不从当前目录推断历史版本。"""
+    versions = analysis.get("skill_versions", {})
+    for name in analysis["skills"]:
+        version = f" v{versions[name]}" if name in versions else ""
+        yield f"- {name}{version} · {analysis['skill_reasons'][name]}"
 
 
 def _simulation_detail(doc):
@@ -131,9 +156,9 @@ def _simulation_detail(doc):
         f'测试输入版本 {sim["version"]}，教学规则 {p["policy_id"]}。案例只在同源模拟历史中检索。'
     ]
     if sim["degraded"]:
+        legacy_gap = "valid_indicator_count" not in doc and "missing_concentration" in doc["quality_flags"]
         lines += ["【降级数据】部分数据不足，不以零替代缺失值。"
-                  + ("标准合约 Gamma 缺失，截面集中度及正式市场等级留空。"
-                     if "missing_concentration" in doc["quality_flags"] else "详见质量标记。")]
+                  + ("标准合约 Gamma 缺失，截面集中度及正式市场等级留空。" if legacy_gap else "详见质量标记。")]
     if check := sim.get("check"):
         def grade(value):
             return "留空" if value is None else f"{value} 级"
@@ -163,7 +188,7 @@ def _simulation_detail(doc):
 
 
 def as_markdown(doc: dict) -> str:
-    if (doc.get("reading") or {}).get("version") == "reading-v1":
+    if (doc.get("reading") or {}).get("version") in ("reading-v1", "reading-v2"):
         from riskapp.reading_markdown import markdown
         return markdown(doc)
     grade = "不可评估" if doc["alert_level"] is None else f'{doc["alert_level"]} 级'
@@ -177,13 +202,16 @@ def as_markdown(doc: dict) -> str:
         parts[0] = "# " + desk_label(doc) + "50ETF 期权风险分析"
         if doc["alert_level"] is None:
             parts[-2] = "正式等级与综合触发项留空，单项有效结果见下表。"
-    if doc.get("rule_version") == "50etf-daily-v4":
+    has_rule = doc.get("rule_version") in ("50etf-daily-v4", "50etf-daily-v5")
+    if has_rule:
         base = doc["baseline"]
+        rule = ("取可定级指标中的最高等级，全部无效时留空。"
+                if "valid_indicator_count" in doc else "五项均有等级才取最高值，")
         parts.extend(["## 分级口径", "",
                       "IV 节点取此前 60 个交易日，至少 40 个有效观测且 MAD 非零。"
                       "五项分位取此前完整 500 个交易日，每条序列至少 250 个有效观测。"
                       "缺失不补零，不从窗外递补。历史分位只计严格小于当日比较值的观测。",
-                      "90%、95%、99% 为单项分级下限。五项均有等级才取最高值，保留并列非零触发项。"
+                      f"90%、95%、99% 为单项分级下限。{rule}保留并列非零触发项。"
                       "单项 99% 阈值不代表综合 3 级预警率为 1%。",
                       f'本次分位窗口 {base["start"] or "缺失"} 至 {base["end"] or "缺失"}，'
                       f'共 {base["count"]} 个交易日。', "", "## 指标明细", ""])
@@ -195,7 +223,7 @@ def as_markdown(doc: dict) -> str:
             location = place(key, ft)
         parts.append(f'- {FEATURE_NAMES.get(key,key)}：{display(ft.get("value"))}，等级 {display(ft.get("level"))}，'
                      f'位置 {display(location)}。')
-        if doc.get("rule_version") == "50etf-daily-v4":
+        if has_rule:
             basis = {"change": "利差日变化幅度", "spread": "利差倒挂水平"}.get(ft.get("ranking_basis"), "指标强度")
             pct = "缺失" if ft["percentile"] is None else f'{ft["percentile"]:.2%}'
             parts.append(f'  {basis}分位 {pct}，历史有效观测 {ft["baseline_count"]} 个。')
@@ -239,19 +267,20 @@ def as_markdown(doc: dict) -> str:
         for section in analysis["highlights"]:
             parts.extend(["### " + section["title"], "", section["text"], ""])
         parts.extend(["## 模型与调用", "",
-                      f'厂商 {analysis["provider"]}，请求模型 {analysis["requested_model"]}，'
+                      f'{model_identity(analysis)}，'
                       f'推理档位 {analysis.get("reasoning_effort") or "未记录"}。',
                       f'共 {display(analysis["tokens"])} tokens，模型调用共 {display(analysis["latency_ms"])} ms。'])
         for call in analysis["model_calls"]:
             parts.append(f'- {call["stage"]}，接口返回模型 {call.get("actual_model") or "未提供"}，'
                          f'{display(call["total_tokens"])} tokens，{display(call["latency_ms"])} ms。')
-        for skill in analysis["skills"]:
-            parts.append(f'- {skill} · {analysis["skill_reasons"][skill]}')
+        parts.extend(skill_records(analysis))
     parts.extend(["","## 模型解释","",doc["narrative"],"","## 数据与追溯","",
                   "质量标记：" + ("、".join(doc["quality_flags"]) or "无"),
                   f'数据来源：{doc["provider"]}', f'规则版本：{doc.get("rule_version","未记录")}',
                   f'模型：{doc["model"]}', f'任务编号：{doc["trace_id"]}',f'输入快照：{doc["data_id"]}',
                   f'计算证据：{doc["evidence_ref"]}',""])
+    if note := doc.get("limitations"):
+        parts.extend(["## " + note["title"], "", note["text"].replace("\n", "\n\n"), ""])
     return "\n".join(parts)
 
 

@@ -1,0 +1,138 @@
+.metric-link,.metric-info,#metric-close,#metric-basis {
+  border:0;
+  background:none;
+  color:inherit;
+  padding:0;
+}
+.metric-link {
+  text-align:left;
+  text-wrap:balance;
+  text-decoration:underline;
+  text-decoration-thickness:1px;
+  text-decoration-color:color-mix(in srgb, currentColor 42%, transparent);
+  text-underline-offset:4px;
+  line-height:1.75;
+}
+.metric-link:hover,.metric-link:focus-visible {
+  color:var(--teal);
+  text-decoration-color:currentColor;
+}
+.metric-info {
+  color:var(--teal);
+  border:1px solid;
+  border-radius:50%;
+  font:bold 13px/1 Georgia,serif;
+  height:17px;
+  width:17px;
+  margin-left:7px;
+}
+.metric-info:hover,#metric-close:hover {background:#e5efea;}
+body:has(#metric-dialog[open]) {overflow:hidden;}
+#metric-dialog {
+  color:var(--ink);
+  margin:0 0 0 auto;
+  padding:0;
+  border:none;
+  background:var(--paper);
+  width:min(456px,100%);
+  height:100dvh;
+  max-width:100%;
+  max-height:100dvh;
+  font-size:14px;
+  line-height:1.6;
+  box-shadow:-12px 0 42px #09282122;
+}
+#metric-dialog[open] {display:flex;flex-direction:column;}
+#metric-dialog::backdrop {background:rgba(11,34,37,.32);}
+.metric-header,#metric-dialog .metric-outcome {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.metric-header {padding:12px 22px;border-bottom:1px solid var(--border);}
+.metric-header h2 {font-size:18px;margin:0;}
+#metric-close {width:36px;height:36px;border-radius:50%;font:25px/1 var(--font);}
+.metric-scroll {
+  overflow:auto;
+  overscroll-behavior:contain;
+  overflow-wrap:anywhere;
+  padding:14px 22px 24px;
+  font-variant-numeric:tabular-nums;
+}
+.metric-scroll:focus-visible {outline:2px solid #db9b26;outline-offset:-2px;}
+#metric-dialog p {margin:6px 0;}
+#metric-dialog h3 {font-size:15px;margin:16px 0 7px;}
+#metric-dialog #metric-context,.metric-note {color:var(--muted);font-size:13px;}
+#metric-dialog #metric-context {margin:0 0 9px;}
+#metric-dialog select {
+  display:block;
+  width:100%;
+  font-size:15px;
+  font-weight:600;
+  padding:8px 10px;
+  margin-bottom:12px;
+  border-radius:7px;
+  border:1px solid #bfcfc8;
+  color:var(--ink);
+  background:white;
+}
+.metric-result {
+  padding:12px 14px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--bg);
+}
+.metric-outcome strong {font-size:20px;line-height:1.3;}
+.metric-outcome .grade {font-size:14px;padding:2px 10px;}
+.metric-scale {display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:9px;}
+.metric-scale span {
+  border-radius:5px;
+  padding:4px 0;
+  background:#e2e8e4;
+  color:#445659;
+  font-size:13px;
+  text-align:center;
+}
+.metric-scale small {display:block;font-size:12px;}
+.metric-scale [aria-current] {font-weight:650;background:var(--teal);color:white;}
+.metric-scale [aria-current]:nth-child(2) {background:#86620d;}
+.metric-scale [aria-current]:nth-child(3) {background:#a74716;}
+.metric-scale [aria-current]:nth-child(4) {background:#a13231;}
+#metric-dialog .metric-calc {
+  white-space:pre-line;
+  color:#154e49;
+  background:#edf5f0;
+  border-left:3px solid #438375;
+  border-radius:0 6px 6px 0;
+  padding:9px 12px;
+  margin-bottom:10px;
+}
+.metric-chosen {color:var(--teal);font-weight:600;}
+#metric-dialog .metric-gap,#metric-dialog #metric-stale {
+  border-radius:6px;
+  background:#fff5e3;
+  color:#854415;
+  padding:9px 12px;
+  margin:10px 0;
+}
+#metric-basis {
+  text-align:left;
+  margin-top:10px;
+  border-top:1px solid var(--border);
+  padding:12px 0;
+  width:100%;
+  color:var(--teal);
+  font-weight:600;
+}
+#metric-basis:hover {text-decoration:underline;}
+@media(max-width:635px) {
+  /* 窄屏的表头被裁切，避免键盘焦点落在不可见按钮上。 */
+  .metric-info {display:none;}
+  .metric-link {min-height:32px;}
+}
+@media(max-width:440px) {
+  .metric-scroll,.metric-header {padding-left:15px;padding-right:15px;}
+  .metric-result {padding:10px;}
+  .metric-scale small {font-size:11px;letter-spacing:-.3px;}
+}

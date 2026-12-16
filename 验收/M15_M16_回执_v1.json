@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "b0ee02c5-b618-4334-8b2e-7563938e046a",
+  "status": "SUCCESS",
+  "response": "总评：0.7.0（M15/M16，50etf-daily-v5，非T09及云端验收）暂不放行（1项须整改、3项阻断待补证）。M16仅受控传输验证，不得宣称Gemini等新厂商实网通过。\n\n一、M15裁决\n1.量化重算：通过。check_m15全1188日定级（5/4/3项有效897/216/75日，核对5940项），旧897日不变、新291日（预警+104），总预警394日、主因487条与分项求和一致；quant.py排缺项取最高级留非零并列；170单测全过。\n2.附注与Skill：通过。reading.py仅缺项追加文末局限；m15-reports与m15-m16拦“全部正常”、验JSON/MD一致且2026-11-30无附注；六Skill已同步。\n3.工作台：通过。m12-ui-v9（11-23）示3级、【降级数据】、RR25四列—、quality空，1440-320px无溢出（未审截图）。\n4.隔离与归档：待补证（阻断）。仅有新索引与文件哈希，缺模拟不写真实案例及原V4归档未改证据。\n\n二、M16裁决\n1.识密接入与档位：通过。management.js本地匹配、sk-/sk-ant-不预选、定域提交且支持手动型号；_match_account拒同密跨服；probe()/canonical_effort分默认/关闭/未确认，推理量仅证thinking、无回执仅accepted；m15-m16未选0请求，免重启以XHigh跑3次分析。\n2.漂移复测：须整改（阻断）。models.py仅记内存_changed_versions，重启失效；标stale清tested_at致_complete跳过binding校验，缺_selection()拦stale证据。\n3.预计请求数与未摘录项：待补证（阻断）。①代码、界面与单测均无“预计请求数”证据；②缺validate_plan/CATALOG（依赖/空参/comprehensive/无条件）、固定IP禁跳转、DPAPI及sync()互斥摘录。\n4.Gemini：受控传输通过，实网待补证（非阻断）。\n\n三、阻断修法与复测\n1.漂移整改：actual_model变化时原子落盘stale并清tested_at，确保_selection()先拒stale。复测：触发漂移→重载模拟重启→目录失效且零请求即拒，重测同步恢复。\n2.补证复测：补①模拟预警不改真实索引哈希测试及原V4归档前后SHA256；②含预计请求数转录；③缺漏代码与日志，重跑unittest/check_m15/check_m15_m16。\n\n四、可选建议（非阻断）\n1.updateSource()限key≥8查host防误拦。\n2.核对disable=False是否覆盖接口新声明。\n3.probe()档位不符单标原因；补0/5全缺UI转录。\n",
+  "usage": {
+    "input_tokens": 29638,
+    "output_tokens": 132508,
+    "thinking_tokens": 131727,
+    "cache_read_tokens": 25524,
+    "total_tokens": 162146
+  },
+  "duration_seconds": 882.1384154,
+  "num_turns": 1,
+  "input_sha256": "077efbbd66938114ba6721b29e0a5a04a016b3376ff326d251414d7421de30ae",
+  "received_at": "2026-12-15T03:22:23.902979+00:00"
+}

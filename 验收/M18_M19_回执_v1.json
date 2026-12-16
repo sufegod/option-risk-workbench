@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "6e3cc3c8-16b7-4008-b59c-a20d33e50fe6",
+  "status": "SUCCESS",
+  "response": "### 总体结论\n- **M18：须整改**（核心显式触发与防覆盖主链已验，但存在 1 项源码可见竞态缺陷及 1 项日期联动恢复缺口）。\n- **M19：通过**（无阻断项，附 2 项低风险可选项与补档提示）。\n\n---\n\n### 一、M18 独立验收：须整改（依据 E1–E3）\n\n**已达标项**\n- 207 项单测及 M12/M15–M17/M18 回归全过，凭据隔离且未调用正式账户（E1、E3）。\n- 首次打开及切换来源、日期、预设、张数、强度、模型档位、目标均无自动 POST 或快照 GET（首次运行前提交与快照均为 0），每次主动提交精确一次 POST（E2、E3）。\n- 修改条件不隐藏旧结果（三组旧结果哈希多次核对一致），409 冲突、400 失败、在途过期请求均不覆写原结果；显式“仅本地试算”沿用主按钮且零模型调用与归档，无模型时不自动切收费账户（E2、E3、E5）。\n\n**阻断项**\n1. **本地试算在途与历史回放竞态（E2）**：`preview(run)` 回调 `publish(doc)` 时仅校验 `doc.run.key === draft().key`，未判断 `replay` 状态。若本地试算在途期间用户点开已归档任务进入回放且未改表单，`publish` 将触发 `present(doc)` 并执行 `show(doc, replay ? \"历史回放\" : ...)`，直接以本地试算覆盖回放内容并误标“历史回放”，违背在途不覆盖与已归档浏览保留边界。\n2. **跨年无同月时“日”控件恢复未闭合（E2、E3）**：`selectDate` 中 `update` 仅在 `!values.length` 时置 `$(id).disabled = true`，E2 未附 `selectChoices` 源码，E3 仅测“同月无同日（2026-11-30 切 2025 年）”，无法证实切至无当前月份年份导致 `trade-day` 禁用后，重选有效月份可重新启用。\n\n**可选项**\n- E2 未完整摘录各筛选控件事件绑定代码（已由 E3 全量网络监听间接覆盖），建议随复测归档核对 `openTask` 与 `leaveReplay` 交互。\n\n**可执行最小修订**\n1. 在 `publish(doc)` 更新 `current = doc` 后改为仅在 `!replay` 时清空提示并调用 `present(doc)`（或 `if (replay) return;`）。\n2. 在 `selectDate` 的 `update` 内将 `if (!values.length) $(id).disabled = true;` 改为 `$(id).disabled = !values.length;`。\n\n**复测方法**\n- 在 `tools.check_m18_ui` 补充两例：(1) 延迟拦截 `/api/desk/preview`，在途打开历史回放，待响应返回后断言回放内容与标题未被覆盖，返回工作台后状态一致；(2) 切至不含当前月份的年份确认“日”禁用且按钮禁用，再选有效月份确认“日”恢复可选且不自动选日。随后复跑 `check_m18_ui` 及全量 `unittest`。\n\n---\n\n### 二、M19 独立验收：通过（依据 E1、E3–E7）\n\n**已达标项**\n- **单文件、扁平 YAML 与分阶段隔离（E1、E4–E7）**：六份 `SKILL.md` 均为单文件 `v1.0.0`，`_MetadataLoader` 拦截 YAML 重名键；`_parse_skill` 强制三分区与 01–08 八章及附录结构且解析时丢弃附录。`prompt()` 仅读 01–04、`explanation()` 仅读 05–08，`public()` 不含附录；E5 阶段载荷与 E6 探针反例证实无跨区注入、无示例数字污染、无重复技能且未增加模型轮次（无目标 2 轮、有目标 3 轮）。\n- **专业内容与金融回归（E1、E3、E6、E7）**：E7 六份正文自然融入定义、口径、方向、机制、关联与误区边界，与既有 M15 定级、非零并列主因、缺项尾部说明及各模块计算规则一致；E3 三日实测 `4/0、4/3、5/2` 及 E6 特征恒等断言验证金融计算未变动。\n- **版本追溯与向后兼容（E1、E3–E6）**：任务启动冻结目录，规划前选用与 Risk 后补载（如 E3/E5 任务 1、3）均记录于 `skill_versions` 并与 JSON/Markdown 一致；E4/E6 验证篡改版本被拒、任务中改盘不影响本任务补载、旧报告不倒填历史版本。网页目录已实测展示六份版本与职责且无附录（E3、E7）。\n\n**阻断项**：无。\n\n**可选项与证据缺口**\n1. E4 `load_skill` 用子串判断 `if reason not in old:`，建议改为按 `、` 拆分集合判重，避免后续理由互为子串时漏记。\n2. 证据颗粒度缺口：E4 未摘录 `Skill` 模型字段/版本正则源码及前端技能目录渲染源码，E7 附录为节选（且本轮不以原图像素及实盘付费模型风格作结论）；建议归档顺带核对 `Skill` 模型严格校验字段及网页端原有公开摘要各项展示完整。\n\n**复测方法**\n- 若采纳理由判重修订，复跑全量 `unittest`（重点核对 `test_versions_frozen_before_late_loading_and_repeated_reasons` 与 `test_public_catalog_and_cross_links`）并在受控页抽查技能目录公开字段。\n",
+  "usage": {
+    "input_tokens": 29607,
+    "output_tokens": 21686,
+    "thinking_tokens": 20259,
+    "cache_read_tokens": 0,
+    "total_tokens": 51293
+  },
+  "duration_seconds": 168.8493313,
+  "num_turns": 1,
+  "input_sha256": "5d135ba311141bebbe3e2f831c712e474c8b7712584bca44b040c41a554772a6",
+  "received_at": "2026-12-15T08:05:42.194642+00:00"
+}

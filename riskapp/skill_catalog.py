@@ -1,4 +1,5 @@
-"""同一份技能文件供网页、规划与专业解读使用。网页只公开结构化字段。"""
+"""一份 SKILL.md 服务目录、规划和解读。参考附录仅供人阅读。"""
+import re
 from pathlib import Path
 
 import yaml
@@ -6,6 +7,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 ROOT = Path(__file__).resolve().parents[1] / "skills"
 NAMES = ("comprehensive", "surface", "greeks", "portfolio", "case_review", "report")
+SKILL_VERSION_PATTERN = r"^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$"
+MODULES = (
+    "01 角色定位与业务目标", "02 适用场景与职责边界", "03 输入要求与工具协作", "04 标准执行流程",
+    "05 专业知识与分析方法", "06 风险判断与归因规则", "07 异常处理与分析限制", "08 输出规范与质量检查",
+)
+APPENDICES = ("A 计算公式与参数说明", "B 完整业务分析示例", "C 常见错误与纠正示例")
 MARKET, RISK, CASE, REPORT = ("market__get_iv_surface", "risk__assess_market",
                               "case__search_cases", "report__save_report")
 DEFAULT_GOAL = ("全面评估所选50ETF期权市场的五项风险指标，解释异常位置、形成过程及分级依据，"
@@ -17,6 +24,7 @@ class Skill(BaseModel):
 
     name: str
     title: str
+    version: str = Field(pattern=SKILL_VERSION_PATTERN)
     description: str
     inputs: list[str]
     tools: list[str]
@@ -34,7 +42,7 @@ class Skill(BaseModel):
     interpretation: str = Field(min_length=1)
 
     def public(self):
-        fields = self.model_dump(include={"description", "inputs", "tools", "scenarios", "steps", "outputs",
+        fields = self.model_dump(include={"version", "description", "inputs", "tools", "scenarios", "steps", "outputs",
                                           "focus", "examples", "includes", "conditions"})
         return dict(fields, id=self.name, name=self.title)
 
@@ -47,20 +55,44 @@ class Skill(BaseModel):
         return self.title + "\n" + self.interpretation
 
 
+class _MetadataLoader(yaml.SafeLoader):
+    """拒绝同名字段相互覆盖，尤其是版本、工具和条件。"""
+
+    def construct_mapping(self, node, deep=False):
+        mapping = super().construct_mapping(node, deep=deep)
+        if len(mapping) != len(node.value):
+            raise ValueError("技能元数据存在重名字段")
+        return mapping
+
+
+def _check_sections(part: str, expected: tuple[str, ...], *, appendix=False):
+    sections = re.split(r"^### (.+)$", part, flags=re.MULTILINE)
+    headings = tuple(sections[1::2])
+    if appendix:
+        # A、C 按职责选用。B 必须包含完整示例，并始终留在模型上下文以外。
+        if APPENDICES[1] not in headings:
+            raise ValueError("缺少完整业务分析示例")
+        expected = tuple(h for h in expected if h in headings)
+    if sections[0].strip() or headings != expected:
+        raise ValueError("技能模块缺失、重复或顺序错误")
+    for content in sections[2::2]:
+        if not any(line.strip() and not line.lstrip().startswith("#") for line in content.splitlines()):
+            raise ValueError("技能模块缺少内容")
+
+
 def _parse_skill(text: str) -> Skill:
-    header, raw, body = text.split("---", 2)
-    metadata = yaml.safe_load(raw)
+    header, raw, body = re.split(r"^---[ \t]*$", text, maxsplit=2, flags=re.MULTILINE)
+    metadata = yaml.load(raw, Loader=_MetadataLoader)
     if header.strip() or not isinstance(metadata, dict) or not metadata.keys().isdisjoint({"planning", "interpretation"}):
         raise ValueError("技能元数据无效")
-    if body.splitlines().count("## 调用规划") != 1 or body.splitlines().count("## 专业解读") != 1:
-        raise ValueError("须各有一个调用规划与专业解读区")
-    title, rest = body.strip().split("\n## 调用规划\n")
-    planning, interpretation = rest.split("\n## 专业解读\n")
-    if title.strip() != "# " + metadata.get("title", ""):
-        raise ValueError("技能标题不一致")
-    for part in (planning, interpretation):
-        if not any(line.strip() and not line.lstrip().startswith("#") for line in part.splitlines()):
-            raise ValueError("技能正文缺少规划或解读内容")
+    parts = re.split(r"^## (.+)$", body, flags=re.MULTILINE)
+    if parts[0].strip() != "# " + metadata.get("title", "") or parts[1::2] != ["调用规划", "专业解读", "参考附录"]:
+        raise ValueError("技能标题或分区无效")
+    planning, interpretation, appendix = parts[2::2]
+    _check_sections(planning, MODULES[:4])
+    _check_sections(interpretation, MODULES[4:])
+    _check_sections(appendix, APPENDICES, appendix=True)
+    # 不保存附录，阻止通用序列化、网页目录、规划及解读意外引用示例数字。
     return Skill.model_validate({**metadata, "planning": planning, "interpretation": interpretation})
 
 
@@ -101,12 +133,12 @@ TOOL_DETAILS = {
              ["校验日期和数据来源", "固定本次任务的快照引用"]),
     RISK: ("执行市场风险评估", ["行情引用", "分析范围（mode）", "快照内的可选模拟持仓与情景参数"], ["五项指标及正式分级", "模拟持仓影响与情景对照", "计算证据引用"],
            ["IV 节点使用此前 60 日，至少 40 个有效观测", "完整 500 日分位，每个序列至少 250 个有效值",
-            "五项均可评级才取最高等级并列出并列触发项", "标准合约敏感度与模拟敞口分开计算",
+            "取有效指标最高等级并保留并列触发项，全部无效才留空", "标准合约敏感度与模拟敞口分开计算",
             "交易日与模拟市场独立选择，真实 Vega 单位未确认时不估算金额损益"]),
     CASE: ("检索历史风险案例", ["同一任务、同一快照的量化证据"], ["相似案例日期、方向和分位距离"],
            ["工作台仅在真实市场正式等级大于 0 时自动检索", "仅使用早于分析日的同源历史，模拟市场不自动检索", "按触发指标和方向匹配，合并连续异常并选取至多三个案例"]),
     REPORT: ("生成并归档风险报告", ["量化证据与案例状态", "解读及模型记录"], ["同源 JSON 和 Markdown", "归档引用"],
-             ["核对快照和正式分级", "保留质量标记与追溯依据", "模拟和降级数据显式标注，临时试算排除在标准回归之外"])
+             ["核对快照和正式分级", "保留质量标记与追溯依据，文末列明缺项原因和分析局限", "标明模拟数据、参评范围和缺失项，临时试算排除在标准回归之外"])
 }
 
 
@@ -121,7 +153,9 @@ def tool_directory(discovered):
         if tool not in available:
             continue
         service, name = tool.split("__")
-        rows.append(dict(name=tool, title=title, service=service, description=BUSINESS_TOOLS[service][name][0],
-                         inputs=["任务编号（trace_id）"] + inputs, outputs=outputs, features=features,
-                         skills=[s.name for s in skills.values() if tool in s.tools]))
+        rows.append({
+            "name": tool, "title": title, "service": service, "description": BUSINESS_TOOLS[service][name][0],
+            "inputs": ["任务编号（trace_id）"] + inputs, "outputs": outputs, "features": features,
+            "skills": [s.name for s in skills.values() if tool in s.tools],
+        })
     return rows

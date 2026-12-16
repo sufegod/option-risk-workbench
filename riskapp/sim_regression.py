@@ -8,12 +8,12 @@ from riskapp.market import load_snapshot
 from riskapp.quant import assess_batch
 from riskapp.risk_archive import canonical
 
-REFERENCE = Path(__file__).resolve().parents[1] / "config" / "模拟回归基准_v1.json"
+REFERENCE = Path(__file__).resolve().parents[1] / "config" / "模拟回归基准_v2.json"
 
 
 def reference():
     ref = json.loads(REFERENCE.read_bytes())
-    if (ref["suite"] != "SIM-REG-V1" or len(ref["markets"]) != 11
+    if (ref["suite"] != "SIM-REG-V2" or len(ref["markets"]) != 11
             or ref["portfolio_order"] != [f"P{i:02d}" for i in range(1, 9)]):
         raise ValueError("模拟回归基准不完整")
     return ref
@@ -52,6 +52,10 @@ def compare(snapshot, result, ref):
             ["missing_concentration"] if market_id == "S09" else []):
         errors.append("降级标记或缺失原因与基准不符")
     features = result["features"]
+    if market_id == "S09" and (result["valid_indicator_count"] != 4 or
+            [item["name"] for item in result["missing_indicators"]] != ["concentration"] or
+            features["concentration"]["level"] is not None):
+        errors.append("缺失的集中度不应计入综合评级")
     if market_id in ("S02", "S03", "S08"):
         direction = "call_wing" if market_id == "S03" else "put_wing"
         if features["rr25_change"]["direction"] != direction:
@@ -80,7 +84,7 @@ def summarize(rows):
                 fp += int(got and not want)
                 fn += int(want and not got)
     passes = sum(r["passed"] for r in rows)
-    return {"source":"simulated", "suite":"SIM-REG-V1", "total":len(rows), "passed":passes,
+    return {"source":"simulated", "suite":"SIM-REG-V2", "total":len(rows), "passed":passes,
             "failed":len(rows)-passes, "false_positives":fp, "false_negatives":fn, "rows":rows}
 
 

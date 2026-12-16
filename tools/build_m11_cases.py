@@ -2,9 +2,10 @@
 from collections import Counter
 import csv
 import hashlib
+import json
 import math
 
-from riskapp.case_index import DIRECTIONS, build, index_key, real_refs
+from riskapp.case_index import DIRECTIONS, INDEX_FILENAME, build, index_key, real_refs
 from riskapp.coverage import study_dir
 from riskapp.quant import RULE_VERSION, available_calendar
 from riskapp.risk_archive import canonical
@@ -23,10 +24,12 @@ def main():
         row = expected[item["as_of"], item["indicator"]]
         assert item["data_id"] == row["data_id"] and item["data_id"].startswith("mkt-real-")
         assert item["level"] == int(row["level"]) and item["direction"] in DIRECTIONS
+        assert item["valid_indicator_count"] == int(row["valid_indicator_count"])
+        assert item["missing_indicators"] == json.loads(row["missing_indicators"])
         assert math.isclose(item["percentile"], float(row[item["indicator"] + "_rank"]), abs_tol=1e-12)
     payload = canonical({"key": index_key(calendar, refs), "rule_version": RULE_VERSION,
                          "digest": hashlib.sha256(canonical(items)).hexdigest(), "items": items})
-    output = folder / "历史案例索引_v1.json"
+    output = folder / INDEX_FILENAME
     if not output.exists():
         with output.open("xb") as f:
             f.write(payload)

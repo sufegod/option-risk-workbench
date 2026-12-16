@@ -173,10 +173,44 @@ class SkillBehavior(unittest.IsolatedAsyncioTestCase):
                 file.write_text(bad, encoding="utf-8")
                 with self.assertRaisesRegex(ValueError,"技能配置无法读取"):
                     load_catalog(self.root)
-        file.write_text(prefix + "## 专业解读" + knowledge + "\n仅用于受控验证的曲面解释。", encoding="utf-8")
+        probe = content.replace("## 参考附录", "仅用于受控验证的曲面解释。\n\n## 参考附录")
+        file.write_text(probe + "\n附录示例污染探针 98157.45。", encoding="utf-8")
         _, changed, _ = await self.exercise("changed_explanation", "定制目标", "outside")
         self.assertNotIn("受控验证", changed["plan"]["skills"])
         self.assertEqual(str(changed["report"]["evidence"]).count("仅用于受控验证的曲面解释"),1)
+        self.assertNotIn("98157.45", str(changed))
+        self.assertNotIn("附录示例污染探针", str(load_catalog(self.root)["surface"].public()))
+
+    def test_invalid_layout_and_version_rejected(self):
+        file = self.root / "surface" / "SKILL.md"
+        content = file.read_text(encoding="utf-8")
+        line = next(s for s in content.splitlines() if s.startswith("version:"))
+        for wrong in ("", 'version: "v1"', 'version: "01.0.0"', "version: 1", line + "\n" + line):
+            with self.subTest(version=wrong), self.assertRaises(ValueError):
+                file.write_text(content.replace(line, wrong), encoding="utf-8")
+                load_catalog(self.root)
+        for marker in ("## 参考附录", "### B 完整业务分析示例", "### 01 角色定位与业务目标",
+                       "### 08 输出规范与质量检查"):
+            for replacement in ("", marker + "\n重复\n" + marker):
+                with self.subTest(marker=marker, replacement=replacement), self.assertRaises(ValueError):
+                    file.write_text(content.replace(marker, replacement), encoding="utf-8")
+                    load_catalog(self.root)
+        first, rest = content.split("### 02 适用场景与职责边界")
+        empty = first.split("### 01")[0] + "### 01 角色定位与业务目标\n\n### 02 适用场景与职责边界" + rest
+        file.write_text(empty, encoding="utf-8")
+        with self.assertRaises(ValueError):
+            load_catalog(self.root)
+
+    def test_all_appendices_excluded_and_example_only_supported(self):
+        for file in self.root.glob("*/SKILL.md"):
+            source = file.read_text(encoding="utf-8").split("## 参考附录")[0]
+            file.write_text(source + "## 参考附录\n### B 完整业务分析示例\n仅限人读 72681.3。", encoding="utf-8")
+        for name, skill in load_catalog(self.root).items():
+            with self.subTest(name=name):
+                self.assertEqual(skill.public()["version"], skill.version)
+                self.assertNotIn("72681.3", skill.model_dump_json() + skill.prompt() + skill.explanation())
+                self.assertNotIn("### 05", skill.prompt())
+                self.assertNotIn("### 01", skill.explanation())
 
     def test_six_single_files_and_role_specific_prompts(self):
         specs = load_catalog(self.root)

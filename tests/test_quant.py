@@ -162,7 +162,9 @@ class QuantTests(unittest.TestCase):
         mixed = assess(s, [future, *self.history, *self.history, self.today,
                            dict(self.history[-1], source="real")])
         self.assertEqual(clean, mixed)
-        self.assertIsNone(clean["alert_level"])
+        self.assertEqual(clean["alert_level"], 0)
+        self.assertEqual(clean["valid_indicator_count"], 4)
+        self.assertIn("Gamma", clean["missing_indicators"][0]["reason"])
         self.assertIsNone(clean["features"]["concentration"]["value"])
         self.assertIsNotNone(clean["features"]["rr25_change"]["value"])
         real = dict(s, source="real", units={"vega": "接口单位待核验"})
@@ -208,7 +210,8 @@ class QuantTests(unittest.TestCase):
         out = assess(s, hist)
         self.assertIsNone(out["features"]["iv_deviation"]["value"])
         self.assertEqual(out["features"]["term_spread"]["level"], 0)
-        self.assertIsNone(out["alert_level"])
+        self.assertEqual(out["alert_level"], 0)
+        self.assertIn("MAD", out["missing_indicators"][0]["reason"])
         self.assertEqual(out["triggers"], [])
         self.assertIn("missing_iv_deviation", out["quality_flags"])
         gap = assess(self.today, self.history[:-1])
@@ -216,19 +219,20 @@ class QuantTests(unittest.TestCase):
         self.assertIsNotNone(gap["features"]["term_spread"]["value"])
         self.assertIsNone(gap["features"]["term_spread"]["change"])
         self.assertIsNone(gap["features"]["term_spread"]["previous_day"])
-        self.assertIsNone(gap["alert_level"])
+        self.assertEqual(gap["alert_level"], 0)
+        self.assertIn("当日 RR25 水平可计算", gap["missing_indicators"][0]["reason"])
         self.assertEqual(gap["triggers"], [])
         self.assertIn("missing_rr25_change", gap["quality_flags"])
         s["rows"] = [r for r in s["rows"] if r["side"] == "C"]
         sparse = assess(s, hist)
         self.assertIsNone(sparse["features"]["rr25_change"]["value"])
         self.assertIsNone(sparse["features"]["term_spread"]["value"])
-        self.assertIsNone(sparse["alert_level"])
+        self.assertEqual(sparse["alert_level"], 0)
         self.assertEqual(sparse["triggers"], [])
         for flag in ("missing_rr25_change", "missing_term_spread"):
             self.assertIn(flag, sparse["quality_flags"])
 
-    def test_one_missing_metric_masks_three_level_wing(self):
+    def test_one_missing_metric_retains_three_level_wing_and_ties(self):
         s = copy.deepcopy(self.today)
         for row in s["rows"]:
             if row["side"] == "C" and row["delta"] == .25:
@@ -237,9 +241,52 @@ class QuantTests(unittest.TestCase):
         out = assess(s, self.history)
         self.assertEqual(out["features"]["rr25_change"]["level"], 3)
         self.assertIsNone(out["features"]["concentration"]["level"])
-        self.assertIsNone(out["alert_level"])
-        self.assertEqual(out["triggers"], [])
+        self.assertEqual(out["alert_level"], 3)
+        self.assertEqual(out["triggers"], ["iv_deviation", "rr25_change", "curvature"])
         self.assertEqual(out["quality_flags"], ["missing_concentration"])
+
+    def test_zero_to_five_valid_indicators(self):
+        today = _day(self.today)
+        past = [_day(s) for s in self.history[-500:]]
+        for count in range(6):
+            with self.subTest(count=count):
+                events = [{"features": {f: {"value": 0 if i < count else None, "change": None}
+                                        for i, f in enumerate(FEATURES)}} for _ in range(500)]
+                out = _score(today, past, events)
+                self.assertEqual(out["valid_indicator_count"], count)
+                self.assertEqual([g["name"] for g in out["missing_indicators"]], list(FEATURES[count:]))
+                self.assertTrue(all(g["code"] == "insufficient_baseline" for g in out["missing_indicators"]))
+                self.assertEqual(out["alert_level"], 3 if count else None)
+                self.assertEqual(out["triggers"], [k for k in FEATURES if out["features"][k]["level"] == 3])
+
+    def test_rr25_rejection_details_identify_both_dates_and_side(self):
+        prev, snap = copy.deepcopy((self.history[-1], self.today))
+        for sample, hi, lo in zip((prev, snap), (.585, .589), (.216, .214)):
+            for row in sample["rows"]:
+                if row["contract_id"] == "20-C-100":
+                    row["delta"] = hi
+                if row["contract_id"] == "20-C-112":
+                    row["delta"] = lo
+        out = assess(snap, [*self.history[:-1], prev])
+        self.assertEqual(out["valid_indicator_count"], 4)
+        gap, = out["missing_indicators"]
+        self.assertEqual(gap["code"], "delta_span")
+        self.assertIn("0.35", gap["reason"])
+        self.assertEqual([(i["as_of"], i["span"], i["node"]) for i in gap["details"]],
+                         [(snap["as_of"], .375, "call25"), (prev["as_of"], .369, "call25")])
+        self.assertEqual(out["features"]["iv_deviation"]["valid_grid_nodes"], 5)
+        self.assertEqual(out["features"]["iv_deviation"]["excluded_nodes"][0]["node"], "call25")
+
+    def test_missing_expiry_and_outside_delta_are_not_span_rejections(self):
+        snap = copy.deepcopy(self.today)
+        snap["rows"] = [r for r in snap["rows"] if not r["contract_id"].startswith("20-")]
+        out = assess(snap, self.history)
+        self.assertEqual([g["code"] for g in out["missing_indicators"]], ["tenor_coverage", "tenor_coverage"])
+        snap = copy.deepcopy(self.today)
+        for r in snap["rows"]:
+            if r["contract_id"] == "20-C-112":
+                r["delta"] = .28
+        self.assertEqual(assess(snap, self.history)["missing_indicators"][0]["code"], "delta_outside")
 
     def test_rr25_interpolates_delta_then_constant_30_day_tenor(self):
         history, today = copy.deepcopy(self.history), copy.deepcopy(self.today)

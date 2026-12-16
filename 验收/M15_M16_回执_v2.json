@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "2a0be9f9-c73d-4e45-9d68-2fd7d68f43b4",
+  "status": "SUCCESS",
+  "response": "结论（仅审功能与受控传输，不含新厂商真实付费账户及T09）：\nM15：通过（合首轮，A闭环，无阻断）\nM16：通过（合首轮，B/C/D闭环，无阻断）\n\n四处阻断复核：\nA隔离归档：通过。隔离复测退出0（M15_隔离复测_v1.json），5940项合V5；实盘四快照同（487条/394日/混入0），V5/V4与14/14旧报告哈希不变；三日与零有效UI正常。\nB模型漂移：通过。改fsync+replace落盘并按回执置stale；子进程单测证重启后stale、0请求、旧同步409、重测恢复，建议已采纳。\nC预计请求：通过。Edge实录未选0请求，选1/2款示最多2/4次，含模拟数据、费用及2048 tokens提示。\nD安全约束：通过。代码、受控复测及175单测OK（M15_M16_单测_v4.txt）证目录/顺序/参数/run_if校验、DPAPI绑定防篡改、IP固定禁重定向（307不跳、拦内网/重绑定）及互斥（sync返409）。\n\n阻断：无。可选（不阻通过）：B项跨进程锁及不可写降级（空标记/报错）缺代码与单测；D项未摘录保留Host头代码（复测已证）。\n",
+  "usage": {
+    "input_tokens": 19122,
+    "output_tokens": 16933,
+    "thinking_tokens": 16560,
+    "cache_read_tokens": 0,
+    "total_tokens": 36055
+  },
+  "duration_seconds": 107.6139509,
+  "num_turns": 1,
+  "input_sha256": "a3bf4f31b9f493f5269b853367c1606dc1cc5e9739392a4ee71a6f9865bc90cc",
+  "received_at": "2026-12-15T03:37:11.672738+00:00"
+}

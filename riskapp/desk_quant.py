@@ -6,6 +6,7 @@ from decimal import Decimal
 from hashlib import sha256
 
 from riskapp import quant
+from riskapp.portfolio_impact import analyze, hits as matches_feature
 from riskapp.quant import _expiry_days, _number, _positive, _region
 from riskapp.risk_archive import canonical
 from riskapp.sim_positions import _PRESETS, _complete_sum, _validate_quantities
@@ -300,25 +301,16 @@ def _exposure(active):
     return {**totals, "gross_gamma": gross["gamma"], "gross_vega": gross["vega"], "buckets": buckets}
 
 
-def _overlaps(market, active, label):
+def _overlaps(market, active, label, impact=None):
     """仅认定参与异常特征的当前合约。RR25 两翼相对变化不等于具体合约 IV 上行。"""
     messages = []
     for key, feature in market["features"].items():
         if not feature.get("level"):
             continue
-        loc = feature.get("location") or {}
-        match = set(loc.get("contracts", []))
-        if key == "rr25_change":
-            match = set(loc["call_contracts"] + loc["put_contracts"])
-        if key == "curvature":
-            match = set(loc["contracts"][1:2])
-        if key == "concentration":
-            regions = {peak["region"] for peak in loc["peaks"].values() if peak["share"] == feature["value"]}
-            hits = [leg for leg in active if leg["region"] in regions]
-        else:
-            hits = [leg for leg in active if leg["contract_id"] in match]
-        if hits:
-            names = "、".join(leg["contract_id"] for leg in hits)
+        ids = (next(f["contracts"] for f in impact["by_feature"] if f["key"] == key) if impact else
+               [leg["contract_id"] for leg in active if leg["quantity"] and matches_feature(leg, feature, key)])
+        if ids:
+            names = "、".join(ids)
             message = f"{label}{FEATURE_NAMES[key]} {feature['level']} 级涉及 {names}。"
             if key == "rr25_change":
                 message += "两翼相对变化不代表上述合约的 IV 同向变化。"
@@ -376,10 +368,9 @@ def _peak_reason(active, exposure, greek):
     peak = max(exposure["buckets"], key=lambda b: b[share_key])
     legs = [leg for leg in active if leg["region"] == peak["bucket"]]
     major = max(legs, key=lambda leg: abs(leg[greek]))
-    gross = _complete_sum(legs, greek, absolute=True)
     net = peak[greek]
     side = "认沽" if major["side"] == "P" else "认购"
-    offset = (f"区域内正负敞口抵销 {1-abs(net)/gross:.1%}，"
+    offset = ("区域内正负敞口抵销仅适用于可比冲击，不能据此认定完全对冲。"
               if any(p[greek] > 0 for p in legs) and any(p[greek] < 0 for p in legs)
               else "区域内无反向抵销，")
     return (f"{greek.capitalize()} 绝对贡献最高区域 {peak['bucket']}，占全组合 {peak[share_key]:.1%}。"
@@ -387,7 +378,7 @@ def _peak_reason(active, exposure, greek):
             f"{offset}该区净额 {net:+,.2f}。")
 
 
-def _portfolio(snapshot, choice, months, real, scenario):
+def _portfolio(snapshot, choice, months, real, scenario, previous):
     pid = choice["portfolio"]
     positions = []
     notes = []
@@ -399,12 +390,15 @@ def _portfolio(snapshot, choice, months, real, scenario):
             if choice["quantities"] is not None:
                 qty = choice["quantities"][i]
             leg = _line(days, side, strike, qty, mapping.get((days, side, strike)), spot, scenario)
+            key = (leg["contract_id"], leg["side"], leg["expiry"], leg["strike"])
+            leg["previous_day"], leg["previous_iv"] = previous.get(key, (None, None))
             positions.append(leg)
             if leg["degraded"]:
                 notes.append(f"第 {i+1} 腿" + leg["note"])
     active = [leg for leg in positions if leg["quantity"]]
     mapped_count = sum(leg["matched"] for leg in active)
-    overlaps = _overlaps(real, active, "真实日") if active else []
+    impact = analyze(real, positions) if active else None
+    overlaps = _overlaps(real, active, "真实日", impact) if active else []
     base_overlaps = len(overlaps)
     if active and scenario:
         overlaps += _overlaps(scenario, active, "【模拟情景】")
@@ -418,11 +412,11 @@ def _portfolio(snapshot, choice, months, real, scenario):
     elif direction:
         status = direction
     elif base_overlaps:
-        status = "持仓涉及异常区域"
+        status = impact["label"]
     elif real["alert_level"] is None:
         status = "市场分级不完整"
     else:
-        status = "未命中已识别异常"
+        status = "持仓未与预警位置直接重合"
     if active:
         for g, negative, positive in (
             ("delta", "标的小幅上行时一阶影响不利", "标的小幅下行时一阶影响不利"),
@@ -437,8 +431,8 @@ def _portfolio(snapshot, choice, months, real, scenario):
             if text := _peak_reason(active, exposure, g):
                 reasons.append(text)
         reasons.extend(notes)
-        if not base_overlaps:
-            reasons.append("可核对持仓与当日已识别异常未直接重合，不代表无风险。")
+        if not base_overlaps and impact["status"] == "unlinked":
+            reasons.append("已核对的持仓合约与本次预警位置无直接重合。")
         reasons.extend(effects)
         if scenario and scenario["id"] == "S06":
             reasons.append("【模拟情景】平值目标合约敏感度放大 100 倍，冻结原日 IV、Delta 和张数。")
@@ -449,13 +443,14 @@ def _portfolio(snapshot, choice, months, real, scenario):
     return {
         "source": "simulated", "market_source": "real", "id": pid, "name": _PRESETS[pid][0] if pid else "未导入持仓",
         "positions": positions, "active_count": len(active), "mapped_count": mapped_count, **exposure,
+        **({"impact": impact} if impact else {}),
         "status": status, "reasons": reasons, "mapping_notes": notes, "overlaps": overlaps,
         "scenario_direction": direction, "local_effects": details, "scenario_pnl": None,
         "vega_iv_step": None, "degraded": bool(notes) or direction == "方向待核实",
         "assumption": ("【模拟持仓】模板 14/30/60/90 天按当日未到期的前四个标准合约月顺次匹配。"
                        "按相对行权价重建，保留虚值方向及保护顺序。Vega 以行情原值乘张数及乘数。"
                        + ("情景仅比较局部 IV 变化乘带符号 Vega 的一阶净方向。" if scenario else "")) if pid else "未选择模拟组合。",
-        "limitation": ("真实 Vega 冲击单位未核准，不估算货币损益或预算等级。"
+        "limitation": ("行情中的 Vega 对应的波动率变动单位尚未核准，持仓影响按敞口方向和相对规模说明。"
                        + ("、".join(notes) if notes else "")) if pid else None,
     }
 
@@ -487,8 +482,5 @@ def evaluate(snapshot, history, choice, *, prepared=None):
     scenario = _scenario(snapshot, months, choice["scenario"], choice["strength"],
                          prepared["days"], prepared["events"], market)
     market.update(workbench=deepcopy(choice), scenario=scenario,
-                  portfolio=_portfolio(snapshot, choice, months, market, scenario))
-    for leg in market["portfolio"]["positions"]:
-        key = (leg["contract_id"], leg["side"], leg["expiry"], leg["strike"])
-        leg["previous_day"], leg["previous_iv"] = prepared["previous"].get(key, (None, None))
+                  portfolio=_portfolio(snapshot, choice, months, market, scenario, prepared["previous"]))
     return market

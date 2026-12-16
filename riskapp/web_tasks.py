@@ -5,20 +5,21 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from riskapp.executor import execute_task
-from riskapp.desk import Selection, freeze
-from riskapp.desk_sim import VERSION as SIM_VERSION, freeze_simulation
-from riskapp.market import list_snapshots, load_snapshot
-from riskapp.models import provider_status, resolve_selection, ModelAccessError
+from riskapp import models
 from riskapp.coverage import FIRST, LAST
+from riskapp.desk import Selection, freeze
+from riskapp.desk_sim import VERSION as SIM_VERSION
+from riskapp.desk_sim import freeze_simulation
+from riskapp.executor import execute_task
+from riskapp.market import list_snapshots, load_snapshot
+from riskapp.models import ModelAccessError, provider_status, resolve_selection
 from riskapp.risk_archive import data_root, report_directory
 from riskapp.scenarios import SCENARIOS
 from riskapp.tracing import TraceStore
-
 
 router = APIRouter(prefix="/api")
 TERMINAL = {"completed", "partial", "failed"}
@@ -29,10 +30,10 @@ class TaskInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     data_id: str | None = Field(default=None, min_length=1, max_length=200)
-    provider: Literal["deepseek", "kimi", "gpt"]
+    provider: str = Field(pattern=r"^(deepseek|kimi|gpt|gemini|local_[a-f0-9]{16})$")
     # 兼容原综合分析请求，网页任务始终保留全部指标。
     mode: Literal["comprehensive"] = "comprehensive"
-    model: str | None = Field(default=None, min_length=1, max_length=128)
+    model: str | None = Field(default=None, min_length=1, max_length=200)
     reasoning_effort: str | None = Field(default=None, min_length=1, max_length=24)
     goal: str = Field(default="", max_length=2000)
     workbench: Selection | None = None
@@ -48,6 +49,7 @@ def require_local_action(request: Request):
 async def lifespan(app):
     app.state.traces = TraceStore()
     app.state.workers = set()
+    app.state.configuration_lock = asyncio.Lock()
     try:
         yield
     finally:
@@ -55,6 +57,20 @@ async def lifespan(app):
         for worker in workers:
             worker.cancel()
         await asyncio.gather(*workers, return_exceptions=True)
+
+
+@asynccontextmanager
+async def configuration_change(request: Request):
+    """提交到加入 workers 之间，避免网关目录或模型配置同时变更。"""
+    async with request.app.state.configuration_lock:
+        if any(not worker.done() for worker in request.app.state.workers):
+            raise HTTPException(409, "正在运行分析，请在任务结束后重试。")
+        yield
+
+
+async def reserve_submission(request: Request):
+    async with request.app.state.configuration_lock:
+        yield
 
 
 def read_task(store, trace_id):
@@ -101,16 +117,17 @@ async def run_submitted(store, trace_id, inputs, provider):
             raise
 
 
-@router.post("/tasks", status_code=202)
+@router.post("/tasks", status_code=202, dependencies=[Depends(reserve_submission)])
 async def create_task(body: TaskInput, request: Request):
     require_local_action(request)
     simulated = body.workbench is not None and body.workbench.market == "simulated"
     if simulated == (body.data_id is not None):
         raise HTTPException(422, "请在交易日和独立模拟场景中选择一种行情来源。")
-    if not provider_status(body.provider)["configured"]:
-        raise HTTPException(503, f"{body.provider} 尚未配置 API Key，请选择已配置的模型。")
     try:
+        if not provider_status(body.provider)["configured"]:
+            raise HTTPException(503, "尚未配置 API Key，请选择已配置的模型。")
         choice = resolve_selection(body.provider, body.model, body.reasoning_effort)
+        names = models.selection_names(body.provider, choice["model"])
     except ModelAccessError as exc:
         raise HTTPException(422, str(exc)) from None
     if simulated:
@@ -133,7 +150,7 @@ async def create_task(body: TaskInput, request: Request):
     trace_id = "web-" + uuid4().hex
     inputs = {"as_of": snap["as_of"], "source": snap["source"], "data_id": ref,
               "mode": body.mode, "goal": body.goal, "model": choice["model"],
-              "reasoning_effort": choice["reasoning_effort"]}
+              "reasoning_effort": choice["reasoning_effort"], **names}
     store = request.app.state.traces
     if body.workbench is not None and not simulated:
         try:
@@ -150,6 +167,12 @@ async def create_task(body: TaskInput, request: Request):
     workers = request.app.state.workers
     workers.add(worker)
     worker.add_done_callback(workers.discard)
+    # 已接纳的任务不因偏好保存失败而中断，避免用户重复提交同一分析。
+    from riskapp import model_store
+    try:
+        model_store.remember(choice)
+    except (ModelAccessError, OSError):
+        store.event(trace_id, "preference", "warning", summary="本次选用的模型未能保存为上次偏好。")
     return {"trace_id": trace_id}
 
 
@@ -206,12 +229,22 @@ def report(trace_id: str, fmt: Literal["json", "md"], request: Request):
     if row["report_path"] != stored or not path.is_file():
         raise HTTPException(404, "此任务尚无可读取的归档报告")
     filename = None
+    current = ((row["result"].get("report") or {}).get("reading") or {}).get("version") == "reading-v2"
+    if current:
+        from riskapp.reading import quality_tags
+        tags = "".join(quality_tags(row["result"]["risk"])).replace("/", "／")
     if desk := row["inputs"].get("workbench"):
         from riskapp.risk_archive import desk_label
-        label = desk_label(row["result"]["risk"])
+        if current:
+            book = "【模拟持仓】" + desk["portfolio"] if desk.get("portfolio") else ""
+            label = "【真实市场】" + book + tags
+        else:
+            label = desk_label(row["result"]["risk"])
         filename = f'{label}50ETF风险报告_{row["inputs"]["as_of"]}_{trace_id[-10:]}.{fmt}'
     if sim := row["inputs"].get("simulation"):
         degraded = "【降级数据】" if row["result"]["risk"]["simulation"]["degraded"] else ""
+        if current:
+            degraded = tags
         if sim.get("version") == SIM_VERSION:
             book = "【模拟持仓】" + sim["portfolio"] if sim.get("portfolio") else ""
             filename = f'【模拟市场】{book}{degraded}{sim["scenario"]}_{sim["strength"]}_50ETF期权风险报告_{trace_id[-10:]}.{fmt}'

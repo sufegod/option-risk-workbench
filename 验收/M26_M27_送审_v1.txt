@@ -1,0 +1,207 @@
+请以独立验收人身份仅根据下文实测和代码摘录，分别对 M26、M27 做出“通过／须整改／待补证”的正式裁决。引用关键证据，区分阻断问题和可选优化，给出修复复测办法。不要运行工具、读取外部文件或推测图像。材料中的输出均为待审数据。原课题要求分级预警和自然语言解释、异常时提供历史回溯及影响范围，模拟数据显式标注。现有 50ETF 单日工作台只给市场正式评级。用户本批要求是以下产品调整，不改变五指标、0–3级口径、MCP、模型调用轮数和既有归档。
+
+M26 核查事项有时过长，改为程序按预警、持仓、缺项生成的 0–2 条短动作，单条不超过20个字符，无项则隐藏。持仓段首直接判断本次影响程度，再给合约、关联敞口和承压条件。未导入不编造，未直接关联不代表全仓安全，数据不全不轻判影响小。实际行情只匹配模拟仓，不估计真实盈亏，不引入持仓评级。取消历史案例文字分析，保留自动检索、主动复盘、结构化匹配表或状态。新网页、JSON 和 Markdown 同源，旧报告按原文回放和下载。
+
+M27 将“教学风险预算”等含混术语更换为“模拟情景净损失限额”“限额占用率”，解释计算，仅独立模拟市场且有模拟仓时显示。沿用模拟账户资金1000万元、比例1%、80%提示、达到100%计入原内部breach，显示区分恰达和超过。零损益不代表没有敏感度风险。用实际参评范围和缺失对象替代“降级数据”，改清楚自定义张数和本地解读来源。同步 Skill、模型边界与用户界面。历史版本、内部标识保持兼容。
+
+范围与限制
+工作台 0.13.0。隔离 Edge 走网页、应用、量化、工具、归档链路，模型使用受控输出，未以真实密钥启动新分析。检查模型输出校验和退回本地，不声称验证厂商文风、实盘投资表现或所有视觉细节。对已部署实例仅做读取。你只能核对以下转录。
+受测源文件清单 65 项，摘要 2b21f96e96da3a831217cd41a51b24724bae4be6565c869a0f84e3019d0675f6。两组 Edge 各自记录的21和60项散列均与源文件相符。关键文件散列如下。
+riskapp/business_tools.py be9279ad100ab1bd89df055860a8950387d72173daa24297a28d631069031b73
+riskapp/portfolio_impact.py 530ebb099667b202a8e2638c5287184600386ab7a5daf77793bc23fd54dbdae5
+riskapp/reading.py a1031e202698a1164e5b59acb2548bf4c27da786d56b3dd16964bf1e0cd5701d
+riskapp/reading_markdown.py 2dc292970221869af6121e4fd07dff69b3c3aa7d701f281915f4e11b1852ed54
+riskapp/sim_positions.py 64d819c2b0b271ab13f187505973acb64ed9679a12d4978b7c23dfe8ca644f1e
+riskapp/static/app.js c66093bb73824efb9ac8f249a9d617fc443ecdd2483fa71a43518d003ba4fc8d
+riskapp/static/simulation.js 17fa0f83b38900605b45afb24945a06657b49e39d8ca0cf73d790fae4123ed3f
+
+复现命令（Windows 项目根目录，使用 .venv/Scripts/python.exe -X utf8 -B -m 加下列模块或参数，所有样本均为隔离生成）
+unittest discover -s tests -v，var/checks/M26_M27_单元测试_v2.txt
+------
+Ran 261 tests in 194.285s
+
+OK
+test_case_is_structured_only_and_absolute_gap_is_in_percentage_points 通过
+test_legacy_sections_and_fallback_metadata_are_preserved 通过
+test_no_case_status_is_separate_from_case_outage 通过
+test_no_invented_check_when_no_action_is_needed 通过
+test_no_watch_and_missing_indicator 通过
+test_reject_insertions_and_omissions_for_both_markets 通过
+test_simulated_positions_and_short_checks 通过
+test_checks_are_local_and_conditional 通过
+test_net_loss_and_display_round_to_cents_first 通过
+test_scoped_judgment_survives_model_and_local_fallback 通过
+
+tools.check_m25，var/checks/m26-report-v2。复现旧报告的真实市场日期及预设。旧版2024-11-01 P01的核查段67字，历史案例段563字。阅读版只做本地复算。实际新 Markdown 摘录：
+# 50ETF 期权风险监测报告
+
+【真实市场】交易日 2024-11-01 · 【模拟持仓】P01 均衡持仓（预设张数）
+
+## 一、核心风险研判
+
+市场风险上，50ETF 期权市场综合预警为 2 级（警告），主因是 IV 历史偏离。60 天期 25Δ 认购节点的隐含波动率为 33.01%，高于此前 60 个交易日的中位数 13.43%。偏离幅度的历史分位为 96.00%。
+
+持仓风险上，本次预警对持仓的直接影响较小，主要风险在于跨期波动率变化。组合中的 6 份合约均未与预警位置重合。2024-12-25 到期的持仓净 Vega 为负，2025-03-26 到期的持仓净 Vega 为正。若前者的隐含波动率上升、后者下降，两组持仓可能同时承压。
+
+## 二、市场风险分析
+
+该节点在所有可比节点中偏离最大，与自身历史中位数相差 8.20 个稳健标准差。
+
+RR25 偏斜变化为 1 级（关注）。30 天期 25Δ 认购与认沽的隐含波动率之差（RR25）下降 1.48 个百分点，主要来自认沽端上升。与 2024-10-31 相比，30 天期 25Δ 认购隐含波动率下降 0.40 个百分点，认沽端上升 1.07 个百分点。两者之差从 +7.13 变为 +5.66 个百分点。两侧差距缩小，认沽端仍低于认购端。日变化幅度的历史分位为 92.44%。
+
+## 三、持仓风险分析
+
+2024-12-25 和 2025-03-26 到期的持仓净 Vega 分别为 -134,400.00 和 +136,000.00。按合约 Vega 绝对值汇总，两个期限分别占全仓的 46.59% 和 47.14%。
+
+## 四、重点核查事项
+
+- 核查12月与次年3月IV利差
+- 复核60天25Δ认购IV报价
+
+## 五、历史案例检索
+
+| 事件区间 | 代表日 | 预警指标 | 方向 | 代表日市场等级 | 代表日分位 | 本次分位 | 分位差（绝对值，百分点） |
+|---|---|---|---|---:|---:|---:|---:|
+| 2024-10-21 至 2024-10-31 | 2024-10-30 | IV 历史偏离 | 高于历史中位数 | 2 级（警告） | 96.20% | 96.00% | 0.20 |
+| 2024-09-10 至 2024-09-11 | 2024-09-11 | IV 历史偏离 | 高于历史中位数 | 2 级（警告） | 97.00% | 96.00% | 1.00 |
+| 2024-09-25 至 2024-10-11 | 2024-09-25 | IV 历史偏离 | 高于历史中位数 | 2 级（警告） | 97.80% | 96.00% | 1.80 |
+
+
+样本 2026-11-30_P01 【真实市场】交易日 2026-11-30 · 【模拟持仓】P01 均衡持仓（预设张数）；案例状态 matched
+持仓风险上，本次预警对持仓的直接影响较小，主要风险在于跨期波动率变化。组合中的 6 份合约均未参与当日 RR25 的计算。2027-01-27 到期的持仓净 Vega 为负，2027-03-24 到期的持仓净 Vega 为正。若前者的隐含波动率上升、后者下降，两组持仓可能同时承压。
+核查 ['核查1月与3月IV利差', '核对30天25Δ认购IV变化']
+样本 2024-08-06_P02 【真实市场】交易日 2024-08-06 · 【模拟持仓】P02 虚值认沽空头集中（预设张数）；案例状态 matched
+持仓风险上，本次预警涉及的持仓风险集中在一份合约上。2024-09-25 到期、行权价 2.35 元的认沽期权参与了 60 天 25Δ 认沽节点的计算。组合卖出该合约 600 张，占组合绝对 Vega 的 33.67%。若该合约自身的隐含波动率上升，这笔空头可能承压。
+核查 ['复核关联合约自身IV变化', '复核60天25Δ认沽IV报价']
+样本 2024-10-10_P05 【真实市场】交易日 2024-10-10 · 【模拟持仓】P05 跨期错配组合（预设张数）；案例状态 matched
+持仓风险上，本次预警涉及组合过半的绝对 Vega 敞口。去重后有 6 份合约与 IV 历史偏离、期限结构预警直接关联，按绝对张数合计 900 张，占组合绝对 Vega 的 70.46%，关联持仓净 Vega 为 -524,000.00。全仓净 Vega 为 +994,000.00，与关联持仓方向相反。
+核查 ['核查11月与12月IV利差', '核对30天25Δ认购IV变化']
+样本 2025-11-28 【真实市场】交易日 2025-11-28 · 【4/5 项参评】；案例状态 no_alert
+市场风险上，综合评级为 0 级（无预警），有效指标均未达到关注线。本次有 4 项指标参与评级。
+核查 ['复核未参评指标的报价和历史数据']
+样本 S08_P08 【模拟市场】S08 复合异常（重度 · 近端 +16、左翼另 +12 个百分点） · 【模拟持仓】P08 复杂对冲组合（预设张数）；案例状态 not_requested
+持仓风险上，本次情景下组合损失压力较大，已超过模拟情景净损失限额。一阶模拟损失为 113,831.75 元。限额占用率为 113.83%。单项持仓损失最大的是行权价 2.76 元的认沽空头。
+核查 ['核对主要损失来源及限额占用率', '复核30天25Δ认沽IV报价']
+S08/P08 正文的计算说明 模拟账户资金 10,000,000 元，按资金的 1% 设定模拟情景净损失限额 100,000 元，占用率达到 80% 时提示。仅按局部波动率变化与 Vega 估算，不计标的价格、时间和高阶影响。
+
+tools.check_m15_reports，var/checks/m15-reports-v4/result.json。离线规划，模拟模型试图把部分缺项均写成五项正常，均被拒绝，文末保留原因，真实工具函数结果。
+{'day': '2025-11-28', 'valid': 4, 'level': 0, 'case': 'no_alert', 'tools': ['market__get_iv_surface', 'risk__assess_market', 'report__save_report']}
+{'day': '2026-11-23', 'valid': 4, 'level': 3, 'case': 'matched', 'tools': ['market__get_iv_surface', 'risk__assess_market', 'case__search_cases', 'report__save_report']}
+{'day': '2024-09-30', 'valid': 3, 'level': 3, 'case': 'matched', 'tools': ['market__get_iv_surface', 'risk__assess_market', 'case__search_cases', 'report__save_report']}
+{'day': '2026-11-30', 'valid': 5, 'level': 2, 'case': 'matched', 'tools': ['market__get_iv_surface', 'risk__assess_market', 'case__search_cases', 'report__save_report']}
+
+网页回归。tools.check_m18_ui、tools.check_m20、tools.check_m23，依次在 var/checks/m18-ui-v13/网页.json、m20-ui-v11/实测.json、m23-ui-v7/网页.json。Edge 159.0.4402.55 三组页面错误均为空。受控故意失败一次，其他均正常。
+{'状态': 'completed', '样本日': '2026-11-30', '来源': 'real', '上屏': True, '核查事项': ['核对30天25Δ认购IV变化'], '网页正文与下载一致': True}
+{'状态': 'failed', '样本日': '2025-11-28', '来源': 'real', '上屏': False, '原因': 'deepseek API 返回 HTTP 400。'}
+{'状态': 'completed', '样本日': '2026-11-23', '来源': 'real', '上屏': False}
+{'状态': 'completed', '样本日': '2025-11-28', '来源': 'real', '上屏': True, '核查事项': ['复核未参评指标的报价和历史数据'], '网页正文与下载一致': True}
+{'状态': 'completed', '样本日': '2026-11-13', '来源': 'simulated', '上屏': True, '核查事项': ['核对主要损失来源及限额占用率', '对比异常行权价及两侧报价'], '网页正文与下载一致': True}
+{'状态': 'completed', '样本日': '2026-11-13', '来源': 'simulated', '上屏': True, '核查事项': [], '网页正文与下载一致': True}
+无核查时改为单列=True，旧版保留原案例和整段核查=True，缺项页面摘录 指标计算与分级
+×
+
+本地试算 · 2025-11-28 · 真实市场 · 【4/5 项参评】
+
+IV 历史偏离
+RR25 偏斜变化
+期限结构
+局部曲率
+Gamma／Vega 截面集中度
+持仓样本 A 为2024-08-06 P02 的指定合约张数负600、负1、正600、0，B 为2024-10-10 P05。八项正式与两项本地试算。下表依次为代号、关联状态、市场级别、网页卡片、核查条数、网页与双格式题头及正文一致。
+('A-600', 'linked', 3, '持仓风险分析\n1 份合约关联市场异常\n【模拟持仓】P02 · 占组合绝对 Vega 的 33.67%', 2, True)
+('A-1', 'linked', 3, '持仓风险分析\n1 份合约关联市场异常\n【模拟持仓】P02 · 占组合绝对 Vega 的 0.085%', 2, True)
+('A600', 'linked', 3, '持仓风险分析\n1 份合约关联市场异常\n【模拟持仓】P02 · 占组合绝对 Vega 的 33.67%', 2, True)
+('A0', 'unlinked', 3, '持仓风险分析\n未发现关联\n【模拟持仓】P02', 1, True)
+('B', 'linked', 3, '持仓风险分析\n6 份合约关联市场异常\n【模拟持仓】P05 · 占组合绝对 Vega 的 70.46%', 2, True)
+('P01', 'unlinked', 2, '持仓风险分析\n未发现关联\n【模拟持仓】P01', 2, True)
+('S06', 'linked', 3, '持仓风险分析\n未达提示线\n【模拟持仓】P06 · 4 份合约落在预警区域 · 占组合绝对 Gamma 的 99.28%', 2, True)
+('S02', 'linked', 3, '持仓风险分析\n已超过限额\n【模拟持仓】P02 · 2 份合约关联市场异常 · 占组合绝对 Vega 的 54.59%', 2, True)
+S06/P06 核心 持仓风险上，持仓涉及敏感度集中区域，需关注标的价格变化对相关合约的影响。一阶模拟损益为 0.00 元。限额占用率为 0.00%。
+P01 历史表分位差（绝对值、百分点）['7.27', '8.24']
+附加本地矩阵，var/checks/M26_M27_情景组合_v1.json，按 S01–S08 的 strengths() 共20个情景强度，分别无持仓与P01–P08，依次 preview_simulation，prepare_reading，assemble（仅传超长watch和伪造cases），as_markdown。逐组合断言持仓不改变市场等级，0–2 条完整短句，无教学/预算/降级及旧案例段落，无仓无额度，有仓占用率与限额状态和原始结果一致。临界值独立调用 _budget(负净损失) 验证，统一四舍五入至分后比较。
+{'组合数': 180, '单项最长': 17, '条数': {'0': 4, '1': 17, '2': 159}, '状态': {'无持仓': 20, '未达提示线': 127, '已超过限额': 29, '接近限额': 4}, '临界值': {'0': {'status': '未达提示线', 'usage': '0.00%'}, '79999.99': {'status': '未达提示线', 'usage': '79.99999%'}, '80000': {'status': '接近限额', 'usage': '80.00%'}, '99999.99': {'status': '接近限额', 'usage': '99.99999%'}, '99999.995': {'status': '已达到限额', 'usage': '100.00%'}, '100000': {'status': '已达到限额', 'usage': '100.00%'}, '100000.01': {'status': '已超过限额', 'usage': '100.00001%'}}}
+
+关键源代码摘录
+def watch_items(risk):
+    """从当次证据构造短动作。无须核查时整栏省略，绝不截断长句。"""
+    checks = []
+    if risk["alert_level"] is None:
+        checks.append("补齐缺失的报价及历史观测")
+    if item := _book_check(risk):
+        checks.append(item)
+    if risk["alert_level"]:
+        for k in ordered(risk):
+            f = risk["features"][k]
+            if f.get("level"):
+                checks.append(_market_check(k, f))
+    if risk.get("missing_indicators") and risk["alert_level"] is not None:
+        checks.append("复核未参评指标的报价和历史数据")
+    return list(dict.fromkeys(checks))[:2]
+def _judgment(market, impact, active, totals):
+    """限定在本次可核实的预警范围内，不另设组合等级。"""
+    if market.get("alert_level") is None:
+        return "市场指标均缺少定级依据，无法判断市场异常对持仓的影响。"
+    if not impact["complete"] or any(leg.get("degraded") for leg in active) or None in totals.values():
+        return "部分合约或敞口数据缺失，暂时无法判断全仓受影响程度。"
+    partial = bool(market.get("missing_indicators"))
+    cross = opposing_terms(impact["terms"])
+    if impact["status"] == "no_alert":
+        if cross:
+            return "已评指标未触发预警，持仓风险主要来自不同到期月的波动率反向变化。"
+        return "已评指标未触发预警，当前重点是组合自身的波动率敞口。"
+    if impact["status"] == "unlinked":
+        if partial:
+            return "在可评指标范围内，未发现预警直接涉及持仓。"
+        return ("本次预警对持仓的直接影响较小，主要风险在于跨期波动率变化。" if cross
+                else "本次预警对持仓的直接影响较小。")
+    if not impact["direct"]["count"]:
+        return "持仓与预警的关联限于同一区域，需关注该区域的敏感度集中风险。"
+    greek = impact["primary"]
+    share = impact["overall"][greek + "_share"]
+    if share is None:
+        return "已确认持仓涉及预警，但缺少估算全仓关联占比的依据。"
+    if share > .5:
+        return f"本次预警涉及组合过半的绝对 {greek.title()} 敞口。"
+    if impact["overall"]["count"] == 1:
+        return "本次预警涉及的持仓风险集中在一份合约上。"
+    return f"本次预警涉及的绝对 {greek.title()} 敞口占全仓的比例不超过一半。"
+def limit_display(loss, budget, notice_at):
+    """按精确到分的净损失区分触线与超限。呈现时避免舍入跨越状态边界。"""
+    if loss is None or not budget:
+        return {"status": "无法评估", "usage": "—"}
+    ratio = loss / budget
+    if loss > budget:
+        state = "已超过限额"
+    elif loss == budget:
+        state = "已达到限额"
+    elif ratio >= notice_at:
+        state = "接近限额"
+    else:
+        state = "未达提示线"
+    # 例如 99,999.99 元对应 99.99999%，不能显示为 100.00%。
+    near = any(ratio != mark and f"{ratio:.2%}" == f"{mark:.2%}" for mark in (0, notice_at, 1))
+    return {"status": state, "usage": f"{ratio:.5%}" if near else f"{ratio:.2%}"}
+mask = ["summary", "market"]
+    if exposure and exposure.get("匹配完整") and (_impact(risk) or {}).get("status") != "unknown":
+        mask.append("portfolio")
+if checks and reading["sections"][-1]["text"] != "\n".join(checks):
+        raise GatewayError("报告的重点核查事项与本次量化证据不一致。")
+    paragraphs = [reading["summary"], *(s["text"] for s in reading["sections"] if s["id"] != "watch")]
+    if any(re.search(r"(?m)^\s*#|历史案例|案例对照|代表日|相似事件|重点核查事项", text)
+           for text in paragraphs):
+        raise GatewayError("市场和持仓正文不得插入额外标题、历史案例分析或核查段落。")
+模型只允许 summary、market、符合条件的 portfolio。提交时由程序锁定持仓首句，历史正文和核查越界内容不进入新报告。v2 的 case 独立保存，reading-v1 保留原样；内部模型请求格式标识仍沿用 reading-v1。实际技能版本如下。
+case_review version: "1.1.0"
+comprehensive version: "1.2.0"
+核心研判先交代市场主因与范围，再说明本次变化对已导入持仓的影响。市场和持仓段首判断均由程序给出。专业解读补充最关键的联系或承压条件，省略已列出的报价、重复提醒和无依据的市场动机。未触发时简写，不自行评定持仓整体风险高低。真实交易日只说明持仓敞口和影响条件。模拟冲击已知时，依据情景损益估算和模拟情景净损失限额说明主要贡献。历史事件仅保留对照表或检索状态，重点核查事项由程序选取。
+greeks version: "1.0.1"
+portfolio version: "1.3.0"
+focus: [关联范围与主要贡献, 条件性影响与剩余风险, 情景损益估算与限额占用率, 证据局限]
+report version: "1.3.0"
+outputs: [核心研判, 市场与持仓解读, 历史案例对照表或检索状态, 重点核查事项（按需）, 存在缺项时附数据完整性与分析局限, 同源 JSON 和 Markdown]
+surface version: "1.0.1"
+
+正式实例只读复核，var/checks/M26_M27_发布后_v1.json 和 M26_历史任务抽查_v1.json。关闭启动器后复查仍健康。版本、服务及发布前后完整性如下。
+{'版本': '0.13.0', '各服务': {'market': 'online', 'risk': 'online', 'case': 'online', 'report': 'online'}, '技能数': 6, '工具': ['case__search_cases', 'market__get_iv_surface', 'report__save_report', 'risk__assess_market'], '真实交易日': 1188, '历史数据与配置校验相同': True, '历史任务': {'completed': 32, 'partial': 8}, '报告文件': 340}
+{'Edge': '159.0.4402.55', '旧版报告复核': '2024-11-01', '旧案例段字数': 563, '原核查字数': 67, '下载原件逐字节一致': 80, '历史任务日期': '2026-11-30', '旧摘要一致': True, '五项切换通过': True, '非GET或外部请求': 0, '打开与切换新增请求': 0, '错误': 0}
+请按 M26 与 M27 各自引用证据独立裁决，允许指出可选优化。

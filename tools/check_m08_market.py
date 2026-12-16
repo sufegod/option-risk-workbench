@@ -63,8 +63,8 @@ def audit():
     print("11/11 批量、倒序、单次深比较及独立 RR25 分位均相同。")
 
     old = json.loads((root / "T05_实测摘要_v4.json").read_bytes())["scenarios"]
-    keys = ("alert_level", "triggers", "features", "quality_flags", "baseline", "portfolio", "calibration")
-    for case in old.values():
+    keys = ("quality_flags", "baseline", "portfolio")
+    for name, case in old.items():
         original = (root / case["report_json"]).read_bytes()
         assert _hash(original) == case["report_json_sha256"]
         report = json.loads(original)
@@ -72,8 +72,16 @@ def audit():
         assert sample["history_ids"] == docs[0]["history_ids"]
         result = assess(sample, history)
         assert all(result[k] == report[k] for k in keys) and "simulation" not in result
+        for field, feature in report["features"].items():
+            assert all(result["features"][field][k] == v for k,v in feature.items())
+        assert all(result["calibration"][k] == v for k,v in report["calibration"].items())
+        if name == "missing":
+            assert result["alert_level"] == 3 and result["triggers"] == ["iv_deviation", "rr25_change", "curvature"]
+            assert report["alert_level"] is None and report["triggers"] == []
+        else:
+            assert all(result[k] == report[k] for k in ("alert_level", "triggers"))
     assert len(old) == 7 and _hash(manifest.read_bytes()) == before
-    print("原有 T05 模拟样本 7/7 报告归档哈希与旧实测摘要一致，复算与原档逐字段相等", ",".join(keys))
+    print("T05 模拟样本 7/7 归档哈希和单项计算相符，仅缺项样本综合评级由空改为 3 级。")
     print("原有 scenarios_v4.json 运行前后 SHA256 均为", before)
     verify_cases()
 

@@ -5,14 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#12383e">
   <title>50ETF 期权风险工作台</title>
-  <link rel="stylesheet" href="/static/style.css?v=0.5.0">
-  <script defer src="/static/simulation.js?v=0.5.0"></script>
-  <script defer src="/static/app.js?v=0.5.0"></script>
+  <link rel="stylesheet" href="/static/style.css?v=0.13.0">
+  <link rel="stylesheet" href="/static/management.css?v=0.13.0">
+  <script defer src="/static/simulation.js?v=0.13.0"></script>
+  <script defer src="/static/app.js?v=0.13.0"></script>
+  <script defer src="/static/management.js?v=0.13.0"></script>
+  <link rel="stylesheet" href="/static/formulas.css?v=0.13.0">
+  <script defer src="/static/formulas.js?v=0.13.0"></script>
 </head>
 <body>
   <header class="top"><div class="shell top-inner">
     <h1 class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 12h5L10 3l4 18 3-9h5"/></svg></span>50ETF 期权风险工作台</h1>
-    <nav aria-label="辅助功能"><a href="#execution">执行记录</a><a href="#archive">历史任务</a><a href="#directory">技能与工具</a></nav>
+    <nav aria-label="辅助功能">
+      <a href="#execution">执行记录</a><a href="#archive">历史任务</a><a href="#directory">技能与工具</a>
+      <button type="button" id="open-model-admin" aria-haspopup="dialog" aria-controls="model-admin">模型管理</button>
+      <button type="button" id="open-gateway-admin" aria-haspopup="dialog" aria-controls="gateway-admin">MCP 网关管理</button>
+    </nav>
   </div></header>
   <main id="workspace" class="shell">
     <form id="task-form" class="setup" aria-label="风险分析条件">
@@ -40,17 +48,31 @@
             <div id="strength-controls" hidden><label for="sim-strength">强度</label><select id="sim-strength"></select></div>
           </fieldset>
           <div>
-            <label for="sim-portfolio">导入模拟持仓 <span id="sim-custom" hidden>已调整</span></label>
+            <div class="book-label">
+              <label for="sim-portfolio">导入模拟持仓 <span id="sim-custom" hidden>自定义张数</span></label>
+              <button id="sim-edit" type="button" aria-controls="draft-editor" hidden>调整张数</button>
+            </div>
             <select id="sim-portfolio"><option value="">不导入持仓</option></select>
           </div>
           <button type="submit" class="primary" id="start-task" disabled><span id="run-label">运行分析</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></button>
         </div>
       </fieldset>
+      <section id="draft-editor" hidden aria-labelledby="draft-title">
+        <strong id="draft-title"></strong>
+        <p class="hint" id="edit-help">正数买入，负数卖出，0 表示移除。每条持仓限 ±10,000 张。切换组合后恢复预设。</p>
+        <div id="draft-legs"></div>
+        <p class="notice" id="edit-error" role="alert" hidden></p>
+        <div class="edit-actions">
+          <button id="sim-apply" type="button" class="subtle">应用调整</button>
+          <button id="sim-cancel" type="button" class="subtle">取消</button>
+          <button id="sim-reset" type="button" class="subtle">恢复预设</button>
+        </div>
+      </section>
       <div class="minor">
         <details id="settings">
           <summary><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h5m4 0h7M4 17h9m4 0h3M9 5v4h4V5zm4 10v4h4v-4z"/></svg>分析设置<span id="selected-model"></span></summary>
           <div class="model-fields">
-            <div><label for="provider">模型厂商</label><select id="provider" required></select></div>
+            <div><label for="provider">模型账户</label><select id="provider" required></select></div>
             <div><label for="model">具体模型</label><select id="model" required></select></div>
             <fieldset id="effort-group" hidden><legend>推理档位</legend><div id="effort" class="segments"></div></fieldset>
             <div class="goal-field"><label for="goal">分析目标 <span class="optional">（可选）</span></label>
@@ -59,13 +81,14 @@
         </details>
         <div id="input-state" role="status"><span id="date-message" hidden></span><span id="desk-state">加载交易日…</span></div>
       </div>
+      <p id="draft-message" role="status" hidden></p>
       <p id="model-message" class="notice" role="status" hidden></p>
       <p id="form-message" class="notice" role="status" hidden></p>
       <p id="preview-error" class="notice" role="alert" hidden></p>
       <button id="retry-snapshot" class="subtle" type="button" hidden>重新加载</button>
     </form>
     <div class="replay-bar" id="replay" hidden>
-      <strong id="replay-state"></strong><button class="subtle" type="button" id="back-desk">返回当前预览</button>
+      <strong id="replay-state"></strong><button class="subtle" type="button" id="back-desk">返回工作台</button>
     </div>
     <section id="report-block" class="panel" aria-labelledby="reading-title" hidden>
       <div class="section-head"><h2 id="reading-title">核心风险研判 <span id="risk-level" class="grade"></span></h2>
@@ -81,6 +104,7 @@
         <aside id="watch-reading" hidden></aside>
       </div>
       <details class="fold" id="focus" hidden><summary>查看分项解读</summary><div id="highlights"></div></details>
+      <aside id="report-limitations" hidden></aside>
     </section>
     <div id="result" aria-busy="true" data-ready="false">
       <div id="business-tabs" role="group" aria-label="切换业务详情">
@@ -124,24 +148,19 @@
       </section>
       <section id="position-panel" aria-labelledby="tab-position" class="panel business" hidden>
         <div class="section-head"><h2 id="portfolio-title">模拟持仓</h2>
-          <div class="edit-actions" id="edit-actions" hidden>
-            <button id="sim-edit" class="subtle">调整持仓</button><button id="sim-apply" class="subtle" hidden>应用并试算</button>
-            <button id="sim-cancel" class="subtle" hidden>取消</button><button id="sim-reset" class="subtle">恢复预设</button>
-          </div>
+          <button id="position-edit" type="button" class="subtle" hidden>调整持仓</button>
         </div>
-        <p class="hint" id="edit-help" hidden>正数买入，负数卖出，0 表示移除。每腿限 ±10,000 张。调整随模板保留，切换组合后重置。</p>
-        <p class="notice" id="edit-error" role="alert" hidden></p>
         <div id="sim-preview"></div><div id="sim-lines"></div>
       </section>
       <section id="cases-panel" aria-labelledby="tab-cases" class="panel business" hidden>
         <div class="section-head"><h2>本次相似事件</h2><span class="tag" id="case-status"></span></div>
         <div id="cases"></div>
-        <div class="divider"><h2>浏览真实历史预警</h2><p class="hint" id="browse-note">复盘会切换到真实交易日，并保留当前模拟持仓。</p></div>
+        <div class="divider"><h2>浏览真实历史预警</h2><p class="hint" id="browse-note">复盘会选中真实交易日并保留当前模拟持仓。点击“运行分析”更新结果。</p></div>
         <form id="case-search" class="setup">
           <div><label for="case-start">起始日</label><input type="date" id="case-start"></div>
           <div><label for="case-end">截至日</label><input type="date" id="case-end"></div>
-          <div><label for="case-level">正式等级</label><select id="case-level"></select></div>
-          <div><label for="case-indicator">主触发指标</label><select id="case-indicator"></select></div>
+          <div><label for="case-level">预警等级</label><select id="case-level"></select></div>
+          <div><label for="case-indicator">主要预警指标</label><select id="case-indicator"></select></div>
           <div><label for="case-direction">方向</label><select id="case-direction"><option value="">全部方向</option></select></div>
           <div class="search-controls"><button type="submit" class="subtle" id="case-filter">检索</button>
             <button type="reset" class="subtle">重置</button></div>
@@ -180,5 +199,165 @@
       </details>
     </div>
   </main>
+  <dialog id="metric-dialog" aria-labelledby="metric-title">
+    <header class="metric-header">
+      <h2 id="metric-title">指标计算与分级</h2>
+      <button type="button" id="metric-close" aria-label="关闭指标详情" autofocus>×</button>
+    </header>
+    <div class="metric-scroll" tabindex="0" role="region" aria-label="指标计算详情">
+      <p id="metric-context"></p>
+      <p id="metric-stale" hidden></p>
+      <select id="metric-key" aria-label="切换风险指标"></select>
+      <select id="metric-source" aria-label="切换历史对照来源" hidden>
+        <option value="base">真实基准</option><option value="overlay">历史叠加后</option>
+      </select>
+      <div id="metric-body" aria-live="polite" aria-atomic="true"></div>
+      <button type="button" id="metric-basis">查看分级依据与数据质量 <span aria-hidden="true">→</span></button>
+    </div>
+  </dialog>
+  <dialog id="model-admin" class="management" aria-labelledby="model-admin-title">
+    <header class="management-heading">
+      <h2 id="model-admin-title">模型管理</h2>
+      <button id="model-admin-close" type="button" aria-label="关闭模型管理" class="management-close">×</button>
+    </header>
+    <div class="management-body">
+      <div class="admin-tabs" id="admin-tabs" role="group" aria-label="模型管理功能" hidden>
+        <button type="button" id="admin-tab-accounts" aria-pressed="true" aria-controls="connection-setup">模型与账户</button>
+        <button type="button" id="admin-tab-preferences" aria-pressed="false" aria-controls="admin-preferences">启动偏好</button>
+        <button type="button" id="admin-tab-transfer" aria-pressed="false" aria-controls="admin-transfer">配置迁移</button>
+      </div>
+      <div class="feedback-line">
+        <p id="model-feedback" role="status" hidden></p>
+        <button type="button" class="manage-link" id="use-synced" hidden>前往分析设置 →</button>
+      </div>
+      <div id="connection-setup">
+        <form id="model-connection" autocomplete="off">
+          <div class="connection-fields">
+            <label class="key-field">接入新模型
+              <input id="model-key" type="password" autocomplete="new-password" placeholder="粘贴 API Key，识别服务商" spellcheck="false" required maxlength="4096">
+            </label>
+            <button id="discover-models" class="primary" type="submit" disabled>解析模型</button>
+            <label id="source-field" hidden>确认密钥来源
+              <select id="model-source"></select>
+            </label>
+            <label id="connection-name-field" hidden>连接名称（可选）
+              <input id="connection-name" type="text" maxlength="32" placeholder="例如，研究组模型">
+            </label>
+            <label id="model-endpoint-field" hidden>服务基地址
+              <input id="model-endpoint" type="url" placeholder="https://api.example.com/v1" spellcheck="false" autocomplete="off">
+            </label>
+          </div>
+          <div class="service-hint">
+            <p class="hint" id="connection-hint"></p>
+            <button type="button" class="manage-link" id="change-source" hidden>更改来源</button>
+          </div>
+          <details id="manual-connection">
+            <summary>无法获取目录时，手动填写模型 ID</summary>
+            <label>模型 ID<input id="manual-model" type="text" maxlength="200" placeholder="输入准确型号，跳过获取目录" autocomplete="off" spellcheck="false"></label>
+            <p class="hint">只解析此型号。选择已有连接也可使用，需通过两项测试后才能同步。</p>
+          </details>
+        </form>
+        <div class="management-section">
+          <div class="account-overview"><h3>已接入模型</h3><small id="account-count"></small></div>
+          <div id="installed-models"></div>
+        </div>
+      </div>
+      <div id="model-selection" hidden>
+        <div class="selection-heading">
+          <button class="manage-link" id="back-connection" type="button">‹ 返回</button>
+          <strong id="discovery-summary"></strong>
+          <input type="search" id="model-filter" aria-label="筛选模型" placeholder="搜索模型名称或 ID">
+        </div>
+        <div class="capability-labels capability-grid" aria-hidden="true">
+          <span>模型 / 详情</span><span>推理档位</span><span>能力</span><span>兼容性测试</span>
+        </div>
+        <div id="discovered-models"></div>
+        <label id="confirm-updates-field" hidden><input type="checkbox" id="confirm-updates"><span id="confirm-updates-hint"></span></label>
+        <div class="management-actions">
+          <div><strong id="selection-count"></strong><p class="hint" id="test-cost"></p></div>
+          <button class="subtle" type="button" id="test-models" disabled>测试所选</button>
+          <button class="primary" type="button" id="sync-models" disabled>同步至工作台</button>
+        </div>
+      </div>
+      <section id="admin-preferences" hidden>
+        <h3>打开工作台时使用</h3>
+        <div class="preference-controls">
+          <select id="preference-mode" aria-label="启动偏好">
+            <option value="fixed">指定的默认模型</option>
+            <option value="last">上一次分析使用的模型</option>
+          </select>
+          <button type="button" class="primary" id="save-preference">保存偏好</button>
+        </div>
+        <dl id="preference-values"></dl>
+        <p class="hint">在“模型与账户”中展开型号即可更改默认模型与推理档位。临时切换模型不会修改已保存的默认设置。选用“上一次分析”后，从下次提交分析开始记录。</p>
+        <p class="hint">若所选模型不可用，请手动重选。工作台不会自动切换至其他账户。</p>
+      </section>
+      <section id="admin-transfer" hidden>
+        <h3>导出本机配置</h3>
+        <p class="hint">仅保存账户与模型说明、档位和偏好，不包含密钥或测试回执。</p>
+        <button type="button" class="subtle" id="export-models">导出配置</button>
+        <div class="management-section">
+          <h3>从另一台电脑导入</h3>
+          <p class="hint">选择本工作台导出的 JSON 文件。导入后需绑定密钥并重新测试。请先核对账户名称及目标域名。</p>
+          <div class="preference-controls">
+            <input id="model-import-file" type="file" accept=".json,application/json" aria-label="选择模型配置文件">
+            <button type="button" class="subtle" id="preview-import" disabled>预览导入</button>
+          </div>
+          <div id="import-review" hidden>
+            <div id="import-accounts"></div>
+            <div class="management-actions">
+              <p class="hint">只新增待绑定账户。仅当本机还没有账户时，才会导入启动偏好。请勿向不可信地址发送密钥。</p>
+              <button type="button" id="confirm-import" class="primary">确认导入</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </dialog>
+  <dialog id="model-action" class="management" aria-labelledby="action-title" aria-describedby="action-note">
+    <form id="action-form" class="management-body" autocomplete="off">
+      <h2 id="action-title"></h2>
+      <p id="action-subject"></p>
+      <p id="action-note"></p>
+      <label id="action-field" hidden><span id="action-label"></span>
+        <input id="action-input" autocomplete="off" spellcheck="false">
+      </label>
+      <label id="action-manual" hidden>指定型号（可选）
+        <input id="action-model-id" maxlength="200" placeholder="手动填写模型 ID 可跳过读取目录" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="action-buttons">
+        <button type="button" class="subtle" id="action-cancel">取消</button>
+        <button type="submit" class="primary" id="action-confirm">确认</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="gateway-admin" class="management" aria-labelledby="gateway-admin-title">
+    <header class="management-heading">
+      <h2 id="gateway-admin-title">MCP 网关管理</h2>
+      <button id="gateway-admin-close" type="button" aria-label="关闭网关管理" class="management-close">×</button>
+    </header>
+    <div class="management-body">
+      <div class="gateway-overview">
+        <div><strong id="gateway-state" class="connection-state">读取网关状态…</strong>
+          <code id="gateway-url"></code></div>
+        <div class="gateway-check">
+          <span class="hint" id="checked-at"></span>
+          <button id="check-gateway" type="button" class="subtle">检查连接</button>
+        </div>
+      </div>
+      <form id="gateway-config" hidden>
+        <div class="service-grid service-labels" aria-hidden="true">
+          <span>本机服务</span><span>状态</span><span>工具与白名单</span><span>超时（秒）</span>
+        </div>
+        <div id="gateway-services"></div>
+        <div class="management-actions">
+          <p class="hint">超时须大于 0 秒且不超过 120 秒，保存后对新调用生效。</p>
+          <button class="subtle" type="reset" id="reset-gateway" disabled>撤销修改</button>
+          <button class="primary" type="submit" id="save-gateway" disabled>保存配置</button>
+        </div>
+      </form>
+      <p id="gateway-feedback" role="status" hidden></p>
+    </div>
+  </dialog>
 </body>
 </html>

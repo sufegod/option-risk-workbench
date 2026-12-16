@@ -1,0 +1,71 @@
+复审 0.7.0 M15、M16。前轮 gemini-4-neon-xhigh SUCCESS 已通过有效指标最高级、1188日及5940项、附注与技能、页面、识密档位、受控Gemini接入。请只核查下列上轮四处阻断，结合首轮逐项给出 M15 和 M16 各自最终通过／须整改／待补证，引用证据，区分可选和阻断。仅审功能与受控传输；新厂商真实付费账户及 T09 不属本轮。总计500字以内。
+A M15 隔离与旧归档。命令 python -B -m tools.check_m15_isolation 退出0，调用 tools.check_m15.main() 复算，5940项与 V5 audit 逐字段相等。var/checks/M15_隔离复测_v1.json。实盘库原始→独立副本模拟后→副本全量重算后→原始末次，四份快照逐字段相同，487 条均逐条匹配真实ID，394日，模拟混入0。{'scenario': 'S02 strong P02', 'level': 3, 'triggers': ['iv_deviation', 'rr25_change', 'curvature'], 'source': 'simulated', 'tools': ['market__get_iv_surface', 'risk__assess_market', 'report__save_report'], 'case': 'not_requested', 'matches': 0, 'report_sha256': '8db1422c0254fdc06086c90b3c540ea5abf39661d8e5ac2eb960ceac798eb342'}
+前后相同 SHA256：V5 索引 c49059baaedac7ec51deb0f9c8a59d21f294d1db65e3d7703659f4f80271f900；V4 研究25文件清单 d5cbdc7a510dcbd8e09c0a145616e5d40ab759987096623d4a048e9bf9339d8b。逐个比对 m14-live-v10/result.json 原记录，七套旧报告JSON、MD 共14/14哈希前后各自与原记录相同。两次清单的 SHA256 均为 da8678a2796e638490d409a031ba7917bd65cd535f8889cb7602755afd73c3ff
+B M16 模型版本变化。旧实现仅记内存；现调整为原子写入本机记录。关键代码摘录：
+def _stale_spec(item: ModelSpec) -> ModelSpec:
+    return item.model_copy(update={"tested_at": "", "checks": {"state": "stale"}, "effort_status": "untested",
+                                   "capabilities": {}, "source": "", "context_length": None, "max_output_tokens": None,
+                                   "efforts": ["default"], "default_effort": "default"})
+def _invalidate_model(provider: str, item: ModelSpec) -> None:
+    """只撤销发起请求时的那份双测回执，避免晚到的旧响应覆盖其他型号或刚同步的版本。"""
+    try:
+        with model_update():
+            records = saved_models()
+            account = records.get(provider)
+            if account and item in account.models:
+                account.models[account.models.index(item)] = _stale_spec(item)
+                save_models(records)
+os.fsync(out.fileno())
+os.replace(tmp, ACCESS_FILE)
+if item.checks.get("state") == "stale":
+raise ModelAccessError("模型版本、服务地址或协议与测试记录不符，请在模型管理中重新测试并同步。")
+if expected and reply.actual_model and reply.actual_model != expected:
+_invalidate_model(provider, item)
+同步和撤销共用跨进程互斥，只有请求时的原回执仍匹配才替换（每次通过有唯一revision）。主文件无法替换时在同目录另存仅绑定该原回执的空失效标记，目录整体不可写时明确报错并在进程内阻断。
+tests.test_model_admin.ModelAdminTests.test_runtime_drift_rejects_after_restart_then_double_probe_restores ... ok。临时账户通过双测并完成同步，实际型号变成 replacement-model-v2 时拒绝；漂移前的旧会话同步返回409，另启全新 Python 子进程读取临时配置验证，原进程再通过 discover → probe 两项 → confirm_updates → sync 后实际回复新版本，恢复运行。验证代码摘录
+assert view['checks']['state'] == 'stale' and not view['tested_at']
+models._run_model.assert_not_awaited()
+print("stale, requests=0")
+res = subprocess.run([sys.executable, "-X", "utf8", "-B", "-c", code, str(self.file), provider],
+self.assertIn(b"stale, requests=0", res.stdout)
+self.assertEqual(result.actual_model, "replacement-model-v2")
+另采纳建议。档位不符单独提示，报告已通过仍保留；密钥≥8字符再做前端主机包含检查，后端仍核实密钥与地址；未知档不推测。
+接口明确声明允许/禁止关闭推理优先，test_explicit_disable_declaration_outweighs_local_defaults 已通过。
+C M16 预计请求数。tools.check_management Edge 操作实录，测试前从 DOM 取值，未选择型号零请求。{'错误': [], '选择一款': '已选 1 个 · 预计最多 2 次生成请求', '选择两款': '已选 2 个 · 预计最多 4 次生成请求', '测试前费用提示': '工具规划与报告解读各一次，仅发送模拟数据，可能产生费用。每次输出上限 2,048 tokens。'}
+D M16 目录约束、执行条件、固定地址、禁止跟随重定向、DPAPI 和任务互斥摘录
+TOOL = "market__get_iv_surface"
+RISK = "risk__assess_market"
+{"name": TOOL, "inputSchema": {"type": "object", "additionalProperties": False}},
+{"name": RISK, "inputSchema": {"type": "object", "additionalProperties": False,
+"properties": {"mode": {"type": "string", "enum": ["comprehensive"]}}, "required": ["mode"]}},
+plan = models.validate_plan(first.text, CATALOG, [TOOL, RISK])
+if [s.tool for s in plan.steps] != [TOOL, RISK]:
+with models.model_update():
+entropy = _binding(provider, target.kind, target.endpoint)
+data = win32crypt.CryptProtectData(target.key.encode(), None, entropy, None, None, 1)
+entropy = _binding(provider, record.kind, endpoint)
+return win32crypt.CryptUnprotectData(raw, entropy, None, None, 1)[1].decode()
+async def _pin_address(request: httpx.Request) -> None:
+if not ips or not all(_public_ip(ip) for ip in ips):
+request.extensions["sni_hostname"] = host
+request.url = request.url.copy_with(host=next((ip for ip in ips if ":" not in ip), ips[0]))
+await _pin_address(request)
+return httpx.AsyncClient(event_hooks=hooks, timeout=timeout, follow_redirects=False,
+validator = Draft202012Validator(definition["inputSchema"], format_checker=FormatChecker())
+if not validator.is_valid(step.arguments):
+elif step.run_if != "always":
+raise ValueError("仅案例步骤支持 on_alert 条件。")
+if request.url.path in {"/api/model-admin/sync", "/api/gateway/config", "/api/gateway/check"}:
+async with configuration_change(request):
+async with configuration_change(request):
+async with request.app.state.configuration_lock:
+if any(not worker.done() for worker in request.app.state.workers):
+raise HTTPException(409, "正在运行分析，请在任务结束后重试。")
+async with request.app.state.configuration_lock:
+M16 受控 HTTP 复测中自定义域固定至 1.1.1.1，原 Host 和 sni_hostname 不变；内网、DNS重新绑定被拦截，307不跳转；临时密钥 DPAPI 文件无明文，篡改目标不可解密。任务运行中 sync→409，任务结束方可同步。规划错误顺序、条件、参数均拒。
+复现 python -B -m tools.check_m15_m16，临时库和假凭证，受控厂商传输，真实页面+网关+四个业务服务。已选 1 个 · 预计最多 2 次生成请求。工具规划与报告解读各一次，仅发送模拟数据，可能产生费用。每次输出上限 2,048 tokens。只勾选一款，目录、规划测试、报告测试各一次。后以XHigh运行三日[('2025-11-28', 4, 0, 'no_alert'), ('2026-11-23', 4, 3, 'matched'), ('2026-11-30', 5, 2, 'matched')]。零有效另注入空历史，UI转录 {'market-answer': '不可评估', 'market-sub': '有效证据不足', 'features': 'IV 历史偏离\t—\t—\t—\t—\nRR25 偏斜变化\t—\t—\t—\t—\n期限结构\t—\t—\t—\t—\n局部曲率\t—\t—\t—\t—\nGamma／Vega 截面集中度\t—\t—\t—\t—', 'triggers': '主触发项 · 综合等级留空'}
+复现 .venv/Scripts/python.exe -B -m unittest discover -s tests -v，var/checks/M15_M16_单测_v4.txt，摘要：Ran 175 tests in 268.093s
+
+OK
+通过用例：test_cannot_redirect_existing_credentials_or_send_to_private_networks test_double_test_invalid_order_arguments_and_report_never_sync test_rejected_level_requires_explicit_default_retry test_runtime_drift_rejects_after_restart_then_double_probe_restores test_tampered_endpoint_cannot_receive_saved_credentials test_workbench_submit_synced_model_and_block_changes_during_task test_binding_requires_same_model_protocol_and_service test_new_declaration_beats_static_config test_change_in_actual_model_requires_retest
+源文件摘要 models.py 11dfbee094cf161176672cca908be0f828d936344b8325384b733e2d86fb2605, model_admin.py 3cdc838e53eb402070af1f9bffef658db8eadcb643086036f75469c115c30034, static/management.js 5351fe93500fc55deea0793ede758e11ea84047be2ba8fb104c73fb139ebb691, provider_catalog.py 5139468d4ee079f665b4ec52bcc8778610706e6dd96cc495ad0e83dc794b4515

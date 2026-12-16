@@ -83,7 +83,7 @@ def desk_detail(doc, names, strength_names):
     if not choice["portfolio"]:
         lines += ["## 持仓风险", "", "未导入模拟持仓，未评估组合风险。"]
         return lines
-    edited = "已调整张数" if choice["quantities"] is not None else "模板张数"
+    edited = "自定义张数" if choice["quantities"] is not None else "预设张数"
     lines += ["## 【模拟持仓】按日匹配与风险", "",
               f'{p["id"]} {p["name"]} · {edited}。已匹配 {p["mapped_count"]} / {p["active_count"]} 笔有效持仓。',
               p["assumption"], f'**{p["status"]}**',
@@ -95,8 +95,8 @@ def desk_detail(doc, names, strength_names):
         lines.append("情景影响 · " + p["scenario_direction"])
     if p.get("limitation"):
         lines.append(p["limitation"])
-    lines += ["", "真实行情的 Vega 冲击单位待核，人民币情景损益和教学预算状态均不作判断。", "",
-              "### 逐腿匹配", "",
+    lines += ["", "Vega 沿用行情原始单位，冲击步长尚未核准，不折算人民币损益。", "",
+              "### 逐合约持仓明细", "",
               "| 模板天数 / K÷S | 合约及类型 | 期限 / 行权价 | 张数 | 乘数 | Delta | Gamma | Vega | IV 冲击（百分点） |",
               "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for r in p["positions"]:

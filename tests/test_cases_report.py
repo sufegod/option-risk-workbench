@@ -70,7 +70,7 @@ class CasesAndReportsTests(unittest.TestCase):
         for scenario, correct, invalid in [
             ("term", "matched", ["no_match", "no_alert", "unevaluable"]),
             ("normal", "no_alert", ["matched", "no_match", "unevaluable", "unavailable"]),
-            ("missing", "unevaluable", ["matched", "no_match", "no_alert", "unavailable"]),
+            ("missing", "matched", ["unevaluable", "no_match", "no_alert"]),
         ]:
             with self.subTest(scenario=scenario):
                 snap = load_snapshot(self.refs[scenario])
@@ -88,6 +88,14 @@ class CasesAndReportsTests(unittest.TestCase):
                             report(snap, trace, risk, "matched", altered)
                 accepted = report(snap, trace, risk, correct, matches)
                 self.assertEqual(accepted["report"]["case"], {"status": correct, "matches": matches})
+                if scenario == "missing":
+                    doc = accepted["report"]
+                    self.assertEqual((doc["alert_level"], doc["valid_indicator_count"]), (3, 4))
+                    self.assertEqual(doc["missing_indicators"][0]["name"], "concentration")
+                    note = doc["limitations"]
+                    self.assertIn("Gamma", note["text"])
+                    md = (self.root / accepted["report_path"]).with_suffix(".md").read_text(encoding="utf-8")
+                    self.assertTrue(md.rstrip().endswith(note["text"].replace("\n", "\n\n")))
                 self.assertEqual(accepted, report(snap, trace, risk, correct, matches))
 
     def test_no_match_outage_and_unrequested_report(self):

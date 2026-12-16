@@ -85,11 +85,11 @@ class SimulatedMarketTests(unittest.TestCase):
             "iv_deviation", "rr25_change", "term_spread", "curvature", "concentration")
         expected = {"S01": [], "S03": [iv, rr, curve], "S04": [iv, term],
                     "S05": [iv, term, curve], "S06": [concentration],
-                    "S07": [iv], "S08": [iv, rr, term, curve], "S09": []}
+                    "S07": [iv], "S08": [iv, rr, term, curve], "S09": [iv, rr, curve]}
         for key, triggers in expected.items():
             report = self.results[key, "standard"]
             self.assertEqual(report["triggers"], triggers)
-            self.assertEqual(report["alert_level"], {"S01": 0, "S09": None}.get(key, 3))
+            self.assertEqual(report["alert_level"], 0 if key == "S01" else 3)
             self.assertEqual(report["simulation"]["degraded"], key == "S09")
         self.assertEqual(self.results["S09", "standard"]["quality_flags"], ["missing_concentration"])
         self.assertEqual(self.results["S03", "standard"]["features"][rr]["direction"], "call_wing")

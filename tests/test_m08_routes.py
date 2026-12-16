@@ -104,7 +104,8 @@ class SimulationRoutes(unittest.TestCase):
         baseline = self.post("regression", {})
         self.assertEqual([baseline[k] for k in ("total", "passed", "failed", "false_positives", "false_negatives")],
                          [88, 88, 0, 0, 0])
-        self.assertEqual({r["actual"]["level"] for r in baseline["rows"]}, {0, 1, 2, 3, None})
+        self.assertEqual({r["actual"]["level"] for r in baseline["rows"]}, {0, 1, 2, 3})
+        self.assertTrue(all(r["actual"]["level"] == 3 for r in baseline["rows"] if r["scenario"] == "S09"))
         self.assertEqual(len({(r["scenario"], r["strength"], r["portfolio"]) for r in baseline["rows"]}), 88)
         self.assertEqual(sum(r["degraded"] for r in baseline["rows"]), 8)
         changed = sim_regression.reference()
@@ -129,12 +130,14 @@ class SimulationRoutes(unittest.TestCase):
         with self.assertRaises(GatewayError):
             assess_market(request.model_copy(update={"source": "real"}))
         risk = assess_market(request).payload
-        self.assertIsNone(risk["alert_level"])
+        self.assertEqual(risk["alert_level"], 3)
+        self.assertEqual(risk["valid_indicator_count"], 4)
+        self.assertEqual(risk["missing_indicators"][0]["name"], "concentration")
         self.assertTrue(risk["simulation"]["check"]["passed"])
         self.assertEqual(risk["quality_flags"], ["missing_concentration"])
         self.assertEqual(risk["portfolio"], preview["portfolio"])
-        args = {"risk": risk, "case": {"status": "unevaluable", "matches": []},
-                "narrative": "【模拟】缺少正式等级。", "model": "fixture"}
+        args = {"risk": risk, "case": {"status": "not_requested", "matches": []},
+                "narrative": "【模拟】有效指标中最高等级为 3 级。", "model": "fixture"}
         request = request.model_copy(update={"tool": "report__save_report", "arguments": args})
         with self.assertRaises(GatewayError):
             save_report(request.model_copy(update={"data_id": self.freeze({**body, "portfolio": "P02"})}))

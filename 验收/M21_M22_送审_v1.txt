@@ -1,0 +1,39 @@
+请以独立验收人身份，按下列两个任务分别给出“通过／须整改／待补证”。只评估本文提供的当前证据，引用具体实测和判据，区分阻断问题、复测方法及可选建议。请用中文简明回复。你只能读取本文，不能访问本机。没有要求审美打分或答辩机之外的兼容性验证。
+
+【批次】50ETF 期权风险工作台 0.11.0，Windows，2026-12-16。项目规则是 GPT 实施和自测、Gemini 4 Neon XHigh 独立验收、GPT 据此修订。文件 SHA256 清单 var/checks/M21_M22_版本_v1.json（含应用、测试、启动脚本与图标、使用说明在内的18份文件）。清单 SHA256 c20d8a5caeea849b839b41d892cce8a6da09c3ba7b74b4075d12d6c1033ad929。测试使用项目虚拟环境，未向金融分析模型提交真实资料。本轮无量化计算、金融分级、模型配置及研究数据调整。
+【全量回归】.venv/Scripts/python.exe -X utf8 -B -m unittest discover -s tests -v，var/checks/M21_M22_单元测试_v1.txt 末尾原文
+Ran 236 tests in 386.538s
+
+OK
+uv lock --check --offline 通过（69 packages），新增启动器及相关测试脚本 ruff check 通过，git diff --check 指定本轮已跟踪文件未发现空白错误。
+
+【M21 分析文字精简】
+用户截图圈出正文首部“【真实市场】2026-11-30，…”，希望删除这一段。验收口径是让新报告真实市场核心研判直述结论，交易日与来源仍可在结果头部和下载文件中查到，模拟市场和模拟持仓必须显式标注，保留降级提示和历史报告原文。
+代码摘录 riskapp/reading.py prepare_reading
+    summary = _quality_label(risk)
+    sim = risk.get("simulation")
+    if risk["source"] == "simulated":
+        summary = "【模拟市场】" + summary
+    if sim:
+        summary += f"{sim['scenario']} {sim['scenario_name']}（{sim['strength_label']}）。"
+    summary += "50ETF 期权" + lead
+    if exposure:
+        summary += book
+riskapp/reading_markdown.py 仍用现有来源标签标题，正文直接读同一 reading["summary"]。仅当 doc["source"] == "real" and not reading["summary"].startswith(tags + doc["as_of"]) 时在标题下单列交易日，防止重绘旧档重复。网页沿用结果栏和相同报告对象。没有做全局删日期或替换标签。
+复测 .venv/Scripts/python.exe -B -X utf8 -m unittest -v tests.test_m21_reading tests.test_m14_reading tests.test_m15_reading tests.test_m20_reading。var/checks/m18-ui-v8/M21_回归_v1.log，30 tests in 11.165s，OK。其中测试核对正常生成、模型尝试重复插入原前缀被拒后用本地解读、真实市场配模拟 P05 和模拟市场配模拟 P02 的标签、降级数据、旧档摘要原样。
+复测 .venv/Scripts/python.exe -B -X utf8 -m tools.check_m18_ui。证据 var/checks/m18-ui-v8/网页.json、版本.json、模拟请求.json。Edge 159.0.4402.55 浏览器，临时端口、配置与数据库，真实网页、网关、业务工具、报告和下载，厂商规划和解读使用受控回包。浏览器错误 []。已核对18个版本清单条目没有差异。
+* 真实市场 2026-11-30 结果栏“任务结果 · 2026-11-30 · 未导入持仓 · DeepSeek · V4.1 Flash · High”，报告题头“# 【真实市场】50ETF 期权风险监测报告”下一行“交易日　2026-11-30”。核心研判开头“50ETF 期权综合预警为 2 级（警告），主因是 RR25 偏斜变化。30 天期认购与认沽隐含波动率之差（RR25）较前一交易日下降 3.83 个百分点，主要来自认购端回落。”
+* 真实 2025-11-28 “【降级数据】50ETF 期权综合评级为 0 级（无预警），有效指标均未达到关注线。”模拟 S02 “【模拟市场】S02 左翼异常抬升（重度 · +12 个百分点）。50ETF 期权综合预警为 3 级（危险）”，摘要第152个字符起保留【模拟持仓】P02。
+* 4 份已完成报告的 JSON 与 Markdown 正文逐份比对 4/4 一致，3 份上屏内容与下载 3/3 一致。其余一份在运行期间用户换条件，按既有规则归档但不上屏。另 1 个预设 HTTP 400 失败用例保留原有结果。旧任务不重算，不改写之前的报告。
+
+【M22 Windows 桌面图形启动器】
+交付范围为当前答辩电脑的独立小窗口与图标，桌面双击启动，服务就绪才开默认浏览器，最小化，重复入口复用，状态、停止、重启和日志，端口或环境错误有提示。保留原命令行入口和 8765。无 EXE 打包和开机自启。
+实现摘录和边界
+* tools/install_shortcut.py 通过系统的用户桌面位置生成“50ETF 期权风险分析系统.lnk”，校验目标、参数、工作目录和图标。已存在且内容相符直接返回，其他同名文件拒绝覆盖。图标含 16 至 256 像素的多档资源。wscript.exe //NoLogo 启动工作台.vbs 检查 launcher.pyw 和虚拟环境后以 pythonw.exe -X utf8 打开 Tk 窗口。有 Windows Script Host、VBScript 和 Tk 依赖，README_v9.md 同时给出 CLI 方式。
+* riskapp/launcher.py 使用 Windows 会话内按网页端口命名的自动复位事件。重复进程触发已有窗口再退出，运行期间每约 6 秒检查状态。单独工作线程串行操作，Tk 主线程显示进度。服务就绪才由 os.startfile 打开本地网页，约 750 ms 后最小化。浏览器失败则窗口保留并显示 URL。启动器自身的运行状态、故障输出到 var/launcher.log，256KiB 轮换保留 2 份。不记录请求正文、服务密钥、原始模型数据。点自管窗口右上角 × 最小化，按钮“停止服务并退出”执行退出。
+* riskapp/launcher_stack.py 复用 run_stack.LocalStack 的业务服务→网关→网页进程启动顺序，读取本地配置，检查端口与冲突。为自启动服务生成临时凭据。Windows 先挂起无控制台子进程，AssignProcessToJobObject 后 ResumeThread，Job 配置 KILL_ON_JOB_CLOSE。停止、重启只关闭本实例 Job，不按端口结束陌生进程。已占用的网页须 /api/health 的 service==option-risk-web 且 status==ok，并核对网页可见网关、已启用服务、预期工具，外部实例禁用重启，退出仅关窗口。自有的四服务还核对进程存活、带临时凭据的各自 /internal/health 名称和状态、网关 /admin/status 预期工具。网页 /api/health 的 busy=配置锁被持有或存在未结束的任务。停止、重启前发现 busy 会提示稍后操作，网页还存活且健康查询超时则默认不退出，让使用者确认中断风险，确认后复核 busy。这是操作前检查，没有承诺能抵抗同时新提交的任务或强杀。
+* 真桌面验证。执行 .venv/Scripts/python.exe -X utf8 -B -m tools.install_shortcut，回读实际 .lnk，核对目标/工作目录/VBS 参数/图标，实际通过该 .lnk 启动。var/checks/M21_M22_发布后_v1.json 摘录，08:52:26 starting，08:52:31 ready 并已请求浏览器打开工作台。随后枚举本项目窗口“50ETF 期权风险工作台 - Google Chrome”未最小化，“50ETF 期权风险分析系统”已最小化。未发现可见的项目控制台。六个监听端口 8771、8772、8773、8774、8770、8765 对应独立进程 35428、12360、35944、6748、19432、3440。8765 /openapi.json 版本 0.11.0，网页服务身份正常，四服务 online，6 个 Skill、4 个业务工具、7 个模型，默认 Gemini 4 Neon medium，1188 个真实交易日。历史任务27份完成、8份部分完成，报告文件330份。发布前后按顺序对 tasks、trace_events 行内容及报告文件名和字节、账户配置及本机加密凭据文件分别比对哈希，全部一致，未导出任何密钥。
+* 自动化验证 .venv/Scripts/python.exe -X utf8 -B -m tools.check_m22，var/checks/m22-ui-v4/实测.json、primary.jsonl、repeat.jsonl、external.jsonl、abnormal.jsonl、primary.png。最后一轮 62 个源文件清单条目核对无差异。源码副本、临时数据库、随机本地端口与独立看护 Job。Tk 按钮回调走真实 Windows 进程和 HTTP，自动化将浏览器动作替换为对网页健康和四工具名称的断言（上面另有真实桌面测试）。窗口到首次打开 5.204s，0.796s 后窗口状态 iconic。页面发现 case__search_cases、market__get_iv_surface、report__save_report、risk__assess_market。初次和重复启动六个监听进程均为 [24032,31672,30380,18212,38984,4348]，第二个进程无 window 事件、仅 exit。重启后 [24228,15652,16748,19940,6372,35480]，停止均可重新绑定。外部实例启动时按重启再退出，六个外部 PID 不变，原命令行释放后重绑成功。占用市场 51856 或网页 51861 时分别提示“市场数据服务端口 51856 已被占用，请先检查占用程序。”“端口 51861 已被占用，未识别到本项目。请先检查占用程序。”无 open 事件，原占用进程不变，其余端口未起。强制退出测试启动器后，在看护进程仍运行期间六端口也都能重新绑定。
+* 截图人工转录。primary.png 为隔离实例的独立窗口，标题与快捷方式同名，左上角曲线图标，深青色标题栏下方有本机 127.0.0.1:51861。白色列表依次展示运行环境、市场数据服务、风险计算服务、历史案例服务、报告归档服务、MCP 网关、网页服务，右侧均为“● 正常”。下有最小化提示与“打开工作台”“重启服务”“停止服务并退出”“查看日志”四按钮，文字完整。你仅能读取本转录，无法独立看图或操作桌面，请明确此限制。
+* tests/test_m22_launcher.py 8/8 通过，含身份防误识、取消、缺工具不就绪、busy、超时确认后复核、浏览器异常等。var/checks/M22_入口检查_v1.json 为中文临时目录重复安装前后时间戳不变、同名不同文件保留。仅在 VBS 临时副本把 MsgBox 替换为 WScript.Echo 捕获两种缺失提示，“项目缺少 launcher.pyw。请检查项目文件是否完整。”“项目的 Python 虚拟环境缺失或不完整。请在项目目录恢复运行环境后再启动。”两者均退出 1。
+请以任务目标为限逐项给出结论，若需整改请说明具体可复现的缺陷和复测方法。

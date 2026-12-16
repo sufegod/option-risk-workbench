@@ -104,7 +104,7 @@ def validate(http, out, name, trace):
         if task["status"] not in ("running","queued"):
             break
         time.sleep(1)
-    assert task["status"]==("partial" if name=="missing" else "completed"), (name,task["result"].get("error"))
+    assert task["status"]=="completed", (name,task["result"].get("error"))
     events=get(base+"/timeline").json()
     result=task["result"]
     risk=result["risk"]
@@ -117,7 +117,7 @@ def validate(http, out, name, trace):
     assert result["report"]==report and report["data_id"]==doc["data_id"] and report["trace_id"]==trace
     for k in ("features","portfolio","alert_level","triggers","quality_flags","evidence_ref"):
         assert report[k]==risk[k]
-    assert len(risk["features"])==5 and report["rule_version"]=="50etf-daily-v4"
+    assert len(risk["features"])==5 and report["rule_version"]=="50etf-daily-v5"
     extracted=[(e["service"],e["status"]) for e in events if e["event_type"]=="tool"]
     expected=["market","risk"]+(["case"] if risk["alert_level"] else [])+["report"]
     assert extracted==[(service,"ok") for service in expected],extracted
@@ -134,7 +134,7 @@ def validate(http, out, name, trace):
         assert sim["custom"]==(name=="hedge")
         assert sim["check"] is None if name=="hedge" else sim["check"]["passed"]
         assert (risk["alert_level"],p["status"])=={"strong":(3,"breach"),"hedge":(3,"normal"),
-               "missing":(None,"normal"),"normal":(0,"normal")}[name]
+               "missing":(3,"normal"),"normal":(0,"normal")}[name]
         assert "【模拟测试】" in md and "【模拟持仓】" in md and "【模拟数据】" in md
         assert ("【降级数据】" in md)==sim["degraded"]==(name=="missing")
         for r in (raw,text):

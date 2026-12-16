@@ -11,6 +11,8 @@ def main() -> None:
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("端口需在 0 到 65535 之间，0 表示由系统分配")
+    from riskapp import model_store
+    model_store.migrate()
     uvicorn.run("riskapp.app:app", host="127.0.0.1", port=args.port)
 
 

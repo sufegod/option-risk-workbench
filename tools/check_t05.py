@@ -19,7 +19,7 @@ SCENARIOS = {
     "left": (3, ["iv_deviation", "rr25_change", "curvature"]),
     "term": (3, ["iv_deviation", "term_spread"]),
     "right": (3, ["iv_deviation", "rr25_change", "curvature"]),
-    "missing": (None, []),
+    "missing": (3, ["iv_deviation", "rr25_change", "curvature"]),
     "kink": (3, ["iv_deviation", "term_spread", "curvature"]),
     "concentrated": (3, ["concentration"]),
 }
@@ -262,7 +262,7 @@ def main():
     version = hashlib.sha256(canonical(source_digests)).hexdigest()
     evidence = {"source_sha256": source_digests, "case_rule_control": check_case_rules(),
                 "scenarios": {name: run_scenario(name, refs[name], version) for name in SCENARIOS}}
-    destination = data_root() / "T05_实测摘要_v4.json"
+    destination = data_root() / "T05_实测摘要_v5.json"
     destination.write_text(json.dumps(evidence, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
     for name, row in evidence["scenarios"].items():
         print(f'{name:12} level={row["alert_level"]} triggers={row["triggers"]} case={row["case_status"]} matched={len(row["case_matches"])}')

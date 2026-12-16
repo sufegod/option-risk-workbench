@@ -47,6 +47,8 @@ def _surface(features):
     if iv.get("value") is not None:
         lines.append(f"IV 最大绝对偏离位于 {loc.get('tenor_days','未知')} 天"
                      f"{side.get(loc.get('node'),'节点')}，有符号稳健 Z 为 {_show(iv['value'])}。")
+        if iv.get("excluded_nodes"):
+            lines.append(f"IV 历史偏离仅覆盖 {iv['valid_grid_nodes']}/6 个标准节点，不推断未覆盖区域。")
     if rr.get("value") is not None:
         direction = "认购翼相对走强" if rr["value"] > 0 else "认沽翼相对走强" if rr["value"] < 0 else "两翼相对不变"
         lines.append(f"30 天 RR25 日变化为 {_iv(rr['value'])}，{direction}。")
@@ -62,7 +64,7 @@ def _surface(features):
     missing = [FEATURE_NAMES[k] for k, f in (("iv_deviation",iv),("rr25_change",rr),
                                              ("term_spread",term),("curvature",curve)) if f.get("level") is None]
     if missing:
-        lines.append("缺少有效观测或历史依据，以下单项无法定级：" + "、".join(missing) + "。")
+        lines.append("、".join(missing) + "未参与综合评级。")
     return lines
 
 
@@ -86,18 +88,23 @@ def _greeks(risk):
 
 def _portfolio(risk):
     port = risk.get("portfolio") or {}
+    impact = port.get("impact")
+    facts = [impact["summary"], *impact["details"]] if impact else []
     if risk.get("simulation", {}).get("version") == "SIM-DESK-V2" and not port.get("positions"):
-        return ["未导入模拟持仓，不计算组合损益和教学预算使用率。"]
+        return ["未导入模拟持仓。"]
     if risk.get("workbench"):
         if not port.get("id"):
             return ["未导入模拟持仓，本次无法判断组合风险。"]
-        label = "【模拟持仓】" + ("【降级数据】" if port.get("degraded") else "")
+        label = "【模拟持仓】" + ("【持仓数据不完整】" if port.get("degraded") else "")
         lines = [f"{label}{port['name']} · {port['status']}。"
-                 f"有效腿已匹配 {port['mapped_count']}/{port['active_count']}。",
+                 f"已匹配 {port['mapped_count']}/{port['active_count']} 笔非零持仓。",
                  f"净 Delta {_show(port.get('delta'))}，净 Gamma {_show(port.get('gamma'))}，"
                  f"净 Vega {_show(port.get('vega'))}（接口原始单位）。"]
-        lines.extend(port.get("reasons", []))
-        lines.extend(port.get("overlaps", []))
+        if facts:
+            lines.extend(facts)
+        else:
+            lines.extend(port.get("reasons", []))
+            lines.extend(port.get("overlaps", []))
         if risk.get("scenario") and port.get("scenario_direction"):
             lines.append("【模拟叠加】" + port["scenario_direction"])
         if port.get("limitation"):
@@ -105,18 +112,23 @@ def _portfolio(risk):
         return list(dict.fromkeys(lines))
     lines = [f"模拟组合 Gamma 为 {_show(port.get('gamma'))}，Vega 为 {_show(port.get('vega'))}。"]
     if sim := risk.get("simulation"):
-        lines.append(f'【模拟持仓】{sim["portfolio_name"]} · {POSITION_STATUS[port["status"]]}。'
-                     + " ".join(port["reasons"]))
+        lines.extend(facts)
+        if sim.get("version") == "SIM-DESK-V2" and (limit := port.get("limit_display")):
+            lines.append(f'【模拟持仓】{sim["portfolio_name"]}，模拟情景净损失限额 {port["budget"]:,.2f} 元，'
+                         f'限额占用率 {limit["usage"]}，{limit["status"]}。')
+        else:
+            lines.append(f'【模拟持仓】{sim["portfolio_name"]} · {POSITION_STATUS[port["status"]]}。'
+                         + " ".join(port["reasons"]))
         drivers = {p["contract_id"]: p for p in port["positions"]}
         for cid in port["main_contributors"]:
             leg = drivers[cid]
             side = "认购" if leg["side"] == "C" else "认沽"
             lines.append(f'{leg["days"]} 天、行权价 {leg["strike"]} 元{side}（{leg["quantity"]} 张），'
-                         f'局部 IV 变化 {leg["iv_shock"]*100:+.5f} 个百分点，模拟损益 {leg["scenario_pnl"]:+,.2f} 元。')
+                         f'局部 IV 变化 {leg["iv_shock"]*100:+.5f} 个百分点，情景损益估算 {leg["scenario_pnl"]:+,.2f} 元。')
         if not port["main_contributors"] and port["scenario_pnl"] == 0:
             lines.append("持仓合约的局部波动率没有变化，本情景的一阶波动率损益为零。")
         if sim["degraded"]:
-            lines.append("【降级数据】" + (port["limitation"] or "市场指标不完整，仅展示有依据的模拟持仓结果。"))
+            lines.append(port["limitation"] or "市场指标不完整，仅展示有依据的模拟持仓结果。")
         return lines
     for item in port.get("positions", []):
         lines.append(f"{item['contract_id']} × {item['quantity']} 张，贡献 Gamma {_show(item.get('gamma'))}、"
@@ -193,6 +205,11 @@ def highlights(specs, skills, risk, case=None):
         elif key == "portfolio":
             lines = _portfolio(risk)
         elif key == "case_review" and case:
+            # 新报告的案例只保留经 Case 工具核实的结构化结果，避免在专业解读中重复生成段落。
+            if (risk.get("simulation", {}).get("version") == "SIM-DESK-V2"
+                    or (risk.get("rule_version") in ("50etf-daily-v4", "50etf-daily-v5")
+                        and risk.get("source") == "real" and not risk.get("scenario"))):
+                continue
             lines = _case_review(risk, case)
         else:
             continue

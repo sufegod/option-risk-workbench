@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "1dd19976-8ef4-49eb-8eb8-fa3f556b49ea",
+  "status": "SUCCESS",
+  "response": "**整体结论**：**通过**（本轮本机受控验收无阻断点，可进入审批及后续 8765 切换与生产迁移；仅评本轮变更，不评视觉）。`M17_单测_v2.txt` 200 项全过，Edge `m17-ui-v4` 零错误且 1366/320 无溢出，`m15-m16-v7` 回归一致，10 份核心源文件复测始末 SHA256 一致。\n\n**逐项判定**：\n- **A（01/02/04/10）：通过**。`test_m17_storage.py` 以真实 Windows DPAPI 与全新子进程验证同机迁移保原 ID 与旧双测 revision、无回执标 legacy、旧 `.stale` 不复活、未配 GPT 隐藏、模板与 `var/model_access.json` 逐字节不变、重启不回读 `.env`、篡改/缺密文不回退、断电重放与换钥双文件恢复、命名锁及 `git check-ignore` 命中；`m17-ui-v4` 印证迁入两家五款且隐藏 GPT。\n- **B（05/06/11）：通过**。单测验证换钥须双测确认、旧会话 409、运行期 401 仅废当版凭据且晚到 401 不伤新绑、跨服务（含停用）禁复用同钥、执行期互斥 409 及 DPAPI 熵绑定服务与版本；`m17-ui-v4` 实测改名保 ID、启停移除、无效新钥 401 转 502 保旧配置、未测项标 stale 及单项复测恢复。\n- **C（07/08/12）：通过**。单测与 `m17-ui-v4` 实测管理页全量、工作台仅列 `legacy/ready`、固定默认与每型号独立档位（Neon XHigh / Hydrogen Low）、记住上次正式任务、默认停用及删末次项不跨账户切换，且管理操作不扰动当前选择。\n- **D（09）：通过**。单测与 `m17-ui-v4` 实测导出脱敏并以序号代本机 ID、`_contains_key` 防泄密、预览未提交、伪造 `checks` 返 422、只追加不覆盖旧账户与偏好、导入项为 `stale` 待重绑重测且不复用凭据与回执。\n- **E（13）：通过**。`test_m17_history.py` 经真实队列、临时 SQLite 与归档验证改名或规划失败仍独立保存名称、请求 ID、实际返回型号与档位且老报告可读；`m17-ui-v4` 实测删账户后历史仍显“答辩专用 Gemini · gemini-4-hydrogen · Low”；`m15-m16-v7` 4 个 MCP 服务 9 步请求与 3 份归档核对全中。\n\n**阻断点**：无。\n\n**可选项与证据缺口**：\n1. **A**：核查 `UNDO` 恢复临时文件是否同被 `.gitignore` 覆盖，并补记 `.env` 逐字节未改证据。\n2. **B**：运行期 401 提示与执行期 busy 409 仅见单测，缺 Edge 前端转录。\n3. **D**：空配置导入留偏好及 422 拒收缺独立用例名与响应摘录。\n4. **E**：代码摘录截断于 `requested_model=plan_reply.model,`，UI 与 `m15-m16-v7` 摘要未直接打印归档中的请求 ID 与实际返回型号值。\n\n**复测方法**：\n1. 变更后复跑 `unittest discover -s tests -v`、`tools.check_m17_ui`、`tools.check_m15_m16`，核对全绿及 10 文件 SHA256 一致。\n2. 用 `git check-ignore` 校验 `config/local/` 含 `UNDO` 临时文件，抽查一份新归档原件确认版本回执字段完整，按需在 Edge 补测 401/409 前端提示。\n3. 切换 8765 生产迁移前备份 `.env`、`var/model_access.json` 及抽样旧报告并核对哈希，迁移后复核原文件零改动与旧报告可读。\n",
+  "usage": {
+    "input_tokens": 19747,
+    "output_tokens": 34710,
+    "thinking_tokens": 33641,
+    "cache_read_tokens": 0,
+    "total_tokens": 54457
+  },
+  "duration_seconds": 243.8330907,
+  "num_turns": 1,
+  "input_sha256": "0b8c58a9c35c9bd594dcbc06033724f07dd4dcf84efcfbe78b7c099026f34ae2",
+  "received_at": "2026-12-15T06:21:23.407929+00:00"
+}

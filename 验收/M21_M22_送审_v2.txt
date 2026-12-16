@@ -1,0 +1,26 @@
+请作为独立验收人，依据下列脱敏实证和转录，仅复核上次 M22 的三个证据缺口及本轮变更，裁决“通过／须整改／待补证”，引用证据并区分阻断项与可选项，简明答复。你不能操作本机或查看截图，只看本文。M21 已于上一轮通过，本次未变更报告和网页分析逻辑。
+
+一、上轮和版本
+项目 50ETF 期权风险工作台 0.11.0，Windows 答辩机。上次 Gemini 4 Neon XHigh 回执 验收/M21_M22_回执_v1.json 判定 M21 通过，M22 待补证，原评语“无已确认代码缺陷，但须补证”。第一轮确认过实机快捷方式启动浏览器、6 服务、命令行兼容、真实端口/环境异常保护、启动重启与回收、忙时保护、Tk 界面转录等，遗留 ①日志按钮与轮换、日志内容检查 ②重复启动时唤起已有窗口可见状态 ③自管/外部窗口关闭协议实测。
+
+新增或调整仅三份。riskapp/launcher.py 抽出原日志处理器供直接测试，重复启动分支记录信号并主动 deiconify、lift，再按原设计打开浏览器并最小化。一次原桌面入口还原后出现只有标题栏的情况，现用 Tk 实际控件请求尺寸设置最小尺寸和还原尺寸。tests/test_m22_launcher.py 增加两项日志测试。tools/check_m22.py 加强隔离桌面回归。其他交付文件与一审相同。新版 SHA256 清单 var/checks/M21_M22_版本_v2.json（18 份，清单 SHA256 8c9143d899da29cbd5cfd7126b276e55591cfe87d0e3074afa8e2f6dce100d44）。已逐文件复算批次18项、m22-ui-v6 的62项（与批次重合11项）、m18-ui-v8 的18项，全部符合各自 SHA256。全量复测 .venv/Scripts/python.exe -X utf8 -B -m unittest discover -s tests -v，var/checks/M21_M22_单元测试_v2.txt 末尾
+Ran 238 tests in 310.112s
+
+OK
+启动器专项 .venv/Scripts/python.exe -X utf8 -B -m unittest tests.test_m22_launcher -v，var/checks/M22_启动器专项_v1.txt，Ran 10 tests in 0.197s，OK。ruff check 修改的启动器与测试脚本通过。
+
+二、日志与按钮实测
+* 生产函数 log_handler(path) 返回 RotatingFileHandler(path, maxBytes=262144, backupCount=2, encoding="utf-8")。test_log_rolls_at_256_kib_and_keeps_two_backups 在临时目录以生产处理器实际写 4 条约129 KiB 日志，经3次轮换后只剩 launcher.log、launcher.log.1、launcher.log.2，均不大于256 KiB，最新到最旧内容序号3/2/1。test_log_button_opens_active_file_and_reports_missing_file 调用实际窗口 _logfile，替代 os.startfile 的函数读取收到的文件，验证准确路径和不报错；删除该临时文件，再触发，捕获 FileNotFoundError 并验证给出含 launcher.log 的可见提示。
+* 下述隔离 Tk 回归中 invoke 实际“查看日志”按钮，在 os.startfile 的边界检查指向同一临时目录 var/launcher.log 且文件非空，不打开额外的外部编辑器。primary.jsonl 记录 t=174313.812 kind=log_button target=var/launcher.log exists=true。实测.json 日志核验 2852 字节 37 行，逐行验证日期格式和生命周期事件，starting 8、error 3、stopping 7、已退出 6、ready 3、已请求打开 7、收到重复启动请求 1、external 2。各进程在退出或强退前在内存比对实际生成的9对临时网关与服务凭据，日志命中0，不传递任何凭据。日志白名单以外正文 0，无请求正文、原始模型回复或密钥。真桌面 var/launcher.log 实际写入，系统关联 Notepad.exe，抽查当时完整文件825字节9行，严格等于固定 starting、ready 和请求浏览器事件加时间戳，其他正文0。见 var/checks/M22_桌面复核_v2.json。
+ 
+三、重复唤起与关闭协议的实际路径
+复现 .venv/Scripts/python.exe -X utf8 -B -m tools.check_m22。var/checks/m22-ui-v6/实测.json passed=true，以下为同目录真实事件摘录。隔离目录、临时配置、独立随机端口 53903 至53908，pythonw 启动真实 Tk 和业务进程。浏览器动作由 HTTP 校验回调替代，要求网页健康、网关发现 4 个预期工具、6 端口均有独立 PID；正式桌面另行启动真实浏览器。
+* 生产逻辑，win32event.WaitForSingleObject(self.signal, 0) == win32event.WAIT_OBJECT_0 后记录“收到重复启动请求，复用现有窗口”，self.root.deiconify()、self.root.lift()，ready 或 external 时 self.open(minimize=True)；打开请求成功约750毫秒后最小化。
+* primary.jsonl 同一主窗口进程10592、句柄590540。单调时钟 t=174310.406 首次 open 成功，174311.171 ready iconic=true。此时再启动，repeat.jsonl 只有 exit，没有新 window。t=174312.187 主进程第二次 open，repeat_logged=true；同一时刻 state=ready window=normal visible=true iconic=false，174312.953 同一窗口自动最小化。两个 open 的六端口 PID 都是 [528,28040,35540,26960,24404,31508]。手动 invoke “打开工作台”后 t=174313.593 再次 open 并通过同一 HTTP 与 PID 核验。
+* 以 Tk 注册的 WM_DELETE_WINDOW 实际协议入口调用。自管 t=174313.921 state=ready window=iconic，六个 PID 上述值不变。重启后 [40408,33652,8916,38700,30740,26272]，再点停止，六端口重绑成功。external.jsonl，外部 CLI 实例下进程25796 恢复到窗口 normal，尝试 restart 未接管，t=174336.671 WM_DELETE_WINDOW 后 state=stopping，174336.812 exit；原实例 [31816,19612,40316,9156,31428,14248] 全部保留。另检外部普通退出按钮亦保留原服务。
+* 本次回归另覆盖市场端口53903、网关端口53907、网页端口53908 被占用。分别正确点名服务和端口、未开浏览器、不动原进程。强制退出测试启动器后六个自有端口可重新绑定。primary.png 人工复看转录，深青色标题，工作台 53908，环境、市场、风险、案例、报告、网关及网页 7 项均“正常”，下方最小化提示与4个按钮均完整。截图为本机隔离测试画面，你无需独立判断美术效果。
+
+四、当前正式入口和历史数据保护
+* 使用系统桌面实际 .lnk 启动。var/checks/M21_M22_发布后_v2.json 记录 09:08:15 starting，09:08:22 ready 和请求系统打开网页，窗口枚举“50ETF 期权风险工作台 - Google Chrome”未最小化，“50ETF 期权风险分析系统”已最小化。8765 返回 0.11.0，各服务 online，6 个 Skill、4 个业务工具、7 个模型。var/checks/M22_桌面复核_v2.json 连续两次以 Win32 SC_RESTORE 还原、WM_CLOSE 关闭，进程40244、句柄527204，窗口外框908×978，内部882×907，逐一检查4个按钮可见且在窗内。关闭后恢复最小化。8771、8772、8773、8774、8770、8765 监听 PID 一直为 [39524,37748,1332,35792,9660,26668]。09:09:58 复核同一进程仍在运行，健康状态正常。另记一次现场观察：此前通过临时 Python 命令 os.startfile 拉起快捷方式的测试进程，完成两次窗口还原测试后，在后续检查时已不在运行，未见窗口退出事件或 Windows 应用崩溃记录，无法确认外部进程生命周期影响。当前从 PowerShell 直接启动桌面 .lnk 后重复相同检查，未复现，正式工作台保留运行。
+* M21 无改动。补充上轮可选核对。网页任务状态行下方的报告题头可见，m18-ui-v8/网页.json 任务[0].报告原文“2026-11-30 · 真实市场 · 未导入持仓 · DeepSeek · V4.1 Flash · High · 已完成 · 模型与本地联合解读 · 报告已归档”。题头已有市场来源和日期，不在正文再插一次。var/checks/M21_历史降级核对_v1.json，10 份既有真实市场降级报告只读重绘，10/10 旧前缀相符，10/10 无重复日期，10/10 核心原文保留。35条任务及追踪、330份报告文件、模型配置与加密凭据汇总哈希仍与发布前相同。未新增对真实金融分析模型的付费抽检，未改变上轮测试边界。
+请按一审的三个缺口逐条给出判定、理由及最终 M22 裁决。

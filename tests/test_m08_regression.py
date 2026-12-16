@@ -82,6 +82,9 @@ class RegressionTests(unittest.TestCase):
             ("S08", ("portfolio", "scenario_pnl"), 1),
             ("S09", ("portfolio", "degraded"), False),
             ("S09", ("portfolio", "gamma"), 0),
+            ("S09", ("valid_indicator_count",), 5),
+            ("S09", ("missing_indicators",), []),
+            ("S09", ("features", "concentration", "level"), 0),
         ):
             with self.subTest(case=case, path=path):
                 doc = self.docs[case]

@@ -45,7 +45,7 @@ class StudyCoverageTests(unittest.TestCase):
             self.assertEqual(output["fields"]["iv"], {"valid": 0, "missing": 1})
             self.assertEqual(output["fields"]["delta"], {"valid": 1, "missing": 0})
             self.assertEqual(output["invalid_nonpositive_iv"], 1)
-            data = Path(root) / "study_v4"
+            data = Path(root) / "study_v5"
             self.assertEqual(json.loads((data / "coverage.json").read_bytes()), output)
             with (data / "coverage.csv").open(encoding="utf-8", newline="") as file:
                 lines = list(csv.DictReader(file))

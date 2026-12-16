@@ -38,8 +38,14 @@ def strengths(sid):
 
 
 def catalog():
-    books = [{**p, "quantities": [leg[3] for leg in sim_positions._PRESETS[p["id"]][2]]}
-             for p in sim_positions.catalog()]
+    from riskapp.desk_quant import TEMPLATE_SPOT
+    # 仅返回静态模板，编辑张数不需要加载行情、匹配合约或触发试算。
+    books = []
+    for p in sim_positions.catalog():
+        legs = sim_positions._PRESETS[p["id"]][2]
+        books.append({**p, "quantities": [leg[3] for leg in legs],
+                      "legs": [{"days": days, "side": side, "strike": strike, "ratio": strike / TEMPLATE_SPOT}
+                               for days, side, strike, _ in legs]})
     scenarios = [{"id": sid, "name": name, "description": description,
                   "strengths": list(strengths(sid)), "strength_labels": strengths(sid)}
                  for sid, (name, description, _) in _SCENES.items()]
@@ -81,7 +87,7 @@ def _make(selection):
            "strength": strength, "strength_label": strengths(sid)[strength], "affected_count": affected,
            "portfolio": pid, "portfolio_name": portfolio_name, "quantities": selection.quantities,
            "custom": selection.quantities is not None, "label": label, "version": VERSION, "degraded": False}
-    doc.update(label=label, scenario=sid, provider="【模拟市场】50ETF 确定性教学行情", simulation=sim)
+    doc.update(label=label, scenario=sid, provider="【模拟市场】50ETF 预设情景行情", simulation=sim)
     return doc
 
 
@@ -101,7 +107,7 @@ def check_history(history):
     if (len(history) != quant.HISTORY_DAYS or len({s["as_of"] for s in history}) != len(history)
             or any(s["source"] != "simulated" or s["underlying"] != "510050"
                    or s["as_of"] >= sim_market.AS_OF.isoformat() or "simulation" in s for s in history)):
-        raise ValueError("独立模拟市场必须使用完整的同源教学基线。")
+        raise ValueError("独立模拟市场必须使用完整的同源模拟历史数据。")
     dates = [s["as_of"] for s in history]
     if dates != quant.history_slots({"as_of": sim_market.AS_OF.isoformat(), "source": "simulated"}, dates):
         raise ValueError("模拟历史日期不连续。")

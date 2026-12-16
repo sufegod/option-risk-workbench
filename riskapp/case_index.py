@@ -18,7 +18,8 @@ DIRECTIONS = {
     "slope_rise": "利差上升", "slope_fall": "利差下降",
     "bump": "局部凸起", "dip": "局部凹陷", "high": "区域集中",
 }
-INDEX_VERSION = "real-cases-v1"
+INDEX_VERSION = "real-cases-v2"
+INDEX_FILENAME = "历史案例索引_v3.json"
 _index_lock = Lock()
 
 
@@ -55,6 +56,8 @@ def build(calendar, refs):
         for name in event["triggers"]:
             feature = event["features"][name]
             rows.append({"as_of": date, "data_id": refs[date], "level": event["alert_level"],
+                         "valid_indicator_count": event["valid_indicator_count"],
+                         "missing_indicators": event["missing_indicators"],
                          "indicator": name, **{key: feature[key] for key in
                                                 ("direction", "percentile", "value", "location")}})
     return sorted(rows, key=lambda r: r["as_of"], reverse=True)
@@ -63,7 +66,7 @@ def build(calendar, refs):
 @lru_cache(maxsize=1)
 def _read_events(folder: Path, key: str):
     # 文件仅加速已有的冻结行情。来源或交易日历更新时，在内存重建，不改写旧文件。
-    filename = folder / "历史案例索引_v1.json"
+    filename = folder / INDEX_FILENAME
     if filename.is_file():
         try:
             doc = json.loads(filename.read_bytes())

@@ -2,12 +2,13 @@
 
 import json
 import re
+from copy import deepcopy
 from datetime import date
-from pathlib import Path
 from time import perf_counter
 
 from pydantic import TypeAdapter
 
+from riskapp import models
 from riskapp.contracts import AlertLevel, ToolRequest
 from riskapp.gateway_client import GatewayClient
 from riskapp.gateway_types import GatewayError, GatewayResult
@@ -18,7 +19,7 @@ from riskapp.tracing import TraceStore
 
 from riskapp.skill_catalog import (MARKET, RISK, CASE, REPORT, DEFAULT_GOAL, ROOT as SKILLS, load_catalog)
 from riskapp.analysis_focus import highlights, intent_choices, requested_skills, specialist_keys
-from riskapp.reading import prepare_reading, assemble
+from riskapp.reading import prepare_reading, assemble, unsupported_scope
 
 
 class ExecutionError(RuntimeError):
@@ -109,7 +110,7 @@ def _local_market_narrative(risk):
     if keys:
         pieces.append("触发项为" + "、".join(FEATURE_NAMES.get(k, k) for k in keys) + "。")
     elif level == 0:
-        pieces.append("当日无触发项。")
+        pieces.append("当日有效指标均未触发预警。" if risk.get("missing_indicators") else "当日无触发项。")
     for key in keys:
         feature = risk.get("features", {}).get(key)
         if not isinstance(feature, dict):
@@ -136,13 +137,15 @@ def _local_market_narrative(risk):
         direction = FEATURE_DIRECTIONS.get(feature.get("direction"))
         pieces.append(f'{FEATURE_NAMES[key]}为 {observation}，历史强度为{_rank_text(feature.get("percentile"))}'
                       + (f"（{direction}）。" if direction else "。"))
-    if risk.get("quality_flags"):
+    if risk.get("quality_flags") and not risk.get("missing_indicators"):
         pieces.append("质量说明为" + "、".join(_quality_label(code) for code in risk["quality_flags"]) + "。")
     return "".join(pieces)
 
 
 def _qualitative_sentence(text, risk):
     sentence = text.strip()
+    if unsupported_scope(sentence, risk):
+        return None
     source = risk.get("source")
     if source in CONFLICTING_MARKET and CONFLICTING_MARKET[source].search(sentence):
         return None
@@ -204,7 +207,8 @@ def _validate_report(report, risk, trace_id, data_id, *, analysis, case, narrati
     # 所有归档路径都必须保留原始风险证据，包含空值及模拟/情景标记。
     expected.update({k:risk[k] for k in ("simulation", "portfolio", "features", "quality_flags",
                                           "workbench", "scenario", "rule_version", "evidence_ref",
-                                          "provider", "baseline", "calibration") if k in risk})
+                                          "provider", "baseline", "calibration", "valid_indicator_count",
+                                          "missing_indicators") if k in risk})
     for field, value in expected.items():
         if field not in report or canonical(report[field]) != canonical(value):
             raise ExecutionError(f"归档报告字段与量化证据不一致：{field}")
@@ -252,7 +256,7 @@ def _semantic_target(text, choices):
 async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id: str | None,
                        provider: str, goal: str = "", mode="comprehensive", gateway=None, store=None,
                        model=None, reasoning_effort=None, simulation=None, workbench=None,
-                       planner=None, narrator=None, selector=None):
+                       planner=None, narrator=None, selector=None, provider_name=None, model_name=None):
     """创建并执行一个新任务。返回 SQLite 任务字典，失败时保存原因并抛出 ExecutionError。"""
     store = TraceStore() if store is None else store
     gateway = GatewayClient() if gateway is None else gateway
@@ -261,6 +265,12 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
         choice = resolve_selection(provider, model, reasoning_effort)
         model, reasoning_effort = choice["model"], choice["reasoning_effort"]
     options = {"model": model, "reasoning_effort": reasoning_effort} if model else {}
+    # 网页任务沿用入队时的名称，直接调用执行器则在本次任务开始时取值。
+    # 名称只随任务与报告归档，不传入规划或解读请求。
+    names = {}
+    if model:
+        names = ({"provider_name": provider_name, "model_name": model_name}
+                 if provider_name and model_name else models.selection_names(provider, model))
     goal = goal.strip()
     planner = generate_plan if planner is None else planner
     narrator = generate_report_text if narrator is None else narrator
@@ -272,15 +282,16 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
     if workbench is not None:
         info["workbench"] = workbench
     store.start_task(trace_id, {"as_of": stamp, "source": source, "data_id": data_id, "mode": mode,
-                                "goal": goal, "provider": provider, **options, **info}, provider)
+                                "goal": goal, "provider": provider, **options, **names, **info}, provider)
     start = perf_counter()
     usage = []
     state = {"data_id": data_id, "skills": [], "risk": None, "case": _case("not_requested", "当前任务未请求案例。"),
              "report": None}
-    state.update(provider=provider, skill_reasons={}, highlights=[], model_calls=[], **options)
+    state.update(provider=provider, skill_reasons={}, skill_versions={}, highlights=[], model_calls=[], **options, **names)
     report_path = None
     active_step = None
     prompts = {}
+    reasons = {}
 
     def record_call(stage, reply):
         usage.append(reply.total_tokens)
@@ -290,15 +301,19 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                                          reasoning_effort=reasoning_effort, provider=provider))
 
     def load_skill(name, reason):
+        # 一个原因可能包含多个用顿号分隔的指标。按完整原因去重，保留触发顺序。
+        entries = reasons.setdefault(name, [])
+        if reason in entries:
+            return
+        entries.append(reason)
+        state["skill_reasons"][name] = "、".join(entries)
         if name in prompts:
-            old = state["skill_reasons"][name]
-            if reason not in old:
-                state["skill_reasons"][name] = old + "、" + reason
-                store.event(trace_id, "focus", "accepted", summary=f"{specs[name].title} · {reason}")
+            store.event(trace_id, "focus", "accepted", summary=f"{specs[name].title} · {reason}")
             return
         prompts[name] = specs[name].prompt(SKILLS)
         state["skills"].append(name)
-        state["skill_reasons"][name] = reason
+        # 规划前选用和风险评估后补载都只记录首次使用的版本，沿用本任务读取的目录。
+        state["skill_versions"][name] = specs[name].version
         store.event(trace_id, "skill", "loaded", summary=name)
 
     try:
@@ -328,14 +343,14 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
             load_skill(name, "默认报告归档" if name == "report" else "技能配置要求")
         if simulated_desk:
             if simulation.get("portfolio"):
-                load_skill("portfolio", "独立模拟市场 · 模拟持仓与教学预算")
+                load_skill("portfolio", "独立模拟市场 · 情景损益估算与模拟情景净损失限额")
             sid = simulation["scenario"]
             load_skill("greeks" if sid == "S06" else "surface", "独立模拟市场 · " + sid)
         elif "simulation" in info and mode == "comprehensive":
-            load_skill("portfolio", "模拟预警测试 · 逐腿损益与风险预算")
+            load_skill("portfolio", "模拟预警测试 · 各合约损益与模拟情景净损失限额")
         if workbench:
             if workbench["portfolio"]:
-                load_skill("portfolio", "已导入模拟持仓 · 逐腿匹配与净敞口")
+                load_skill("portfolio", "已导入模拟持仓 · 合约匹配与净敞口")
             if sid := workbench["scenario"]:
                 load_skill("greeks" if sid == "S06" else "surface", "已叠加模拟情景 · " + sid)
         target = None
@@ -370,9 +385,9 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
         if mode == "comprehensive":
             instructions += "。无论用户的关注点如何，Risk 始终使用 comprehensive。Case 只在目录可用时列入计划。"
         if simulated_desk:
-            instructions += " 当前为独立模拟市场，不调用 Case，不使用真实行情，教学预算不参与市场分级。"
+            instructions += " 当前为独立模拟市场，不调用 Case，不使用真实行情，模拟情景净损失限额不参与市场分级。"
         elif "simulation" in info:
-            instructions += " 当前为模拟预警测试，市场与持仓使用同一模拟快照。教学预算状态不参与正式分级。"
+            instructions += " 当前为模拟预警测试，市场与持仓使用同一模拟快照。模拟情景净损失限额的占用情况不参与正式分级。"
         if workbench:
             instructions += " 当前为真实市场。只对已导入的模拟持仓分析敞口，只有真实市场正式预警可触发案例检索。"
         plan_reply = await planner(provider, goal=goal or DEFAULT_GOAL, catalog=catalog, skills=instructions,
@@ -395,7 +410,7 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
             if name == CASE and risk["alert_level"] in (0, None):
                 no_level = risk["alert_level"] is None
                 state["case"] = _case("unevaluable" if no_level else "no_alert",
-                                      "核心证据不足，无正式等级。" if no_level else "无预警。")
+                                      "无可定级指标，未自动检索。" if no_level else "无预警。")
                 store.event(trace_id, "step", "skipped", step_index=index, tool=name,
                             data_id=state["data_id"], summary=state["case"]["reason"])
                 continue
@@ -409,7 +424,7 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                                 summary=section["title"] + " · " + section["text"].splitlines()[0])
                 narration_start = perf_counter()
                 reading = None
-                rich = simulated_desk or (risk.get("rule_version") == "50etf-daily-v4"
+                rich = simulated_desk or (risk.get("rule_version") in ("50etf-daily-v4", "50etf-daily-v5")
                                           and source == "real" and not risk.get("scenario"))
                 expertise = [specs[k].explanation() for k in prompts]
                 if rich:
@@ -430,7 +445,7 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                     if not rich or denied:
                         raise
                     timeout = isinstance(exc,TimeoutError) or re.search("超时|time[ -]?out|timed out",str(exc),re.I)
-                    failure = ("报告解读超时" if timeout else "报告解读调用未完成") + "，全部使用本地核验结果"
+                    failure = ("报告解读超时" if timeout else "报告解读调用未完成") + "，采用本地解读"
                     raw_text = ""
                     usage.append(None)
                     state["model_calls"].append(dict(stage="报告解读", model=model, provider=provider,
@@ -448,16 +463,17 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                 store.event(trace_id, "narrative", "ok" if used else "fallback",
                             data_id=state["data_id"], summary=note,
                             elapsed_ms=round((perf_counter() - narration_start) * 1000))
-                metadata = {key: state[key] for key in ("intent", "skills", "skill_reasons", "highlights",
-                                                          "model_calls", "provider")}
-                metadata.update(reasoning_effort=reasoning_effort, requested_model=plan_reply.model,
+                metadata = {key: state[key] for key in ("intent", "skills", "skill_reasons", "skill_versions",
+                                                          "highlights", "model_calls", "provider")}
+                metadata.update(**names, reasoning_effort=reasoning_effort, requested_model=plan_reply.model,
                                 tokens=sum(usage) if all(v is not None for v in usage) else None,
                                 latency_ms=sum(c["latency_ms"] for c in state["model_calls"])
                                 if all(c["latency_ms"] is not None for c in state["model_calls"]) else None)
                 if reading:
                     metadata["reading"] = reading
+                # 归档返回值须与本地原始记录比较，避免进程内工具改写同一个对象。
                 arguments.update(risk=risk, case=state["case"], narrative=narrative, model=plan_reply.model,
-                                 analysis=metadata)
+                                 analysis=deepcopy(metadata))
             request = seed.model_copy(update={"tool": name, "arguments": arguments, "data_id": state["data_id"]})
             active_step = (index, name, request.data_id)
             store.event(trace_id, "step", "running", step_index=index, tool=name, data_id=request.data_id)
@@ -508,7 +524,7 @@ async def execute_task(*, trace_id: str, as_of: date | str, source: str, data_id
                     if simulated_desk:
                         state["case"] = _case("not_requested", "独立模拟市场不启动真实案例回溯。")
                     elif level is None:
-                        state["case"] = _case("unevaluable", "核心证据不足，无正式等级。")
+                        state["case"] = _case("unevaluable", "无可定级指标，未自动检索。")
                     elif level == 0:
                         state["case"] = _case("no_alert", "无预警。")
                     else:

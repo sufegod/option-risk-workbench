@@ -16,7 +16,7 @@ CALENDAR_SOURCE = "AKShare calendar_trade_date_hist_sina"
 
 
 def study_dir() -> Path:
-    return Path(os.getenv("RISKAPP_DATA_DIR", PROJECT / "var")) / "study_v4"
+    return Path(os.getenv("RISKAPP_DATA_DIR", PROJECT / "var")) / "study_v5"
 
 
 def write_text(path: Path, content: str) -> None:
@@ -190,14 +190,15 @@ def feature_coverage(days, selected):
     warmup = [d for d in calendar if d < FIRST][-HISTORY_DAYS:]
     study_events, flags = [], Counter()
     value_counts, rank_counts = Counter(), Counter()
-    sample_counts = Counter()
+    sample_counts, valid_counts, reasons = Counter(), Counter(), Counter()
     out = io.StringIO(newline="")
     writer = csv.writer(out)
     writer.writerow(["day", "data_id", "level", "triggers", "flags", "standard", "used", "adjusted_excluded",
                      "expiry_day_included", *[f + "_level" for f in FEATURES],
                      "window_start", "window_end", "window_days", "iv_start", "iv_days",
                      *[f + "_count" for f in FEATURES], *[f + "_rank" for f in FEATURES],
-                     "term_basis", "term_inversion_count", "term_change_count"])
+                     "term_basis", "term_inversion_count", "term_change_count", "valid_indicator_count",
+                     "missing_indicators", "valid_iv_nodes"])
     for day in [*warmup, *days]:
         if day in selected:
             snap = load_snapshot(selected[day])
@@ -216,6 +217,8 @@ def feature_coverage(days, selected):
             event["quality_flags"] = ["missing_snapshot"]
         feats = event["features"]
         flags.update(event["quality_flags"])
+        valid_counts[str(event["valid_indicator_count"])] += 1
+        reasons.update(f"{i['name']}.{i['code']}" for i in event["missing_indicators"])
         for f in FEATURES:
             value_counts[f] += feats[f]["value"] is not None
             rank_counts[f] += feats[f]["level"] is not None
@@ -228,13 +231,17 @@ def feature_coverage(days, selected):
                          *[feats[f]["level"] for f in FEATURES], base["start"], base["end"], base["count"],
                          base["iv_start"], base["iv_count"], *[feats[f]["baseline_count"] for f in FEATURES],
                          *[feats[f]["percentile"] for f in FEATURES], term.get("ranking_basis"),
-                         term.get("inversion_baseline_count"), term.get("change_baseline_count")])
+                         term.get("inversion_baseline_count"), term.get("change_baseline_count"),
+                         event["valid_indicator_count"],
+                         json.dumps(event["missing_indicators"], ensure_ascii=False, separators=(",", ":")),
+                         feats["iv_deviation"]["valid_grid_nodes"]])
     stats = risk_statistics(study_events)
     runs = stats.pop("alert_runs")
     summary = {"rule_version": RULE_VERSION, **stats,
                "warmup": {"expected": len(warmup), "covered": sum(d in selected for d in warmup)},
                "calibration": {"iv_window": IV_WINDOW, "iv_min_obs": IV_MIN_OBS,
                                "window": WINDOW, "min_obs": MIN_OBS},
+               "valid_indicator_days": dict(valid_counts), "missing_primary_reason_days": dict(reasons),
                "quality_flag_days": dict(flags), "feature_value_days": dict(value_counts),
                "feature_graded_days": dict(rank_counts), "concentration_sample": dict(sample_counts)}
     write_json(study_dir() / "alert_runs.json", runs)
@@ -294,6 +301,7 @@ def replay_case(day: str, indicator: str, selected: dict[str, str], days: list[s
         "trigger_contracts": trigger_contracts, "concentration_history": concentration_history,
         "features": report["features"], "alert_level": report["alert_level"],
         "triggers": report["triggers"], "quality_flags": report["quality_flags"],
+        "valid_indicator_count": report["valid_indicator_count"], "missing_indicators": report["missing_indicators"],
         "formal_event": bool(report["alert_level"] and indicator in report["triggers"]),
         "open_interest_valid": sum(r["open_interest"] is not None for r in snapshot["rows"]),
         "contracts_total": len(snapshot["rows"]), "calibration": report["calibration"],

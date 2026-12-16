@@ -4,7 +4,7 @@ import math
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
-BASELINE = Path(__file__).resolve().parents[1] / "config" / "模拟回归基准_v1.json"
+BASELINE = Path(__file__).resolve().parents[1] / "config" / "模拟回归基准_v2.json"
 # 固定合约的到期日简码与相对期限。
 DAYS = {"261127": 14, "261213": 30, "270112": 60, "270211": 90}
 STRIKES = [2550, 2760, 2910, 3000, 3090, 3210, 3480]

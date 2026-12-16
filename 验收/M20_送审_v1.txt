@@ -1,0 +1,223 @@
+M20 持仓风险影响程度分析优化 · 正式首轮验收 · 0.10.0
+依据下列实际摘录独立审查 M20。请按 A、B、C、D、E 和整体分别给出“通过／须整改／待补证”，各引用证据，区分阻断与可选事项，指出修复和复测方法。只审本批范围，无法直接读取原始文件或图片，下列为本地实际执行证据的脱敏转录，禁止调用工具。像素级展示与现场答辩不在本轮验收范围。回复中文，宜在1200字内。
+原题要求解释异常会影响自身哪些敞口、动态0–3级市场预警、历史回溯、自然语言和可追溯双格式。用户采纳精简方案，市场分级和工具链不改，无新增持仓等级、统一抵销率、新图表、自动调仓对比。只调整真实市场及独立模拟市场下的模拟组合。M18 选参数保留旧结果，手动运行。M19 六技能框架，Portfolio、Report 升至1.1.0，其他保持1.0.0。实测标准如下。
+A 2024-08-06 P02 60天25Δ认沽 IV 异常3级；卖600、卖1、买600、0张区分带符号贡献、占比与未关联。参与插值不推出合约本身异常或当日收益，市场特征不变。
+B 2024-10-10 P05 同时3项三级，实际关联IV与期限，RR25未参与。按合约并集去重（4份重复，合计6份），40.33%、70.46%，关联净Vega -52.4万与全仓+99.4万方向相反，按实际期限解释。
+C 构造近端-100万远端+100万，全仓0仍须警示非平行变化可能同时承压。不报无条件的抵销率。
+D 真实行情按日模拟建仓，Vega步长未核实不报人民币损益。模拟保留冲击、一阶损益和教学预算，区分仅区域关联与直接关联，市场等级独立。
+E 空值不补零、无预警与证据不足分开、分母为零或不全不报对应比例，逐腿、关联、网页和双格式同源。保持可操作性、报告可追溯。受控模型输出校验正确方向、拒绝反向。无须新增真实收费厂商调用。
+版本及复现：Windows，项目 .venv/Scripts/python.exe -X utf8 -B -m unittest discover -s tests -v 及 -m tools.check_m20。主回归真实 Edge、FastAPI、MCP 网关、四业务服务，厂商 HTTP 层以受控输入响应验证规划与解读，临时数据目录和端口。使用本机真实行情与确定性教学模拟，无正式任务写入。脚本以固定合约名单、逐腿数值独立复算，未用业务关联函数算期望。另跑 -m tools.check_m18_ui 验证手动提交、历史回放与迟到响应。
+var/checks/m20-ui-v5/版本.json 起止与送审前逐文件 SHA256 一致。部分摘要
+{"tools/check_m20.py":"5d221cef389748b9","riskapp/desk_quant.py":"d9a40f5b00b08081","riskapp/portfolio_impact.py":"88b58cc4f4b8d588","riskapp/quant.py":"cfae479232444dd8","riskapp/reading.py":"a3af028c50d9cd5a","riskapp/reading_markdown.py":"c9b5a3b12bbe99d7","riskapp/static/simulation.js":"ac04cac8982d4401","skills/portfolio/SKILL.md":"e03b96659267907d","skills/report/SKILL.md":"1699921a0ccbde3d"}
+var/checks/M20_单元测试_v2.txt
+["Ran 218 tests in 147.624s","","OK"]
+["test_all_positive_levels_and_only_current_wings (test_m20_impact.ImpactTests.test_all_positive_levels_and_only_current_wings)","test_cross_term_net_zero_does_not_erase_risk (test_m20_impact.ImpactTests.test_cross_term_net_zero_does_not_erase_risk)","test_curvature_center_and_concentration_are_distinct (test_m20_impact.ImpactTests.test_curvature_center_and_concentration_are_distinct)","test_direction_quantity_and_small_shares (test_m20_impact.ImpactTests.test_direction_quantity_and_small_shares)","test_missing_observation_does_not_block_unrelated_fields (test_m20_impact.ImpactTests.test_missing_observation_does_not_block_unrelated_fields)","test_status_and_empty_denominator (test_m20_impact.ImpactTests.test_status_and_empty_denominator)","test_net_zero_does_not_prove_hedging (test_m20_reading.PortfolioReading.test_net_zero_does_not_prove_hedging)","test_opposite_local_and_total_direction_and_redacted_evidence (test_m20_reading.PortfolioReading.test_opposite_local_and_total_direction_and_redacted_evidence)","test_partial_evidence_keeps_available_exposure (test_m20_reading.PortfolioReading.test_partial_evidence_keeps_available_exposure)","test_scenario_pnl_includes_unlinked_positions (test_m20_reading.PortfolioReading.test_scenario_pnl_includes_unlinked_positions)","test_unlinked_does_not_borrow_whole_book_direction (test_m20_reading.PortfolioReading.test_unlinked_does_not_borrow_whole_book_direction)"]
+var/checks/m20-ui-v5/实测.json 网页与下载实测，宽度为视窗及实测整页宽度；窄屏表内横向滚动。转录不核验像素。
+{"宽度":{"A-600":{"1366":1366,"768":768,"390":390,"320":320},"B":{"1366":1366,"768":768,"390":390,"320":320},"S06":{"1366":1366,"768":768,"390":390,"320":320},"S02":{"1366":1366,"768":768,"390":390,"320":320}},"错误":[],"Edge":"159.0.4402.55","编辑":"三次应用均零额外提交，旧结果及下载链接保留。运行后五项市场特征与主触发项均不变。","提交":{"隔离任务":7,"本地试算":2}}
+{"A-600":{"快照前缀":"mkt-real-20240806-30ab8082594d","市场等级":3,"卡片":"持仓风险分析\n1 份合约关联市场异常\n【模拟持仓】P02 · 绝对 Vega 占比 33.67%","状态":"linked","汇总":"有 1 份合约与 IV 历史偏离预警直接关联，按绝对张数合计 600 张，占组合绝对 Vega 的 33.67%，关联持仓净 Vega 为 -1,920,000.00。","模拟损益":null,"全仓净Vega":-4266000.0,"持仓段与网页及Markdown一致":true,"JSON持仓与任务一致":true,"报告持仓段":"本次采用预设张数。关联持仓为卖出的 600 张认沽合约 10006743。该合约自身 IV 从上一交易日的 16.50% 变为 16.20%。相关合约参与了 60 天 25Δ 认沽节点的计算。节点偏离历史基线，不能据此认定单份合约自身异常。其他条件不变时，若关联合约 IV 同幅上升，这些持仓的一阶估值将承压。各合约的正负 Vega 只有在 IV 同幅变动时才可直接相抵，仍需核对各行权价及购沽两翼。\n真实报价的 Vega 冲击单位尚未核准，本次不估算人民币损益或金额限额。","工具":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"模型采纳段":["watch"],"合计":{"count":1,"quantity":600,"contracts":["10006743"],"vega":-1920000.0,"gross_vega":1920000.0,"vega_share":0.33672395650648895,"top_vega":"10006743","gamma":-14970000.0,"gross_gamma":14970000.0,"gamma_share":0.38066419162894777,"top_gamma":"10006743"},"分项":{"iv_deviation":{"level":3,"kind":"direct","contracts":["10006743"],"vega_share":0.33672395650648895,"gamma_share":0.38066419162894777}},"各期限净Vega":{"22":-588000.0,"50":-2844000.0,"141":-834000.0},"技能版本":{"case_review":"1.0.0","comprehensive":"1.0.0","portfolio":"1.1.0","report":"1.1.0","surface":"1.0.0"}}}
+{"A-1":{"快照前缀":"mkt-real-20240806-667de069f9ca","市场等级":3,"卡片":"持仓风险分析\n1 份合约关联市场异常\n【模拟持仓】P02 · 绝对 Vega 占比 0.085%","状态":"linked","汇总":"有 1 份合约与 IV 历史偏离预警直接关联，按绝对张数合计 1 张，占组合绝对 Vega 的 0.085%，关联持仓净 Vega 为 -3,200.00。","模拟损益":null,"全仓净Vega":-2349200.0,"持仓段与网页及Markdown一致":true,"JSON持仓与任务一致":true,"方向说明":["关联持仓为卖出的 1 张认沽合约 10006743。该合约自身 IV 从上一交易日的 16.50% 变为 16.20%。","相关合约参与了 60 天 25Δ 认沽节点的计算。节点偏离历史基线，不能据此认定单份合约自身异常。","其他条件不变时，若关联合约 IV 同幅上升，这些持仓的一阶估值将承压。","各合约的正负 Vega 只有在 IV 同幅变动时才可直接相抵，仍需核对各行权价及购沽两翼。"]}}
+{"A600":{"快照前缀":"mkt-real-20240806-f1da53074626","市场等级":3,"卡片":"持仓风险分析\n1 份合约关联市场异常\n【模拟持仓】P02 · 绝对 Vega 占比 33.67%","状态":"linked","汇总":"有 1 份合约与 IV 历史偏离预警直接关联，按绝对张数合计 600 张，占组合绝对 Vega 的 33.67%，关联持仓净 Vega 为 +1,920,000.00。","模拟损益":null,"全仓净Vega":-426000.0,"持仓段与网页及Markdown一致":true,"JSON持仓与任务一致":true,"方向说明":["关联持仓为买入的 600 张认沽合约 10006743。该合约自身 IV 从上一交易日的 16.50% 变为 16.20%。","相关合约参与了 60 天 25Δ 认沽节点的计算。节点偏离历史基线，不能据此认定单份合约自身异常。","全仓净 Vega 为 -426,000.00，与关联持仓方向相反，不能用全仓方向代替局部判断。","其他条件不变时，若关联合约 IV 同幅下降，这些持仓的一阶估值将承压。","141 天持仓净 Vega 为 -834,000.00，50 天持仓为 +996,000.00。若前者 IV 上升、后者下降，两组持仓可能同时承压，跨期净额不能证明风险已对冲。"]}}
+{"A0":{"快照前缀":"mkt-real-20240806-787b290f51fe","市场等级":3,"卡片":"持仓风险分析\n未发现关联\n【模拟持仓】P02","状态":"unlinked","汇总":"已核对的非零持仓未与本次预警位置重合。仍需关注组合自身的风险敞口。","模拟损益":null,"全仓净Vega":-2346000.0,"持仓段与网页及Markdown一致":true,"JSON持仓与任务一致":true,"方向说明":["各合约的正负 Vega 只有在 IV 同幅变动时才可直接相抵，仍需核对各行权价及购沽两翼。"]}}
+{"B":{"快照前缀":"mkt-real-20241010-4ca7b5ba8344","市场等级":3,"卡片":"持仓风险分析\n6 份合约关联市场异常\n【模拟持仓】P05 · 绝对 Vega 占比 70.46%","状态":"linked","汇总":"去重后有 6 份合约与 IV 历史偏离、期限结构预警直接关联，按绝对张数合计 900 张，占组合绝对 Vega 的 70.46%，关联持仓净 Vega 为 -524,000.00。","模拟损益":null,"全仓净Vega":994000.0,"持仓段与网页及Markdown一致":true,"JSON持仓与任务一致":true,"报告持仓段":"本次采用预设张数。合约 10007987 与 10007985 的绝对 Vega 贡献并列最大。其中，卖出的 200 张认沽合约 10007987贡献 -822,000.00。该合约自身 IV 从上一交易日的 34.80% 变为 33.80%。相关合约参与了 30 天 平值节点的计算。节点偏离历史基线，不能据此认定单份合约自身异常。全仓净 Vega 为 +994,000.00，与关联持仓方向相反，不能用全仓方向代替局部判断。其他条件不变时，若关联合约 IV 同幅上升，这些持仓的一阶估值将承压。\n48 天持仓净 Vega 为 -1,644,000.00，76 天持仓为 +1,548,000.00。若前者 IV 上升、后者下降，两组持仓可能同时承压，跨期净额不能证明风险已对冲。真实报价的 Vega 冲击单位尚未核准，本次不估算人民币损益或金额限额。\n关联持仓净 Vega 为负，全仓净 Vega 为正。近期与远期的波动未必同向，需要拆开核对。","工具":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"模型采纳段":["watch","portfolio"],"合计":{"count":6,"quantity":900,"contracts":["10007983","10007981","10007987","10007985","10007991","10007989"],"vega":-524000.0,"gross_vega":3620000.0,"vega_share":0.7045543012845465,"top_vega":"10007987","gamma":-5281000.0,"gross_gamma":11287000.0,"gamma_share":0.8846997962063019,"top_gamma":"10007985"},"分项":{"iv_deviation":{"level":3,"kind":"direct","contracts":["10007983","10007981","10007987","10007985"],"vega_share":0.4032697547683924,"gamma_share":0.6493180749333751},"rr25_change":{"level":3,"kind":"direct","contracts":[],"vega_share":null,"gamma_share":null},"term_spread":{"level":3,"kind":"direct","contracts":["10007983","10007981","10007987","10007985","10007991","10007989"],"vega_share":0.7045543012845465,"gamma_share":0.8846997962063019}},"各期限净Vega":{"13":-428000.0,"48":-1644000.0,"76":1548000.0,"167":1518000.0},"技能版本":{"case_review":"1.0.0","comprehensive":"1.0.0","portfolio":"1.1.0","report":"1.1.0","surface":"1.0.0"}}}
+{"S06":{"快照前缀":"mkt-simulated-20261113-57f6a2a","市场等级":3,"卡片":"持仓风险分析\n模拟预算正常\n【模拟持仓】P06 · 4 份合约关联市场异常 · 绝对 Gamma 占比 99.28%","状态":"linked","汇总":"有 4 份合约落在 Gamma／Vega 截面集中度预警区域，按绝对张数合计 1,400 张，占组合绝对 Gamma 的 99.28%，关联持仓净 Gamma 为 -14,672,000.00。","模拟损益":0.0,"全仓净Vega":-2649178.649334398,"持仓段与网页及Markdown一致":true,"JSON持仓与任务一致":true,"报告持仓段":"本次采用预设张数。有 4 份合约落在 Gamma／Vega 截面集中度预警区域，按绝对张数合计 1,400 张，占组合绝对 Gamma 的 99.28%，关联持仓净 Gamma 为 -14,672,000.00。30 天持仓净 Vega 为 -2,372,500.00，60 天持仓为 +112,931.35。若前者 IV 上升、后者下降，两组持仓可能同时承压，跨期净额不能证明风险已对冲。\n这个场景只改变敏感度分布，隐含波动率不变，因此一阶波动率损益为零。仍需单独核查 Gamma 敞口。\n模拟损失预算为 100,000.00 元，使用率 0.00%。达到 80% 提示，达到 100% 超限。仅按局部波动率变化与 Vega 估算，不计标的价格、时间和高阶影响。","工具":["market__get_iv_surface","risk__assess_market","report__save_report"],"模型采纳段":["watch"],"合计":{"count":4,"quantity":1400,"contracts":["SIM261127C3000","SIM261127P3000","SIM261213C3000","SIM261213P3000"],"vega":-2762110.0,"gross_vega":2762110.0,"vega_share":0.9607200951598637,"top_vega":"SIM261213C3000","gamma":-14672000.0,"gross_gamma":14672000.0,"gamma_share":0.9928443651894069,"top_gamma":"SIM261213C3000"},"分项":{"concentration":{"level":3,"kind":"regional","contracts":["SIM261127C3000","SIM261127P3000","SIM261213C3000","SIM261213P3000"],"vega_share":0.9607200951598637,"gamma_share":0.9928443651894069}},"各期限净Vega":{"14":-389610.00000000006,"30":-2372500.0,"60":112931.3506656019},"技能版本":{"comprehensive":"1.0.0","greeks":"1.0.0","portfolio":"1.1.0","report":"1.1.0"}}}
+{"S02":{"快照前缀":"mkt-simulated-20261113-03c708d","市场等级":3,"卡片":"持仓风险分析\n模拟预算超限\n【模拟持仓】P02 · 2 份合约关联市场异常 · 绝对 Vega 占比 54.59%","状态":"linked","汇总":"去重后有 2 份合约与 IV 历史偏离、RR25 偏斜变化、局部曲率预警直接关联，按绝对张数合计 1,400 张，占组合绝对 Vega 的 54.59%，关联持仓净 Vega 为 -3,008,231.30。","模拟损益":-285583.497954441,"全仓净Vega":-3701328.132055153,"持仓段与网页及Markdown一致":true,"JSON持仓与任务一致":true,"报告持仓段":"本次采用预设张数。去重后有 2 份合约与 IV 历史偏离、RR25 偏斜变化、局部曲率预警直接关联，按绝对张数合计 1,400 张，占组合绝对 Vega 的 54.59%，关联持仓净 Vega 为 -3,008,231.30。模拟损益按全部持仓的场景冲击估算，未关联预警的合约也可能受到冲击。\n影响最大的是 2026-12-13 到期、行权价 2.76 元的认沽期权，卖出 800 张。相对常态，该合约隐含波动率上升 12.00 个百分点，一阶损益为 -203,480.21 元。有利头寸贡献 75,404.26 元，不利头寸合计损失 360,987.76 元，两者部分抵销。\n模拟损失预算为 100,000.00 元，使用率 285.58%。达到 80% 提示，达到 100% 超限。仅按局部波动率变化与 Vega 估算，不计标的价格、时间和高阶影响。","工具":["market__get_iv_surface","risk__assess_market","report__save_report"],"模型采纳段":["watch"],"合计":{"count":2,"quantity":1400,"contracts":["SIM261213P2760","SIM261213P2910"],"vega":-3008231.298202955,"gross_vega":3008231.298202955,"vega_share":0.5459024404798822,"top_vega":"SIM261213P2760","gamma":-13173975.347752932,"gross_gamma":13173975.347752932,"gamma_share":0.5570254721011595,"top_gamma":"SIM261213P2760"},"分项":{"iv_deviation":{"level":3,"kind":"direct","contracts":["SIM261213P2760"],"vega_share":0.3077122258117393,"gamma_share":0.29807342719021707},"rr25_change":{"level":3,"kind":"direct","contracts":["SIM261213P2760"],"vega_share":0.3077122258117393,"gamma_share":0.29807342719021707},"curvature":{"level":3,"kind":"direct","contracts":["SIM261213P2910"],"vega_share":0.23819021466814297,"gamma_share":0.25895204491094237}},"各期限净Vega":{"14":-593881.4209627941,"30":-2379862.482953675,"60":-727584.2281386836},"技能版本":{"comprehensive":"1.0.0","portfolio":"1.1.0","report":"1.1.0","surface":"1.0.0"}}}
+{"常态":{"快照前缀":"None","卡片":"持仓风险分析\n模拟预算正常\n【模拟持仓】P01 · 市场未触发预警"}}
+{"未导入":{"快照前缀":"None","卡片":"持仓风险分析\n未导入持仓\n仅分析市场风险"}}
+B 的模型请求中组合证据摘录（受控 HTTP 层收到的内容，不带密钥、逐腿张数与合约号码）
+{"来源":"真实市场","关联去重":{"合约数":6,"绝对Vega占比":"70.46%","净Vega":"负","绝对Gamma占比":"88.47%","净Gamma":"负"},"全仓净Vega":"正","各期限":[{"剩余天数":13,"净Vega":"负","净Gamma":"负"},{"剩余天数":48,"净Vega":"负","净Gamma":"负"},{"剩余天数":76,"净Vega":"正","净Gamma":"正"},{"剩余天数":167,"净Vega":"正","净Gamma":"正"}]}
+var/checks/M20_边界核验_v1.json。tests/test_m20_impact.py 及 tests/test_m20_reading.py 构造模拟腿，调用 analyze 和 _rejection。
+{"C":{"状态":"linked","合计":{"count":2,"quantity":2,"contracts":["近","远"],"vega":0.0,"gross_vega":2000000.0,"vega_share":1.0,"top_vega":"近","gamma":10.0,"gross_gamma":10.0,"gamma_share":1.0,"top_gamma":"近"},"说明":["有 2 份合约与 期限结构预警直接关联，按绝对张数合计 2 张，占组合绝对 Vega 的 100.00%，关联持仓净 Vega 为 +0.00。","合约 近 与 远 的绝对 Vega 贡献并列最大。其中，卖出的 1 张认沽合约 近贡献 -1,000,000.00。该合约自身 IV 从上一交易日的 16.50% 变为 16.20%。","全仓净 Vega 为零，17 天持仓净 Vega 为 -1,000,000.00，88 天持仓为 +1,000,000.00。若前者 IV 上升、后者下降，两组持仓可能同时承压，跨期净额不能证明风险已对冲。"]}}
+{"无前日IV且另一腿缺Gamma":{"状态":"linked","合计":{"count":1,"quantity":1,"contracts":["近"],"vega":-5.0,"gross_vega":5.0,"vega_share":0.25,"top_vega":"近","gamma":5.0,"gross_gamma":5.0,"gamma_share":null,"top_gamma":"近"},"说明":["有 1 份合约与 IV 历史偏离预警直接关联，按绝对张数合计 1 张，占组合绝对 Vega 的 25.00%，关联持仓净 Vega 为 -5.00。","关联持仓为卖出的 1 张认沽合约 近。该合约缺少可比报价，无法计算自身 IV 日变化。","相关合约参与了 60 天 25Δ 认沽节点的计算。节点偏离历史基线，不能据此认定单份合约自身异常。","全仓净 Vega 为 +10.00，与关联持仓方向相反，不能用全仓方向代替局部判断。","其他条件不变时，若关联合约 IV 同幅上升，这些持仓的一阶估值将承压。","17 天持仓净 Vega 为 -5.00，88 天持仓为 +15.00。若前者 IV 上升、后者下降，两组持仓可能同时承压，跨期净额不能证明风险已对冲。","组合绝对 Gamma 不完整，不报告该项占比。"]}}
+{"另一腿缺乘数":["linked",["近"],-5.0,null]}
+{"分母为零":["linked",["近"],0.0,null]}
+{"无匹配":["unlinked",[],null,null]}
+{"证据不足":["unknown",[],null,null]}
+{"不可评级":["unknown",[],null,null]}
+{"低一级预警也纳入":["linked",["近","远"],-1.0,0.75]}
+{"受控校验":{"关联持仓净 Vega 为负，全仓净 Vega 为正。":"采纳","关联持仓净 Vega 为正，全仓净 Vega 为正。":"净敏感度方向不符","组合已完全对冲。":"抵销程度无法核实","近端净 Vega 为负，远端净 Vega 为正。":"采纳"}}
+摘录 1：按真实和模拟同一函数计算，已有映射保证非零合约唯一。每种敏感度的分母取全仓绝对值之和，_complete_sum 只要有一腿缺失即返回 None。真实/模拟市场按 market.source 区分。
+def _ids(feature, key):
+    loc = feature.get("location") or {}
+    if key == "rr25_change":
+        # 只使用当日两翼。上一交易日的合约只参与计算日变化。
+        return loc.get("call_contracts", []) + loc.get("put_contracts", [])
+    ids = loc.get("contracts", [])
+    return ids[1:2] if key == "curvature" else ids
+
+
+def hits(leg, feat, key):
+    if key == "concentration":
+        return any(leg.get("bucket", leg.get("region")) == region for _, region in _peaks(feat))
+    return leg.get("contract_id") in _ids(feat, key)
+
+
+
+def _aggregate(legs, totals):
+    """按合约汇总。前置映射保证非零持仓一份合约只有一条记录。"""
+    result = dict(count=len(legs), quantity=sum(abs(l["quantity"]) for l in legs),
+                  contracts=[l["contract_id"] for l in legs if l.get("contract_id")])
+    for g, denominator in totals.items():
+        gross = _complete_sum(legs, g, absolute=True)
+        result[g] = _complete_sum(legs, g)
+        result["gross_" + g] = gross
+        result[g + "_share"] = gross / denominator if denominator and gross is not None else None
+        result["top_" + g] = max(legs, key=lambda l: abs(l[g]))["contract_id"] if gross else None
+    return result
+
+
+
+def analyze(market, positions):
+    """分项保留重合，整体取并集。前日 IV 与当日敞口的可用性分别判定。"""
+    real = market["source"] == "real"
+    active = [leg for leg in positions if leg["quantity"]]
+    available = [leg for leg in active if leg.get("contract_id")]
+    complete = len(available) == len(active)
+    totals = {g: _complete_sum(active, g, absolute=True) if complete else None for g in ("vega", "gamma")}
+    for leg in positions:
+        leg["links"] = []
+        leg["iv_change"] = (leg.get("iv_shock") if not real else
+                            leg["base_iv"] - leg["previous_iv"] if _number(leg.get("base_iv"))
+                            and _number(leg.get("previous_iv")) else None)
+        for g, denominator in totals.items():
+            leg[g + "_share"] = (abs(leg[g]) / denominator if denominator and leg["quantity"]
+                                  and leg[g] is not None else None)
+    features = []
+    for key in FEATURES:
+        feature = market["features"].get(key, {})
+        if not feature.get("level"):
+            continue
+        regional = key == "concentration"
+        kind = "regional" if regional else "direct"
+        if regional:
+            complete &= bool(_peaks(feature)) and all(l.get("bucket") not in (None, "区域不可用") for l in available)
+        else:
+            complete &= bool(_ids(feature, key))
+        legs = [l for l in available if hits(l, feature, key)]
+        greek = (feature.get("location") or {}).get("greek", "vega")
+        name = FEATURE_NAMES[key]
+        features.append(dict(key=key, name=name, level=feature["level"], kind=kind,
+                             basis=_basis(key, feature), greek=greek, **_aggregate(legs, totals)))
+        for leg in legs:
+            leg["links"].append(dict(key=key, name=name, kind=kind, basis=_basis(key, feature, leg)))
+
+    linked = [l for l in available if l["links"]]
+    def group(kind):
+        return _aggregate([l for l in linked if any(link["kind"] == kind for link in l["links"])], totals)
+
+    terms = defaultdict(list)
+    for leg in available:
+        if leg.get("days") is not None and leg.get("expiry"):
+            terms[leg["days"], leg["expiry"]].append(leg)
+    term_rows = [dict(days=days, expiry=expiry, **_aggregate(legs, totals))
+                 for (days, expiry), legs in sorted(terms.items())]
+    by_priority = sorted(features, key=lambda f: (not f["count"], -f["level"], f["kind"] == "regional"))
+    primary = by_priority[0]["greek"] if by_priority else "vega"
+    status = ("linked" if linked else "unknown" if not complete or market.get("alert_level") is None
+              else "unlinked" if features else "no_alert")
+    label = {"linked": f"{len(linked)} 份合约关联市场异常", "unknown": "关联证据不足",
+             "unlinked": "未发现关联", "no_alert": "市场未触发预警"}[status]
+    show_terms = len(term_rows) > 1 and (any(f["key"] == "term_spread" for f in features)
+                                        or _opposite(t["vega"] for t in term_rows))
+    impact = dict(status=status, label=label, primary=primary, complete=complete,
+                  overall=_aggregate(linked, totals), direct=group("direct"), regional=group("regional"),
+                  by_feature=features, terms=term_rows, show_terms=show_terms)
+    impact["summary"], impact["details"], impact["limits"] = _describe(impact, active, totals, real)
+    return impact
+
+摘录 2：相应专业解读章节与受控模型方向核验
+portfolio ### 06 风险判断与归因规则
+
+只解释有证据的触发项。IV 偏离要区分历史基线和单份合约的日变，参与节点插值不能证明合约自身异常。RR25 分开看认购和认沽两翼。期限结构对照近远端平值变化与实际到期分组。曲率先核对中心和两侧报价。集中度对照标准合约截面与模拟持仓分布，同区只说明位置重合。
+
+明确区分关联持仓与全仓的净额，两者方向可能相反。同类敞口只在可比冲击下讨论抵销。若近端净 Vega 为负、远端为正，近端 IV 上升且远端下降时，两端都可能承压。即使全仓净额为零，也要核对跨期错配。教学预算按模拟净损失计算，使用率达到 80% 提示，达到 100% 超限，均不改变市场等级或案例检索条件。
+
+### 07 异常处理与分析限制
+
+真实 Vega 单位未核准时不折算人民币，不评估教学预算。缺前日 IV 只影响日变。缺合约、乘数、敏感度、冲击或单位时，仅对应字段及依赖它的汇总留空，不补零。分母为零或不完整时不报占比。区分没有触发项、未发现关联和证据不足，三种情况均不能排除组合风险。
+
+### 08 输出规范与质量检查
+
+核对【模拟持仓】标识、张数来源、贡献方向和可评范围。围绕主要合约说明什么变化会带来压力、哪些敞口仍须核查。不臆定保护关系，不用抵销率宣称对冲效果，不把情景估算写成实际收益。
+
+
+report ### 06 风险判断与归因规则
+
+按严重程度安排详略。未触发时交代核查范围，关注时定位异常，警告时解释变化来自哪一端，危险时突出同步风险与复核顺序。先核清市场事实和持仓关联，再说明影响成立的条件。参与插值或落在同一区域均不足以证明单份合约异常。不得把多个指标的覆盖比例相加，不将市场等级套用到持仓。
+
+### 07 异常处理与分析限制
+
+只分析可定级项。由程序在末尾说明缺项原因和未覆盖风险。无可定级项时以恢复证据为先。持仓证据不全时保留可核实的字段，明确区分未导入、未发现关联与证据不足。真实交易日按模板重建模拟持仓，不用日变推断实际盈亏。独立模拟市场只在已知冲击下解释一阶估算和教学预算。
+
+### 08 输出规范与质量检查
+
+reading-v1 按需要字段返回纯文本段落组成的 JSON，旧版单句任务沿用其指定格式。确需数值时仅用本次可引用短语的完整代号，不拆换主语。核对来源、方向和影响范围，删除套话、重复、猜测和交易建议。最终 JSON 和 Markdown 共用结果，规则版本、技能版本、快照及调用记录由程序附列。
+
+
+def _directions_match(text, risk):
+    """分句核对净额的归属范围。缺乏关联证据时不得退回全仓代验。"""
+    p = risk.get("portfolio") or {}
+    impact = _impact(risk)
+    for part in re.split(r"[。！？；，、,\n]", text):
+        start = 0
+        group = p
+        for match in _GREEK_SIGN.finditer(part):
+            subject = part[start:match.start()]
+            start = match.end()
+            if re.search("关联|重合|命中", subject):
+                key = "direct" if "直接关联" in subject else "regional" if "区域关联" in subject else "overall"
+                group = impact and impact[key]
+                if not group or not group["count"]:
+                    return False
+            elif re.search("近[月端]|远[月端]", subject):
+                terms = impact and impact["terms"]
+                if not terms or len(terms) < 2:
+                    return False
+                group = terms[0] if re.search("近[月端]", subject) else terms[-1]
+            elif re.search("全仓|整体|组合", subject):
+                group = p
+            g = (match[1] or match[4]).lower()
+            if _sign(group.get(g)) != (match[2] or match[3]):
+                return False
+    return True
+
+
+
+网页与归档核对的脚本摘录
+            assert report["portfolio"] == risk["portfolio"] and report["alert_level"] == risk["alert_level"]
+            reading = report["reading"]
+            book = next(s["text"] for s in reading["sections"] if s["id"] == "portfolio")
+            assert book in loc("#highlights p").all_text_contents()
+            assert reading["summary"] == loc("#narrative").text_content()
+            assert book.replace("\n", "\n\n") in md and reading["summary"] in md
+            assert "抵销率" not in md and "完全对冲" not in book
+            loc("#tab-position").click()
+            expect(loc("#position-panel")).to_be_visible()
+            state = verify_impact(risk, name)
+            panel = loc("#position-panel").inner_text()
+            card = loc("#tab-position").inner_text()
+            assert "【模拟持仓】" in panel
+            assert state["汇总"] in loc("#sim-preview").text_content()
+            assert state["汇总"] in reading["summary"] or state["汇总"] in book
+            assert state["汇总"] in md
+            assert all(l["contract_id"] in panel for l in risk["portfolio"]["positions"] if l["quantity"])
+            assert all(l["contract_id"] in md for l in risk["portfolio"]["positions"] if l["quantity"])
+            if name == "B":
+                assert all(x in panel and x in md for x in ("70.46%", "40.33%", "-524,000", "994,000",
+                           "-428,000", "-1,644,000", "1,548,000", "1,518,000"))
+                assert "70.46%" in card
+                assert "portfolio" in reading["model_sections"], reading["fallback_details"]
+                assert "关联持仓净 Vega 为负，全仓净 Vega 为正" in book
+            if name in ("A-600", "A600"):
+                assert "33.67%" in card and "33.67%" in panel and "33.67%" in md
+            if name == "A-1":
+                assert "0.085%" in card and "0.085%" in panel and "0.085%" in md
+            if name == "A0":
+                assert "未发现关联" in card
+            if name == "S02":
+                assert "超限" in card and "教学预算" in panel and "模拟损益" in md
+            if name == "S06":
+                assert "Gamma" in card and "99.28%" in panel and "99.28%" in md
+            for skill in ("portfolio", "report"):
+                assert report["analysis"]["skill_versions"][skill] == versions[skill]
+                assert f"- {skill} v{versions[skill]} · " in md
+
