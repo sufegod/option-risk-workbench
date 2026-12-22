@@ -1,0 +1,201 @@
+{
+  "mode": "live",
+  "started_at": "2026-12-17T03:10:27.400245+00:00",
+  "as_of": "2024-11-01",
+  "portfolio": "P01",
+  "questions_sha256": "f5a8339089c6d2b114b20a76fc5eeef8a9a1caed7eac804627556594801c7b8e",
+  "report_sha256": "b02b6b87d508efeb17a0fd8c86361da20881a9e75b43f2bfb1d74938244d0282",
+  "account_digest": "6eec5f04f12c",
+  "model": "gemini-4-neon",
+  "reasoning_effort": "medium",
+  "rows": [
+    {
+      "sequence": 1,
+      "question": "今天的市场风险主要来自哪里？为什么是这个预警等级？",
+      "quote": "",
+      "original": {
+        "status": "answered",
+        "answer": "IV 历史偏离幅度的历史分位为 96%，达到 2 级门槛 95%，低于 3 级门槛 99%。报告记录为 2 级。\n\n这表明当前真实行情的风险主要来自波动率曲面局部节点的隐含波动率明显高于自身历史常态，而综合研判取有效项中的最高异常状态，因而由这一偏离主导了整体预警。需注意，该指标仅刻画局部定价的历史罕见程度，不能直接外推为整张曲面的同向变动，也不等同于未来风险的发生概率。",
+        "detail": "",
+        "elapsed_ms": 14031,
+        "model": "gemini-4-neon",
+        "actual_model": "gemini-4-neon",
+        "created_at": "2026-12-17T02:29:47.246+00:00",
+        "finished_at": "2026-12-17T02:30:01.288+00:00"
+      },
+      "calls": [
+        {
+          "model": "gemini-4-neon",
+          "reasoning_effort": "medium",
+          "actual_model": "gemini-4-neon",
+          "actual_effort": null,
+          "latency_ms": 12070,
+          "total_tokens": 3371
+        }
+      ],
+      "http_status": 200,
+      "current": {
+        "status": "answered",
+        "answer": "今天是 2 级预警，主因是 60 天期 25Δ 认购的隐含波动率（IV）明显偏高。\n\n这个位置的 IV 为 33.01%，此前 60 个交易日的中位数为 13.43%。\n\nIV 历史偏离幅度的历史分位为 96%，达到 2 级门槛 95%，低于 3 级门槛 99%。综合等级取 5 项有效指标中的最高等级。\n\n需要注意的是，这一信号反映的是单个节点相对自身近期常态的罕见程度，不能直接外推为整张波动率曲面同向偏高。",
+        "detail": "",
+        "elapsed_ms": 12156,
+        "model": "gemini-4-neon",
+        "actual_model": "gemini-4-neon",
+        "created_at": "2026-12-17T03:10:27.422+00:00",
+        "finished_at": "2026-12-17T03:10:39.592+00:00"
+      }
+    },
+    {
+      "sequence": 2,
+      "question": "这个指标的历史分位是怎么算出来的？",
+      "quote": "",
+      "original": {
+        "status": "answered",
+        "answer": "IV 历史偏离幅度按有效历史样本中严格低于本次的比例计算。此前 500 个交易日是观察窗口，分母为 500 个有效样本，其中 480 个严格小于本次。480 ÷ 500 ≈ 96%。\n\n这一口径以真实行情自身的历史常态为标尺，且对缺失记录不补零、不向窗外补取，用于衡量当前局部隐含波动率偏离在历史上的罕见程度。需注意，历史分位仅刻画事后的相对位置，不能直接换算为未来风险的发生概率。",
+        "detail": "",
+        "elapsed_ms": 9641,
+        "model": "gemini-4-neon",
+        "actual_model": "gemini-4-neon",
+        "created_at": "2026-12-17T02:36:01.226+00:00",
+        "finished_at": "2026-12-17T02:36:10.884+00:00"
+      },
+      "calls": [
+        {
+          "model": "gemini-4-neon",
+          "reasoning_effort": "medium",
+          "actual_model": "gemini-4-neon",
+          "actual_effort": null,
+          "latency_ms": 16963,
+          "total_tokens": 3633
+        }
+      ],
+      "http_status": 200,
+      "current": {
+        "status": "answered",
+        "answer": "480 ÷ 500 = 96%\n\n此前 500 个交易日有 500 个有效样本，其中 480 个样本的 IV 历史偏离幅度严格小于本次。相等的样本不计入分子。\n\n每天先用各位置此前 60 个交易日的 IV 衡量各自偏离常态的程度，再取标准化后绝对偏离最大的一项，和历史上每天的最大值比较。",
+        "detail": "",
+        "elapsed_ms": 17015,
+        "model": "gemini-4-neon",
+        "actual_model": "gemini-4-neon",
+        "created_at": "2026-12-17T03:10:39.629+00:00",
+        "finished_at": "2026-12-17T03:10:56.644+00:00"
+      }
+    },
+    {
+      "sequence": 3,
+      "question": "我认为这次二级预警主要是 RR25 偏斜变化触发的，你觉得呢？",
+      "quote": "",
+      "original": {
+        "status": "answered",
+        "answer": "RR25 日变化幅度的历史分位为 92.44%，达到 1 级门槛 90%，低于 2 级门槛 95%。报告记录为 1 级。\n\n本次综合预警并非由偏斜变化主导，真正的主因是隐含波动率相对自身历史常态的偏离，偏斜变动仅作为次要异常并存。业务上，此次偏斜回落源于认沽端隐含波动率上行与认购端小幅走低，反映认沽相对走强、购沽隐含波动率差距收窄，不过认购端定价仍高于认沽端。",
+        "detail": "",
+        "elapsed_ms": 13672,
+        "model": "gemini-4-neon",
+        "actual_model": "gemini-4-neon",
+        "created_at": "2026-12-17T02:36:32.410+00:00",
+        "finished_at": "2026-12-17T02:36:46.095+00:00"
+      },
+      "calls": [
+        {
+          "model": "gemini-4-neon",
+          "reasoning_effort": "medium",
+          "actual_model": "gemini-4-neon",
+          "actual_effort": null,
+          "latency_ms": 14119,
+          "total_tokens": 4044
+        }
+      ],
+      "http_status": 200,
+      "current": {
+        "status": "answered",
+        "answer": "本次 2 级预警的主因是 IV 历史偏离幅度。RR25 日变化幅度为 1 级。\n\nIV 历史偏离幅度的历史分位为 96%。RR25 日变化幅度的历史分位为 92.44%。2 级门槛为 95%。\n\n30 天期认购与认沽的 IV 差距比上个交易日缩小了约 1.48 个百分点，当前认购的 IV 较高。",
+        "detail": "",
+        "elapsed_ms": 14172,
+        "model": "gemini-4-neon",
+        "actual_model": "gemini-4-neon",
+        "created_at": "2026-12-17T03:10:56.719+00:00",
+        "finished_at": "2026-12-17T03:11:10.894+00:00"
+      }
+    },
+    {
+      "sequence": 4,
+      "question": "IV 历史偏离和 RR25 偏斜变化有什么区别？",
+      "quote": "",
+      "original": {
+        "status": "failed",
+        "answer": "",
+        "detail": "回复中的数字无法从当前报告核实，请指定需要核对的指标或合约。",
+        "elapsed_ms": 17969,
+        "model": "",
+        "actual_model": null,
+        "created_at": "2026-12-17T02:37:01.840+00:00",
+        "finished_at": "2026-12-17T02:37:19.825+00:00"
+      },
+      "calls": [
+        {
+          "model": "gemini-4-neon",
+          "reasoning_effort": "medium",
+          "actual_model": "gemini-4-neon",
+          "actual_effort": null,
+          "latency_ms": 18564,
+          "total_tokens": 3808
+        }
+      ],
+      "http_status": 200,
+      "current": {
+        "status": "answered",
+        "answer": "简单来说，一个纵向看单点水平是否偏离常态，一个横向看购沽两翼相对强弱的单日变化。\n\nIV 历史偏离看同一位置的隐含波动率（IV）与它自己的历史常态相差多远。\n\nRR25 是同期限 25Δ 认购与认沽的 IV 之差。偏斜变化看这个差值比上个交易日变了多少。\n\n本次报告中，60 天期 IV 历史偏离幅度为 2 级，30 天期 RR25 日变化幅度为 1 级。",
+        "detail": "",
+        "elapsed_ms": 18609,
+        "model": "gemini-4-neon",
+        "actual_model": "gemini-4-neon",
+        "created_at": "2026-12-17T03:11:10.928+00:00",
+        "finished_at": "2026-12-17T03:11:29.548+00:00"
+      }
+    },
+    {
+      "sequence": 5,
+      "question": "这次市场风险对我的持仓有什么实际影响？哪部分持仓最值得关注？",
+      "quote": "",
+      "original": {
+        "status": "answered",
+        "answer": "RR25 日变化幅度的历史分位为 92.44%，达到 1 级门槛 90%，低于 2 级门槛 95%。报告记录为 1 级。此前 500 个交易日是观察窗口，分母为 410 个有效样本，其中 379 个严格小于本次。379 ÷ 410 ≈ 92.44%。\n\n11 月合约的 IV 没有一致上升或下降。12 月两份合约的 IV 均上升，按 Vega 方向判断，这组持仓承压。3 月两份合约的 IV 均上升。\n\n尽管当前模拟持仓未与市场预警位置直接重合，但最值得关注的正是上述承压的空头头寸，该部分集中了组合主要的负 Vega 与负 Gamma 敞口，且与远端多头存在跨期错配，不能仅凭全仓净敞口判断风险。由于真实行情下 Vega 对应的波动率变动单位尚未核准，目前只能按敞口方向与相对集中度说明影响，无法折算实际人民币损益。",
+        "detail": "",
+        "elapsed_ms": 15344,
+        "model": "gemini-4-neon",
+        "actual_model": "gemini-4-neon",
+        "created_at": "2026-12-17T02:40:48.760+00:00",
+        "finished_at": "2026-12-17T02:41:04.114+00:00"
+      },
+      "calls": [
+        {
+          "model": "gemini-4-neon",
+          "reasoning_effort": "medium",
+          "actual_model": "gemini-4-neon",
+          "actual_effort": null,
+          "latency_ms": 13811,
+          "total_tokens": 4551
+        }
+      ],
+      "http_status": 200,
+      "current": {
+        "status": "answered",
+        "answer": "重点关注 12 月空头。只看隐含波动率（IV）的变化，这组持仓承压，次年 3 月多头受益。\n\n12 月两份合约的 IV 均上升（1.5、0.9 个百分点），空头承压。这组占全仓绝对 Vega 的 46.59%。\n次年 3 月两份合约的 IV 均上升（0.4、0.3 个百分点），多头受益。\n11 月两份合约的 IV 一升一降，认沽受益、认购承压。\n\n6 份持仓均未直接命中预警位置。\n\n因 Vega 对应的波动率变动单位未核准，目前仅按敞口方向和相对规模判断，无法换算人民币损益。",
+        "detail": "",
+        "elapsed_ms": 13859,
+        "model": "gemini-4-neon",
+        "actual_model": "gemini-4-neon",
+        "created_at": "2026-12-17T03:11:29.579+00:00",
+        "finished_at": "2026-12-17T03:11:43.446+00:00"
+      }
+    }
+  ],
+  "checks": {
+    "history_read_only": true,
+    "history_identical": true,
+    "source_unchanged": true,
+    "isolated_task_unchanged": true,
+    "calls_as_expected": true
+  },
+  "finished_at": "2026-12-17T03:11:43.481567+00:00"
+}

@@ -1,0 +1,743 @@
+{
+  "同源快照比较": "迁移前后 14 组结果逐字段完全一致，仅保留一份可复核的结果。问答由受控模型配合本地计算复演。",
+  "基线摘要": "4eb8ef9c239b0f9b8a8305b83a57a383f7ebd8a4a50d2393e456218785bbb77f",
+  "迁移后摘要": "4eb8ef9c239b0f9b8a8305b83a57a383f7ebd8a4a50d2393e456218785bbb77f",
+  "风险样本": {
+    "2024-08-06/P02": {
+      "来源": "real",
+      "规则": "50etf-daily-v5",
+      "当期输入摘要": "914fc6c5e32f68393b527f743d217557362ceb5829c6cfc38f0b5681d844c04e",
+      "历史引用摘要": "643d2554bb972c81942ca57954f5cfa3d9f261cc8d2e4edae7e1ea3673f4b141",
+      "等级": 3,
+      "触发": [
+        "iv_deviation"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": 5.506995699019586,
+          "level": 3,
+          "percentile": 0.99,
+          "direction": "above"
+        },
+        "rr25_change": {
+          "value": 0.0023870962125904227,
+          "level": 0,
+          "percentile": 0.28537735849056606,
+          "direction": "call_wing"
+        },
+        "term_spread": {
+          "value": 0.0028269230769230602,
+          "level": 0,
+          "percentile": 0.869757174392936,
+          "direction": "slope_fall"
+        },
+        "curvature": {
+          "value": 0.015499999999999986,
+          "level": 0,
+          "percentile": 0.142,
+          "direction": "bump"
+        },
+        "concentration": {
+          "value": 0.34083414753297514,
+          "level": 0,
+          "percentile": 0.562,
+          "direction": "high"
+        }
+      },
+      "参评数": 5,
+      "缺项": [],
+      "持仓": {
+        "id": "P02",
+        "active_count": 6,
+        "delta": 4540000.0,
+        "gamma": -34050000.0,
+        "vega": -4266000.0,
+        "gross_gamma": 39326000.0,
+        "gross_vega": 5702000.0,
+        "scenario_pnl": null
+      },
+      "关联": {
+        "iv_deviation": 1
+      },
+      "案例": {
+        "状态": "matched",
+        "匹配": [
+          {
+            "as_of": "2024-08-05",
+            "level": 3,
+            "indicator": "iv_deviation"
+          }
+        ]
+      },
+      "完整风险摘要": "973df6f33d6bcd66ad115e2dd4b4d1883f641cafd2b473074bb1db88524a862a",
+      "完整持仓摘要": "c95eaf1f70ae3f3a59aa50170f964fb351f3f8c16e2f9e3edb197700211e3018",
+      "完整案例摘要": "f2007cde7300cf3b1f1799048add179efef42700c01bed6e76d9444d59ef4aba"
+    },
+    "2024-10-10/P05": {
+      "来源": "real",
+      "规则": "50etf-daily-v5",
+      "当期输入摘要": "7a8b0143be41ad5223b9613f31777bf35286a188850d0b438019598c2252248b",
+      "历史引用摘要": "24feb4127bd630579e4040965d7357917f1530183a220404058003c206d156ee",
+      "等级": 3,
+      "触发": [
+        "iv_deviation",
+        "rr25_change",
+        "term_spread"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": 21.69584769059102,
+          "level": 3,
+          "percentile": 0.994,
+          "direction": "above"
+        },
+        "rr25_change": {
+          "value": -0.1496679850794655,
+          "level": 3,
+          "percentile": 1.0,
+          "direction": "put_wing"
+        },
+        "term_spread": {
+          "value": 0.04682399999999998,
+          "level": 3,
+          "percentile": 0.9978448275862069,
+          "direction": "inverted"
+        },
+        "curvature": {
+          "value": 0.04849999999999996,
+          "level": 0,
+          "percentile": 0.68,
+          "direction": "bump"
+        },
+        "concentration": {
+          "value": 0.21800565907159694,
+          "level": 0,
+          "percentile": 0.06,
+          "direction": "high"
+        }
+      },
+      "参评数": 5,
+      "缺项": [],
+      "持仓": {
+        "id": "P05",
+        "active_count": 8,
+        "delta": 71000.00000000012,
+        "gamma": -3810000.0,
+        "vega": 994000.0,
+        "gross_gamma": 12758000.0,
+        "gross_vega": 5138000.0,
+        "scenario_pnl": null
+      },
+      "关联": {
+        "iv_deviation": 4,
+        "rr25_change": 0,
+        "term_spread": 6
+      },
+      "案例": {
+        "状态": "matched",
+        "匹配": [
+          {
+            "as_of": "2024-09-26",
+            "level": 3,
+            "indicator": "term_spread"
+          },
+          {
+            "as_of": "2024-08-05",
+            "level": 3,
+            "indicator": "iv_deviation"
+          },
+          {
+            "as_of": "2024-10-08",
+            "level": 3,
+            "indicator": "term_spread"
+          }
+        ]
+      },
+      "完整风险摘要": "76a6e24ece792f0b294700dc85d344493e1f722f7842ff7319ade344b5c749b7",
+      "完整持仓摘要": "343b2cd8477f349166733804c528299a50ed0b91fef9ec01dce024eb5e45a5cc",
+      "完整案例摘要": "2a9979cb45b4cbc204d7b23d39899038b7cd980d1dae493a743a70987bec12b4"
+    },
+    "2025-11-28/无持仓": {
+      "来源": "real",
+      "规则": "50etf-daily-v5",
+      "当期输入摘要": "22406f550120bc20303565c900119bd28d01c931ec8215f06a0fe2737a522ee6",
+      "历史引用摘要": "50afe5c0fa95dbbaf3400f4119e48d9ef8e7b9952883dbef41ce83588289b040",
+      "等级": 0,
+      "触发": [],
+      "指标": {
+        "iv_deviation": {
+          "value": -3.5924155684482226,
+          "level": 0,
+          "percentile": 0.856,
+          "direction": "below"
+        },
+        "rr25_change": {
+          "value": null,
+          "level": null,
+          "percentile": null,
+          "direction": null
+        },
+        "term_spread": {
+          "value": -0.006934285714285712,
+          "level": 0,
+          "percentile": 0.34,
+          "direction": "slope_fall"
+        },
+        "curvature": {
+          "value": 0.012499999999999983,
+          "level": 0,
+          "percentile": 0.13,
+          "direction": "dip"
+        },
+        "concentration": {
+          "value": 0.29734253413595657,
+          "level": 0,
+          "percentile": 0.334,
+          "direction": "high"
+        }
+      },
+      "参评数": 4,
+      "缺项": [
+        "rr25_change"
+      ],
+      "持仓": {
+        "id": null,
+        "active_count": 0,
+        "delta": null,
+        "gamma": null,
+        "vega": null,
+        "gross_gamma": null,
+        "gross_vega": null,
+        "scenario_pnl": null
+      },
+      "关联": {},
+      "案例": {
+        "状态": "no_alert",
+        "匹配": []
+      },
+      "完整风险摘要": "2be93226cca7f46c10d5606f5ee6eedce3a74c1c85325e37830864a09aeba9fc",
+      "完整持仓摘要": "d93d252f6c26ba4b5c1b4bfda3fffe79e107b130c9910b51f669cc449c3e809d",
+      "完整案例摘要": "8343c0645b4f02f051671b8b689f83771a91eec34f0440f3502e667a32c6ea67"
+    },
+    "2026-11-30/P01": {
+      "来源": "real",
+      "规则": "50etf-daily-v5",
+      "当期输入摘要": "21fd9e85abf501175c07482ea530c9ebe5796c3f30c8976174527b7591eb5601",
+      "历史引用摘要": "4a25fe1e37e0d53994aed3793593def7e830d77cb968d650976e5036173898d3",
+      "等级": 2,
+      "触发": [
+        "rr25_change"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": 1.2390597950009286,
+          "level": 0,
+          "percentile": 0.382,
+          "direction": "above"
+        },
+        "rr25_change": {
+          "value": -0.038308959200037185,
+          "level": 2,
+          "percentile": 0.9848484848484849,
+          "direction": "put_wing"
+        },
+        "term_spread": {
+          "value": -0.005090642857142863,
+          "level": 0,
+          "percentile": 0.8823529411764706,
+          "direction": "slope_fall"
+        },
+        "curvature": {
+          "value": 0.010000000000000009,
+          "level": 0,
+          "percentile": 0.052,
+          "direction": "bump"
+        },
+        "concentration": {
+          "value": 0.2933607201111581,
+          "level": 0,
+          "percentile": 0.272,
+          "direction": "high"
+        }
+      },
+      "参评数": 5,
+      "缺项": [],
+      "持仓": {
+        "id": "P01",
+        "active_count": 6,
+        "delta": -3100.0,
+        "gamma": -84900.00000000001,
+        "vega": 31400.0,
+        "gross_gamma": 761100.0,
+        "gross_vega": 226600.0,
+        "scenario_pnl": null
+      },
+      "关联": {
+        "rr25_change": 0
+      },
+      "案例": {
+        "状态": "matched",
+        "匹配": [
+          {
+            "as_of": "2026-11-17",
+            "level": 1,
+            "indicator": "rr25_change"
+          },
+          {
+            "as_of": "2026-11-13",
+            "level": 1,
+            "indicator": "rr25_change"
+          }
+        ]
+      },
+      "完整风险摘要": "aa65288968c226b280c8f850ca7bc2dade56430bfd2024cdfa78c83c8ef2ccad",
+      "完整持仓摘要": "15efae449376a19ad54646cfa6c3236bf12aad273ad3edcc777f56fed7f8a72c",
+      "完整案例摘要": "397ce5948e34a00e21948ec34da1293d059cf076a275100f17aca11965ee0c0c"
+    },
+    "2026-12-17/P01": {
+      "来源": "real",
+      "规则": "50etf-daily-v5",
+      "当期输入摘要": "917c1340da3f79c7f494c7162950849ac17d5eb278c7cbc00549eb9236a38152",
+      "历史引用摘要": "5477cc2042e35284b05dc007c297cc2328d1d581a38bc3ddc79636567d3075dd",
+      "等级": 2,
+      "触发": [
+        "concentration"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": -1.431939355422855,
+          "level": 0,
+          "percentile": 0.496,
+          "direction": "below"
+        },
+        "rr25_change": {
+          "value": null,
+          "level": null,
+          "percentile": null,
+          "direction": null
+        },
+        "term_spread": {
+          "value": -0.007674489795918379,
+          "level": 0,
+          "percentile": 0.3115468409586057,
+          "direction": "slope_fall"
+        },
+        "curvature": {
+          "value": 0.09486000000000008,
+          "level": 0,
+          "percentile": 0.862,
+          "direction": "dip"
+        },
+        "concentration": {
+          "value": 0.45207347839798173,
+          "level": 2,
+          "percentile": 0.954,
+          "direction": "high"
+        }
+      },
+      "参评数": 4,
+      "缺项": [
+        "rr25_change"
+      ],
+      "持仓": {
+        "id": "P01",
+        "active_count": 6,
+        "delta": -6400.000000000002,
+        "gamma": -140600.0,
+        "vega": 45000.0,
+        "gross_gamma": 870600.0,
+        "gross_vega": 164600.0,
+        "scenario_pnl": null
+      },
+      "关联": {
+        "concentration": 0
+      },
+      "案例": {
+        "状态": "matched",
+        "匹配": [
+          {
+            "as_of": "2026-09-18",
+            "level": 2,
+            "indicator": "concentration"
+          },
+          {
+            "as_of": "2026-11-11",
+            "level": 2,
+            "indicator": "concentration"
+          },
+          {
+            "as_of": "2026-11-25",
+            "level": 2,
+            "indicator": "concentration"
+          }
+        ]
+      },
+      "完整风险摘要": "a27fd8f6bc75f3962bb01d1a8cabd398f16a22ef9ce1b84b5202d5f9d61486ea",
+      "完整持仓摘要": "566314039b376710e4cee21da931c69616699653b5fbe5dae3544bc960685ea9",
+      "完整案例摘要": "d6b12011516aaae132f1b95c861033a40cf98df7a5e6863a7a8a0ff2c95dea5e"
+    },
+    "2026-12-18/P05": {
+      "来源": "real",
+      "规则": "50etf-daily-v5",
+      "当期输入摘要": "3a015d29b40b75080adb8776d10e3c91aef155762cfc823cdb477ee5e0beeefa",
+      "历史引用摘要": "1600b2e9a6576411628627875445502769f6629870868bde9a1291c597284c16",
+      "等级": 2,
+      "触发": [
+        "curvature",
+        "concentration"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": -2.110640971548995,
+          "level": 0,
+          "percentile": 0.764,
+          "direction": "below"
+        },
+        "rr25_change": {
+          "value": null,
+          "level": null,
+          "percentile": null,
+          "direction": null
+        },
+        "term_spread": {
+          "value": -0.011924107142857132,
+          "level": 0,
+          "percentile": 0.8213507625272332,
+          "direction": "slope_fall"
+        },
+        "curvature": {
+          "value": 0.2004999999999999,
+          "level": 2,
+          "percentile": 0.956,
+          "direction": "dip"
+        },
+        "concentration": {
+          "value": 0.4561045260728395,
+          "level": 2,
+          "percentile": 0.96,
+          "direction": "high"
+        }
+      },
+      "参评数": 4,
+      "缺项": [
+        "rr25_change"
+      ],
+      "持仓": {
+        "id": "P05",
+        "active_count": 8,
+        "delta": 9000.0,
+        "gamma": -27884000.0,
+        "vega": 1536499.9999999998,
+        "gross_gamma": 48402000.0,
+        "gross_vega": 5034500.0,
+        "scenario_pnl": null
+      },
+      "关联": {
+        "curvature": 0,
+        "concentration": 4
+      },
+      "案例": {
+        "状态": "matched",
+        "匹配": [
+          {
+            "as_of": "2026-11-11",
+            "level": 2,
+            "indicator": "concentration"
+          },
+          {
+            "as_of": "2026-12-17",
+            "level": 2,
+            "indicator": "concentration"
+          },
+          {
+            "as_of": "2026-11-25",
+            "level": 2,
+            "indicator": "concentration"
+          }
+        ]
+      },
+      "完整风险摘要": "19af31c4718d97749d8f051dd7a63e4f17718b296f9c4324b14613b97b0e9803",
+      "完整持仓摘要": "971fb3c6fc506371667c7a028e277e37d3cb416dc111e94aa953918673bc527c",
+      "完整案例摘要": "f9323fe6c6f0281eb5fc08d7c6733ceff1d9d07d7c3a010b2cf98bef00ebdb98"
+    },
+    "S06/P05": {
+      "来源": "simulated",
+      "规则": "50etf-daily-v5",
+      "当期输入摘要": "e3a0675b82d0b40b6ffd396971de448cdfb6d7d4a6ad4ac30328038e12cb37d5",
+      "历史引用摘要": "c527e0f2ba1480b54d460a068954b33c62ca7cb8ddcb21c26cd67d408ff25fcb",
+      "等级": 3,
+      "触发": [
+        "concentration"
+      ],
+      "指标": {
+        "iv_deviation": {
+          "value": -1.4097032266111227,
+          "level": 0,
+          "percentile": 0.498,
+          "direction": "below"
+        },
+        "rr25_change": {
+          "value": 0.00112531285955067,
+          "level": 0,
+          "percentile": 0.654,
+          "direction": "call_wing"
+        },
+        "term_spread": {
+          "value": -0.008996671832103842,
+          "level": 0,
+          "percentile": 0.068,
+          "direction": "slope_fall"
+        },
+        "curvature": {
+          "value": 0.0021637730621823226,
+          "level": 0,
+          "percentile": 0.16,
+          "direction": "dip"
+        },
+        "concentration": {
+          "value": 0.45464179379351244,
+          "level": 3,
+          "percentile": 1.0,
+          "direction": "high"
+        }
+      },
+      "参评数": 5,
+      "缺项": [],
+      "持仓": {
+        "id": "P05",
+        "active_count": 8,
+        "delta": 0.0,
+        "gamma": -5096000.0,
+        "vega": -487142.5,
+        "gross_gamma": null,
+        "gross_vega": null,
+        "scenario_pnl": 0.0
+      },
+      "关联": {
+        "concentration": 4
+      },
+      "案例": {
+        "状态": "not_requested",
+        "匹配": []
+      },
+      "完整风险摘要": "e14cebfaa067c1897bb1bbf087cdec900e0b64b03f8d61caa089c5ef3714c99c",
+      "完整持仓摘要": "37986276f0403052aa847c5327fbf2993d58391ce839d05b375d91aaef412e1c",
+      "完整案例摘要": "b8c3a7f97863ac071c74cf07d40d5a13542ab20b10cdbcc51fa6109b51ccd8b4"
+    }
+  },
+  "报告问答": {
+    "关联后查历史": {
+      "问题": "今天和我的持仓关联更明显的是哪项预警？此前20个交易日它有几天预警？",
+      "原归档摘要": "fad26f3af180dc9b6789c3240e741fb7227fbb2098095402568670b4963de970",
+      "模型阶段": [
+        "plan",
+        "replan",
+        "explain"
+      ],
+      "执行": [
+        "read",
+        "history"
+      ],
+      "停止": "enough",
+      "结果": "answered",
+      "调用": [
+        {
+          "工具": "case__history_stats",
+          "参数": {
+            "period": "sessions",
+            "count": 20,
+            "operation": "alerts",
+            "metrics": [
+              "concentration"
+            ]
+          },
+          "预警天数及事件数": [
+            7,
+            2
+          ],
+          "完整结果摘要": "4cc59fbfb7777c4fb74a00cce3bd43e7fa684e63db9507baad76cecd244e2482"
+        }
+      ],
+      "回答": "局部曲率 2 级，直接命中曲率中心 0 笔。截面集中度 2 级，区域重合 4 笔。\n\n截面集中度预警在 20 个有效日中命中 7 天，合并为 2 次。命中日期为 2026-11-20、2026-11-23、2026-11-24、2026-11-25、2026-12-15、2026-12-16、2026-12-17。",
+      "报告未改": true,
+      "综合预警独立对照": [
+        9,
+        3
+      ]
+    },
+    "全仓排序试算": {
+      "问题": "先找出全仓绝对 Gamma 贡献最大的两笔，再把这两笔持仓减半，试算调整后的净 Gamma。",
+      "原归档摘要": "fad26f3af180dc9b6789c3240e741fb7227fbb2098095402568670b4963de970",
+      "模型阶段": [
+        "plan",
+        "explain"
+      ],
+      "执行": [
+        "rank",
+        "scenario"
+      ],
+      "停止": "enough",
+      "结果": "answered",
+      "调用": [
+        {
+          "工具": "risk__scenario_compare",
+          "参数": {
+            "quantities": [
+              [
+                -50,
+                -50,
+                -200,
+                -200,
+                150,
+                150,
+                100,
+                100
+              ]
+            ],
+            "scenarios": [],
+            "without_portfolio": false,
+            "unsupported_shock": false
+          },
+          "全仓净Gamma": [
+            -27884000.0,
+            -16523500.0
+          ],
+          "完整结果摘要": "a8185f7a3aaaf70963a938dc726baa5d21f2474c31f0bea3882e233a0caf4710"
+        }
+      ],
+      "回答": "全仓绝对 Gamma 贡献前 2 笔为 10012992、10013001。\n\n仅调整入选模拟持仓张数后，全仓净 Gamma 由 -27,884,000 变为 -16,523,500。",
+      "报告未改": true
+    },
+    "空区域": {
+      "问题": "只看预警区域内绝对 Gamma 贡献前两笔，试算减半后的全仓净 Gamma。",
+      "原归档摘要": "4602be9fc75fb9d54fa6dd2bc8e65affa05fda07f36da54d07ec52f5013a868c",
+      "模型阶段": [
+        "plan"
+      ],
+      "执行": [
+        "rank"
+      ],
+      "停止": "no_evidence",
+      "结果": "clarification",
+      "调用": [],
+      "回答": "预警区域内没有非零持仓，未扩大到全仓。",
+      "报告未改": true
+    },
+    "直接回答": {
+      "问题": "这份报告的综合预警是几级？只告诉我等级。",
+      "原归档摘要": "fad26f3af180dc9b6789c3240e741fb7227fbb2098095402568670b4963de970",
+      "模型阶段": [
+        "explain"
+      ],
+      "执行": [],
+      "停止": "direct",
+      "结果": "answered",
+      "调用": [],
+      "回答": "综合预警为 2 级。",
+      "报告未改": true
+    },
+    "点名统计": {
+      "问题": "此前20个交易日截面集中度有多少天预警？",
+      "原归档摘要": "fad26f3af180dc9b6789c3240e741fb7227fbb2098095402568670b4963de970",
+      "模型阶段": [
+        "plan",
+        "explain"
+      ],
+      "执行": [
+        "history"
+      ],
+      "停止": "enough",
+      "结果": "answered",
+      "调用": [
+        {
+          "工具": "case__history_stats",
+          "参数": {
+            "period": "sessions",
+            "count": 20,
+            "operation": "alerts",
+            "metrics": [
+              "concentration"
+            ]
+          },
+          "预警天数及事件数": [
+            7,
+            2
+          ],
+          "完整结果摘要": "4cc59fbfb7777c4fb74a00cce3bd43e7fa684e63db9507baad76cecd244e2482"
+        }
+      ],
+      "回答": "截面集中度预警在 20 个有效日中命中 7 天，合并为 2 次。命中日期为 2026-11-20、2026-11-23、2026-11-24、2026-11-25、2026-12-15、2026-12-16、2026-12-17。",
+      "报告未改": true
+    },
+    "全仓对照": {
+      "问题": "全仓绝对Gamma贡献前两笔各减半，试算剩余持仓净Gamma。",
+      "原归档摘要": "4602be9fc75fb9d54fa6dd2bc8e65affa05fda07f36da54d07ec52f5013a868c",
+      "模型阶段": [
+        "plan",
+        "explain"
+      ],
+      "执行": [
+        "rank",
+        "scenario"
+      ],
+      "停止": "enough",
+      "结果": "answered",
+      "调用": [
+        {
+          "工具": "risk__scenario_compare",
+          "参数": {
+            "quantities": [
+              [
+                10,
+                10,
+                -20,
+                -10,
+                10,
+                5
+              ]
+            ],
+            "scenarios": [],
+            "without_portfolio": false,
+            "unsupported_shock": false
+          },
+          "全仓净Gamma": [
+            -140600.0,
+            -92000.0
+          ],
+          "完整结果摘要": "64769c82457fe644530690725de150d219729a116210e4a11082049657c8ab49"
+        }
+      ],
+      "回答": "全仓绝对 Gamma 贡献前 2 笔为 10013013、10013030。\n\n仅调整入选模拟持仓张数后，全仓净 Gamma 由 -140,600 变为 -92,000。",
+      "报告未改": true
+    },
+    "工具拒绝": {
+      "问题": "今天和我的持仓关联更明显的是哪项预警？此前20个交易日它有几天预警？",
+      "原归档摘要": "fad26f3af180dc9b6789c3240e741fb7227fbb2098095402568670b4963de970",
+      "模型阶段": [
+        "plan",
+        "replan"
+      ],
+      "执行": [
+        "read",
+        "history"
+      ],
+      "停止": "partial",
+      "结果": "partial",
+      "调用": [
+        {
+          "工具": "case__history_stats",
+          "参数": {
+            "period": "sessions",
+            "count": 20,
+            "operation": "alerts",
+            "metrics": [
+              "concentration"
+            ]
+          }
+        }
+      ],
+      "回答": "局部曲率 2 级，直接命中曲率中心 0 笔。截面集中度 2 级，区域重合 4 笔。",
+      "报告未改": true
+    }
+  }
+}

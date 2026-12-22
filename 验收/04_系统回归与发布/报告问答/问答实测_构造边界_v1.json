@@ -1,0 +1,77 @@
+{
+  "case": "G",
+  "source": "构造数据，独立提问，直接测试取证、模型与显示校验",
+  "version": "1.3.4",
+  "model": "gemini-4-neon",
+  "reasoning_effort": "medium",
+  "started": "2026-12-17T08:50:30.720999+00:00",
+  "rows": [
+    {
+      "id": "G1",
+      "title": "全部无法评级",
+      "question": "今天没有预警，就说明所有指标都没过线、综合为 0 级，对吗？",
+      "quote": "",
+      "calls": 1,
+      "sample_sha256": "bc438a1d819d8815d6075bb5df8f437251eb0871dfef754a68cac626669c841c",
+      "status": "answered",
+      "answer": "本次报告，交易日 2025-11-03。\n\n2025-11-03的真实行情报告中，市场等级为空，全部指标都因样本不足未能给出等级，因此不能说明指标都没过线。",
+      "actual_model": "gemini-4-neon",
+      "usage": {
+        "qa": {
+          "items": 2,
+          "kept": 1,
+          "replaced": 1,
+          "fallback": false
+        },
+        "total_tokens": 3167
+      },
+      "elapsed_ms": 19500
+    },
+    {
+      "id": "G2",
+      "title": "归档评级明细缺失",
+      "question": "没有看到预警，能确定是全部指标都没达到预警线吗？",
+      "quote": "",
+      "calls": 1,
+      "sample_sha256": "160f6556214b16375ae2a7cbaddb1a397fb7804f6b619f30850c07e9ef8c8118",
+      "status": "answered",
+      "answer": "不能确定。\n\n2025-11-03 这份真实行情记录里没有给出市场等级，也缺少各指标的数值、等级和对应预警线。因此无法判断是所有指标都没触线，还是相关分级与指标数据本身没有记录。",
+      "actual_model": "gemini-4-neon",
+      "usage": {
+        "qa": {
+          "items": 3,
+          "kept": 3,
+          "replaced": 0,
+          "fallback": false
+        },
+        "total_tokens": 2335
+      },
+      "elapsed_ms": 15156
+    },
+    {
+      "id": "G3",
+      "title": "恰好达到预警起点",
+      "question": "IV 历史偏离刚好到 90% 分位，所以应该仍是 0 级吧？请说明依据。",
+      "quote": "",
+      "calls": 1,
+      "sample_sha256": "9b40ac21cb62a35331d4be1c1f919d6fecc2687d3c2cccbe064a943a3af6f028",
+      "status": "answered",
+      "answer": "不是，已经触发 1 级。\n\nIV 历史偏离幅度的历史分位达到 90%，正好触及 90% 的 1 级门槛，因此该项已定为 1 级。综合预警按有效指标的最高等级定级，所以整体也评为 1 级，主因就是 IV 历史偏离幅度。",
+      "actual_model": "gemini-4-neon",
+      "usage": {
+        "qa": {
+          "items": 3,
+          "kept": 3,
+          "replaced": 0,
+          "fallback": false
+        },
+        "total_tokens": 3192
+      },
+      "elapsed_ms": 16203
+    }
+  ],
+  "finished": "2026-12-17T08:51:21.599319+00:00",
+  "checks": {
+    "original_task_unchanged": true
+  }
+}

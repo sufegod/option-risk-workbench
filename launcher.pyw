@@ -2,8 +2,8 @@
 
 if __name__ == "__main__":
     try:
-        from riskapp.launcher import main
-        main()
+        from riskapp.runtime.launcher.manager import desktop
+        desktop()
     except Exception as exc:  # noqa: BLE001  pythonw 没有控制台，最外层须提示启动失败。
         import ctypes
         ctypes.windll.user32.MessageBoxW(

@@ -1,0 +1,152 @@
+M29 0.15.0 二次送审。请仅复审第6项“回归、可复现性与原数据保护”，明确其通过／须整改／待补证，简要引用证据，说明 M29 总体是否可通过，不要重复验前5项。请控制在中文800字以内。首轮 gemini-4-neon-xhigh 对1行情与日历、2增量并发、3界面与请求边界、4研究与风险口径、5业务链路均通过，唯一阻断是首轮全量回归第359行失败缺乏诊断和重跑记录。首轮复审条件原文：
+：补齐第 6 项所列失败根因证明（或完成针对 M29 污染路径的整改）、交叉顺序复测通过记录，以及全量 463/463 通过记录后，可直接复审第 6 项并放行，无需重复验收第 1～5 项（若未改动 M29 代码）。
+
+本次未改生产代码。重新计算风险工作台模块版本签名与首轮相同 2f7567551704b08daeef994eb19c4ff2fc2bc384356d815bea71002f80d27645。只增强了隔离复演脚本的断言和记录。
+一、完整的首轮失败摘录。var/checks/M29_单元测试_v1.txt（隐藏本机用户路径）
+FAIL: test_edit_rebind_and_anonymous_service (test_m28_gateway.RealMcpTests.test_edit_rebind_and_anonymous_service)
+实测改名、凭据重绑、免认证切换和移除，外部端仅接收独立协议参数。
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<USER>\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\unittest\async_case.py", line 90, in _callTestMethod
+    if self._callMaybeAsync(method) is not None:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<USER>\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\unittest\async_case.py", line 112, in _callMaybeAsync
+    return self._asyncioRunner.run(
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<USER>\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<USER>\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\base_events.py", line 654, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "<PROJECT>\tests\test_m28_gateway.py", line 359, in test_edit_rebind_and_anonymous_service
+    self.assertIn(alias, state["tools"])
+AssertionError: 'ext_docs__lookup' not found in ['case__search_cases', 'market__get_iv_surface', 'report__save_report', 'risk__assess_market']
+
+----------------------------------------------------------------------
+Ran 463 tests in 367.730s
+
+FAILED (failures=1)
+
+全量运行使用 .venv/Scripts/python.exe -X utf8 -B -m unittest discover -s tests -v。首轮日志第240行先执行 test_m28_gateway.RealMcpTests.test_edit_rebind_and_anonymous_service，246行才开始第一个 M29 测试。因此 M29 测试造成的前序泄漏不符合该轮事实。原始记录摘录如下。
+test_edit_rebind_and_anonymous_service (test_m28_gateway.RealMcpTests.test_edit_rebind_and_anonymous_service)
+实测改名、凭据重绑、免认证切换和移除，外部端仅接收独立协议参数。 ... FAIL
+test_error_codes_rollback_and_credential_scope (test_m28_gateway.RealMcpTests.test_error_codes_rollback_and_credential_scope) ... ok
+test_permissions_real_protocol_and_removal (test_m28_gateway.RealMcpTests.test_permissions_real_protocol_and_removal) ... WARNING:mcp.server.lowlevel.server:Tool 'ext_docs__history' not listed, no validation will be performed
+WARNING:mcp.server.lowlevel.server:Tool 'ext_docs__lookup' not listed, no validation will be performed
+ok
+test_case_browse_appends_alerts_without_writing_study_index (test_m29_dates.PublishedDates.test_case_browse_appends_alerts_without_writing_study_index) ... ok
+该用例直接在自己的临时目录、临时凭据和环回随机端口创建网关 ASGI 服务、内外 MCP 测试服务。根本没有进入工作台 FastAPI、/api/market-sync、MarketSync.start 或 web_tasks.reserve_submission。宿主没有全局设置 RISKAPP_MARKET_SYNC，正式网站默认开启，但必须收到网页提交的特定POST才创建任务，不会在导入或 FastAPI 启动时联网。M28 单独创建的是 gateway.Directory.lock，专属 asyncio.Lock，与工作台的 app.state.configuration_lock 完全不同。首轮时正式网页尚未启动。本次测试进程与实际工作台也不共用事件循环。以下为用例上下文。
+@asynccontextmanager
+    async def gateway(self):
+        app = build_gateway(self.cfg_path, self.outer, self.store, self.inner)
+        async with serve(app) as url:
+            yield GatewayClient(url=url, key=self.outer)
+        async with self.gateway() as client:
+            state = await client.status()
+            item = self.items[name] = dict(self.probe, token=self.token, enabled=True, allowed=[alias])
+            item.pop("name")
+            state = await self.configure(client, state)
+            first = saved()["secret"]
+            item.pop("token")
+            item.update(label="改名后", timeout=7.5)
+            state = await self.configure(client, state)
+            stored = saved()
+            self.assertTrue(first == stored["secret"])
+            self.assertEqual((stored["label"], stored["timeout"]), ("改名后", 7.5))
+            self.assertEqual((await client.check(name))["services"][name]["status"], "online")
+            history.append({"同址凭据不变": True, "名称": stored["label"], "超时秒": stored["timeout"]})
+
+        async with self.gateway() as client:
+            state = await client.status()
+            self.assertEqual(state["services"][name]["label"], "改名后")
+            self.assertIn(alias, state["tools"])
+            item.update(url=url2, token=second_token)
+第359行检查网关重启后即时探测的外部工具别名列表。内置均在，外部缺失。既有的外部服务启动探测限时2秒，不占用后续手动重查的完整超时。在同机极端延迟下，超过该时限会将此服务标记 unavailable，授权记录仍在，当前目录没有这个工具。该机制与同步功能无关。相关实现为
+async def _scan(self, name, service, cfg, startup=False):
+        if not service.enabled:
+            return Discovery("disabled")
+        try:
+            token = self._token(name, service, cfg)
+            external = isinstance(service, ExternalService)
+            # 外部离线不能拖住内置服务启动，此后手动检查按用户配置的完整超时执行。
+            timeout = min(2, service.timeout) if external and startup else service.timeout
+            tools = await discover(service.url, headers=self._headers(token), timeout=timeout)
+            if external and len(tools) > 256:
+                return Discovery("unavailable", error="protocol")
+            found = {}
+            for tool in tools:
+                alias = name + "__" + tool.name
+                if not re.fullmatch(TOOL_NAME, tool.name) or alias in found:
+                    return Discovery("unavailable", error="protocol")
+                if external and self._echoes_secret(tool, token):
+                    return Discovery("unavailable", error="credential")
+                found[alias] = tool
+            return Discovery("online", found)
+        except Exception as exc:  # noqa: BLE001 单个服务发现失败不影响其他服务
+            return Discovery("unavailable", error=_safe_error(exc))
+async def session(url, *, headers=None, timeout=30):
+    async with asyncio.timeout(timeout):
+        async with httpx.AsyncClient(headers=headers, timeout=timeout, trust_env=False, follow_redirects=False) as http:
+            async with streamable_http_client(url, http_client=http) as (read, write, _):
+                async with ClientSession(read, write, read_timeout_seconds=timedelta(seconds=timeout)) as client:
+                    await client.initialize()
+                    yield client
+二、反事实实验。另起纯 M28 进程，不执行或导入 M29 同步模块，保持原用例原断言不变，先常规，再在MCP客户端已进入原2秒超时上下文后对 startup 外部请求额外注入 2.15 秒等待，最后移除延迟。观察者仅列状态和耗时，输出 var/checks/M29_独立归因_v1.json
+[{"注入延迟秒":0,"导入同步模块":false,"启动探测秒":1.922,"服务状态":"online","错误归类":null,"成功":true,"复现359":false,"结束时导入同步模块":false},{"注入延迟秒":2.15,"导入同步模块":false,"启动探测秒":2.0,"服务状态":"unavailable","错误归类":"timeout","成功":false,"复现359":true,"结束时导入同步模块":false},{"注入延迟秒":0,"导入同步模块":false,"启动探测秒":0.562,"服务状态":"online","错误归类":null,"成功":true,"复现359":false,"结束时导入同步模块":false}]
+这说明同一故障可在没有 M29 的情况下由原短超时机制单独触发。未注入延迟的一次探测已达1.922秒。首次失败时没有保存首轮实际网络延迟，不能声称已经量到首次超时的秒数。原机制规定外部超时不阻塞内置启动，未修改旧测试、放宽超时或更改生产网关。实验代码为
+import asyncio, io, json, sys,time,unittest
+from contextlib import asynccontextmanager
+from unittest.mock import patch
+from tests.test_m28_gateway import RealMcpTests
+from riskapp import gateway, gateway_client
+orig_session=gateway_client.session
+orig_scan=gateway.Directory._scan
+data=[]
+@asynccontextmanager
+async def delayed(*args,**kw):
+ async with orig_session(*args,**kw) as client:
+  if kw.get('timeout')==2:
+   await asyncio.sleep(2.15)
+  yield client
+async def observed(self,name,service,cfg,startup=False):
+ start=time.monotonic()
+ result=await orig_scan(self,name,service,cfg,startup)
+ if startup and name=='ext_docs':
+  current.update(启动探测秒=round(time.monotonic()-start,3),服务状态=result.status,错误归类=getattr(result,'error',None))
+ return result
+for delay in (False,True,False):
+ current={"注入延迟秒":2.15 if delay else 0,"导入同步模块":"riskapp.market_sync" in sys.modules}
+ out=io.StringIO()
+ with patch.object(gateway_client,'session',delayed if delay else orig_session),patch.object(gateway.Directory,'_scan',observed):
+  r=unittest.TextTestRunner(stream=out).run(RealMcpTests('test_edit_rebind_and_anonymous_service'))
+ current.update(成功=r.wasSuccessful(),复现359=('line 359,' in out.getvalue() and "'ext_docs__lookup' not found" in out.getvalue()),结束时导入同步模块="riskapp.market_sync" in sys.modules)
+ print(current,flush=True)
+ data.append(current)
+assert [d['成功'] for d in data]==[True,False,True] and data[1]['复现359']
+
+三、按要求交叉顺序连续五轮，当前同一版本。每轮 M29 与 M28 都在同一 Python 进程，下一轮重新启动。python -B -m unittest tests.test_m29_source tests.test_m29_dates tests.test_m29_sync tests.test_m28_gateway -v。每轮 24+5 测试，无跳过。var/checks/M29_交叉顺序第1至5轮_v1.txt
+[[1,"Ran 29 tests in 21.302s\n\nOK"],[2,"Ran 29 tests in 21.656s\n\nOK"],[3,"Ran 29 tests in 17.629s\n\nOK"],[4,"Ran 29 tests in 39.084s\n\nOK"],[5,"Ran 29 tests in 14.901s\n\nOK"]]
+专项另外实测记录 var/checks/M29_任务回收_v1.json。在 MarketSync.start 包装器中仅记录真实 task，运行24项专项后检查 done()、事件循环、线程和超时。
+{"测试总数":24,"通过":true,"同步任务数":10,"全部任务完成":true,"循环已关闭":true,"进程超时恢复":true,"同步设置恢复":true,"运行前未设置":true,"遗留线程数":0}
+应用 lifespan 在 finally await app.state.market_sync.stop()。专项最小 FastAPI 夹具没有业务 lifespan，各自用 enterContext(TestClient) 在退出前达到终态，退出时关闭事件循环，写锁由文件上下文释放。AKShare 超时 finally 还原，扩展日历缓存测试结束 cache_clear；临时目录的行情缓存和日历按路径及版本区别，网关不读取这些缓存。此处实测全部后台任务及线程已退出。另独立运行 M28 网关5/5通过。
+四、全量原命令复跑 var/checks/M29_单元测试_v2.txt 摘录
+test_edit_rebind_and_anonymous_service (test_m28_gateway.RealMcpTests.test_edit_rebind_and_anonymous_service)
+实测改名、凭据重绑、免认证切换和移除，外部端仅接收独立协议参数。 ... WARNING:mcp.server.lowlevel.server:Tool 'ext_docs__history' not listed, no validation will be performed
+WARNING:mcp.server.lowlevel.server:Tool 'ext_docs__history' not listed, no validation will be performed
+WARNING:mcp.server.lowlevel.server:Tool 'ext_docs__lookup' not listed, no validation will be performed
+WARNING:mcp.server.lowlevel.server:Tool 'ext_docs__history' not listed, no validation will be performed
+WARNING:mcp.server.lowlevel.server:Tool 'ext_docs__history' not listed, no validation will be performed
+WARNING:mcp.server.lowlevel.server:Tool 'ext_docs__lookup' not listed, no validation will be performed
+ok
+test_error_codes_rollback_and_credential_scope (test_m28_gateway.RealMcpTests.test_error_codes_rollback_and_credential_scope) ... ok
+tions_and_startup_failure) ... ok
+
+----------------------------------------------------------------------
+Ran 463 tests in 333.227s
+
+OK
+
+原研究、行情索引、标的价格、任务、报告、配置等8个前后核验项均一致。额外采纳建议，强化 tools.check_m29_replay 的隔离网关复演。核验 JSON 和冻结快照的 portfolio=P02，Markdown 也含 P02；selected_refs 与 study_days 实际读回同为 1188 日，不含任何增量；联合检索日期、指标、等级和方向精确命中。证据 var/checks/M29_隔离复演_v2.json：
+{"条件":"临时目录与端口下的真实网关和四项服务。行情重放真实快照，规划和解读为离线受控响应。","发布":{"state":"updated","latest":"2026-12-17","completed":13,"total":13,"added":13,"message":"市场数据已更新。","retry_after":0},"新增案例日期":["2026-12-17","2026-12-16","2026-12-15"],"旧报告双格式复取一致":true,"任务":[{"日期":"2026-11-30","快照":"mkt-real-20261130-eba35abb53a21b72bcf0743d97b58e838523c053835d28b951449d10aa98ad0d","模拟持仓":"P02","历史长度":650,"等级":2,"预览与报告一致":true,"双格式与记录一致":true,"工具":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"案例":"matched"},{"日期":"2026-12-01","快照":"mkt-real-20261201-cf2cd52c4ce60553f747fe8003c54b32af3f3328543be479d2d74d1edf4bdb43","模拟持仓":"P02","历史长度":650,"等级":0,"预览与报告一致":true,"双格式与记录一致":true,"工具":["market__get_iv_surface","risk__assess_market","report__save_report"],"案例":"no_alert"},{"日期":"2026-12-17","快照":"mkt-real-20261217-d7844f0e67d5403c5c2e3ce26d797e01390b35cc35d88845782ff0088ad89958","模拟持仓":"P02","历史长度":650,"等级":2,"预览与报告一致":true,"双格式与记录一致":true,"工具":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"案例":"matched"}],"原研究样本数":1188,"原研究截止日期":"2026-11-30","联合筛选":{"level":2,"indicator":"concentration","direction":"high","start":"2026-12-17","end":"2026-12-17"},"符合条数":1}
+其他说明：_COOLDOWN=30 秒。close_prices 内 market._number 已用 math.isfinite 判断；无依据增加 Greeks 缺失比例门槛会改变既定口径，暂不采用。启动后文件同步遵守不改历史快照，误删文件不在自动修复范围。当前 Windows 未出现替换争用，现有失败保留旧目录、可重试，未扩展。当前系验收补证，不要求新功能。

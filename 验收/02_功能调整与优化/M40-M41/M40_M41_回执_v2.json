@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "456912fa-c733-4c63-99d5-69e00bec9040",
+  "status": "SUCCESS",
+  "response": "### 审查结论\n- **M40：通过**｜**M41：通过**｜**总体结论：通过**（无阻断项）\n\n### 一、基线变更与已通过项回退核对\n本次 96 文件清单 `M40_M41_自测快照_v2.json`（摘要 `df133e67...`）较 v1 仅改 `analysis_loop.py` 与 `executor.py`；`M40_M41_全量_v3.txt` 通过全部 574 项测试（含 39 项专项）。\n- **M40-1、M40-2（无回退）**：单次规划拆解目标与非法步骤顺序拦截逻辑不变；受控 7 样本及在线联调（含 S06 跳过案例仅 3 工具）主流程顺序与原五项/归档均一致。\n- **M41-2、M41-3（无回退）**：相关实现未变动。TestClient 复核 6 正式+3 问答目录、主责（`surface`/`portfolio`）且未暴露原文；`diagnostics.py` 严锁上一真实日，在线 S06 仅算 Gamma 未读真实行情，专项测试全过。\n\n### 二、本批整改与补证逐项判定\n1. **M40-3、M40-4 整改：通过**\n   - `_scope` 按子句局部处理否定与无关主题（Vega/盈亏/历史案例），“不要额外补算”仅置 `no_extra` 保留独立点名，阻断无关优先词触发候选；`executor.py` `choose` 校验文本并记失败状态，`supplement` 兜底普通异常保归档且放行 `CancelledError`。\n   - 实测：跨句保留、限额外补算及异常兜底单测通过（不泄 `private-location`）；离线 7 样本及在线 5 组（`priority` 3 次调模型选 Gamma、`both` 2 次双点名、`grade`/`empty` 2 次无补充、`S06` 2 次仅 Gamma 94.34%/82.64%）闭环一致。\n2. **M40-5 补证：通过**\n   - `M41_边界复核_v1.json` 实测 `/api/desk/preview` 返回 200，0 模型、0 MCP、未建任务；解释问答 1 次模型 0 MCP；历史统计问答 2 次模型 1 次 MCP（`case__history_stats` 命中 7 天/4 次）；正式分析函数计数全 0，任务与原报告未改写。\n3. **M41-1 补证：通过**\n   - 6+3 技能清单及摘要完整，仅 4 正式+2 问答工具无新增权限。\n   - `web_tasks.py`/`qa_api.py` 会话期绑定并在结束时释放实载规则；`capture_rules` 仅截 05–07 节；`rule_owners` 统一接入直接取证（`report_qa.py`）、批量补读（`qa_retrieval.py`）、问答计算（`qa_analysis.py`），双指标去重且 `alert_level` 归 `comprehensive`，问答实测同版且仅含 05–07 节。\n   - 真实 HTTP 网关实测问答调 4 项正式工具全返 `denied`（审计隐去名称），历史报告只读。\n4. **M41-4 补证：通过**\n   - `M41_状态复验_v3/结果.json` 经真实网页与四服务实测三态：`failed`（12/18 注入曲率异常，标“未完成/失败”，Gamma 59.57%/46.94% 及单次归档不受阻断）、`unavailable`（12/21 真缺项，标“依据不足/跳过”，Gamma 64.94%/52.98%）、`ok`（12/18 双完成）。\n   - 三态四处同源、接口全 200、原报告未变；Edge 1366/390 双视口逐字一致、各容器宽度相等无溢出、无脚本错。\n\n### 三、阻断项与可选关注项\n- **阻断项**：无。\n- **可选（非阻断留痕，不扩大范围）**：\n  1. 六次在线联调（含 `both_v4`）持仓段均触原校验回落本地，印证防幻觉底线与补充事实独立性未退化，文字质量留待后续专项。\n  2. 证据缺口说明：在线 `gemini-4-neon` 未获 `medium` 档位证明；M41-4 18 张截图仅据数值与测试方转录核验（未检视原图）；边界实测未单列 `risk__scenario_compare` 调用计数（以代码与单测佐证）。均不构成阻断。\n",
+  "usage": {
+    "input_tokens": 34022,
+    "output_tokens": 12178,
+    "thinking_tokens": 10996,
+    "cache_read_tokens": 0,
+    "total_tokens": 46200
+  },
+  "duration_seconds": 93.4772393,
+  "num_turns": 1,
+  "input_sha256": "47399a37fe9409435ab2bc4c9c98f471031f2ecb4bb68380ace03a8164f0bf75",
+  "received_at": "2026-12-22T05:10:55.437579+00:00"
+}

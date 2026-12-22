@@ -1,0 +1,188 @@
+{
+  "case": "A",
+  "date": "2024-11-01",
+  "portfolio": "P01",
+  "model": "gemini-4-neon",
+  "reasoning_effort": "medium",
+  "version": "1.4.1",
+  "report_sha256": "b02b6b87d508efeb17a0fd8c86361da20881a9e75b43f2bfb1d74938244d0282",
+  "questions_sha256": "f5a8339089c6d2b114b20a76fc5eeef8a9a1caed7eac804627556594801c7b8e",
+  "started": "2026-12-17T08:54:22.810458+00:00",
+  "rows": [
+    {
+      "id": "A1",
+      "question": "今天的市场风险主要来自哪里？为什么是这个预警等级？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 20398,
+      "segments": [
+        "A",
+        "A",
+        "IV",
+        "IV"
+      ],
+      "http": 200,
+      "answer": "今天市场风险主要来自 IV 历史偏离幅度，综合预警由此定为 2 级。\n\n综合等级取 5 项有效指标中的最高等级，本次由该项主导。其历史分位为 96%，达到 95% 的 2 级门槛但未触及 99% 的 3 级门槛，故定为 2 级。\n\n异常集中在 60 天期 25Δ 认购，节点 IV 达 33.01%，明显高于 13.43% 的历史中位数，偏离为 +8.20 个稳健标准差。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 20531,
+      "usage": {
+        "input_tokens": 2573,
+        "output_tokens": 263,
+        "reasoning_tokens": null,
+        "total_tokens": 4815,
+        "latency_ms": 20398,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "A2",
+      "question": "这个指标的历史分位是怎么算出来的？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 25455,
+      "segments": [
+        "IV",
+        "IV",
+        "IV",
+        "IV"
+      ],
+      "http": 200,
+      "answer": "IV 历史偏离幅度的 96% 历史分位，是按绝对偏离幅度在此前观察窗口内的排名占比算出的。\n\n计算时以此前 500 个交易日为观察窗口，有效样本 500 个作为分母，绝对偏离严格小于本次 +8.20 个稳健标准差的 480 个样本作为分子。\n\n480 ÷ 500 = 96%。\n\n这里的观察窗口和有效样本，不同于计算该节点自身偏离所用的 60 个交易日常态窗口和 56 个历史有效观测数。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 25562,
+      "usage": {
+        "input_tokens": 2752,
+        "output_tokens": 251,
+        "reasoning_tokens": null,
+        "total_tokens": 5798,
+        "latency_ms": 25455,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "A3",
+      "question": "我认为这次二级预警主要是 RR25 偏斜变化触发的，你觉得呢？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 29798,
+      "segments": [
+        "A",
+        "A",
+        "IV",
+        "RR"
+      ],
+      "http": 200,
+      "answer": "不是，这次 2 级预警由 IV 历史偏离幅度触发，并非 RR25 偏斜变化。\n\n综合预警按 5 项有效指标的最高等级定级，并保留并列项。其中 60 天期 25Δ 认购 IV 高于常态，偏离达 +8.20 个稳健标准差，历史分位为 96%，越过 95% 的 2 级门槛且低于 99% 的 3 级门槛，定为 2 级。\n\n而 30 天期 RR25 日变幅度的历史分位为 92.44%，仅过 90% 的 1 级门槛、未达 95% 的 2 级门槛，只定为 1 级。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 29844,
+      "usage": {
+        "input_tokens": 2938,
+        "output_tokens": 303,
+        "reasoning_tokens": null,
+        "total_tokens": 6359,
+        "latency_ms": 29798,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "A4",
+      "question": "IV 历史偏离和 RR25 偏斜变化有什么区别？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 24505,
+      "segments": [
+        "说明",
+        "说明",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "IV 历史偏离衡量单个节点相对自身历史常态偏了多远，RR25 偏斜变化衡量认购与认沽两翼相对定价的单日变动。\n\n比较对象不同：前者拿同一节点的当前 IV 与自身历史中枢对比，取全曲面偏离最大的合格节点；后者拿同期限对称虚值认购与认沽的 IV 差值对比，看哪一翼相对走强。\n\n时间基准也不同：前者对照此前一段历史常态窗口，看的是相对中枢的水平高低；后者对照相邻两个交易日，按单日变动的绝对幅度评估变化大小。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 24578,
+      "usage": {
+        "input_tokens": 2543,
+        "output_tokens": 218,
+        "reasoning_tokens": null,
+        "total_tokens": 4985,
+        "latency_ms": 24505,
+        "qa": {
+          "items": 3,
+          "kept": 3,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "A5",
+      "question": "这次市场风险对我的持仓有什么实际影响？哪部分持仓最值得关注？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 47545,
+      "segments": [
+        "P",
+        "M2",
+        "M2",
+        "L3",
+        "L4",
+        "M3",
+        "L5",
+        "L6",
+        "M1",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "单看 IV 影响且因 Vega 冲击单位未核准，目前无法估算全仓实际人民币损益，其中 12 月持仓承压，最值得关注。\n\n12 月持仓占全仓绝对 Vega 的 46.59%，其中 12 月认沽 10007154 为空头，当日 IV 上升 1.5 个百分点，12 月认购 10008055 同为空头，当日 IV 上升 0.9 个百分点，同样承压。\n\n其余部分中，2025 年 3 月持仓占比 47.14% 且整体受益，多头认沽 10007858 的 IV 上升 0.4 个百分点，多头认购 10007993 上升 0.3 个百分点；11 月持仓仅占 6.27%，内部表现分化。\n\n尽管模拟持仓未与预警位置直接重合，但承压一侧敞口规模大且合约自身 IV 升幅更明显，因此比其余部位更需要留意。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 47578,
+      "usage": {
+        "input_tokens": 3515,
+        "output_tokens": 482,
+        "reasoning_tokens": null,
+        "total_tokens": 9994,
+        "latency_ms": 47545,
+        "qa": {
+          "items": 10,
+          "kept": 10,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    }
+  ],
+  "resume_of": "问答实测_20241101_v9.json",
+  "reused": 3,
+  "checks": {
+    "history_read_only": true,
+    "original_qa_unchanged": true,
+    "original_task_unchanged": true,
+    "files_equal": true,
+    "answers_equal": true
+  },
+  "finished": "2026-12-17T08:55:35.201110+00:00"
+}

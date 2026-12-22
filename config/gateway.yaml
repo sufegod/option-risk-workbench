@@ -1,10 +1,12 @@
 services:
   market: {url: "http://127.0.0.1:8771/mcp", timeout: 10}
   risk: {url: "http://127.0.0.1:8772/mcp", timeout: 30}
-  case: {url: "http://127.0.0.1:8773/mcp", timeout: 10}
+  case: {url: "http://127.0.0.1:8773/mcp", timeout: 20}
   report: {url: "http://127.0.0.1:8774/mcp", timeout: 15}
 allowlist:
   - market__get_iv_surface
   - risk__assess_market
   - case__search_cases
   - report__save_report
+  - case__history_stats
+  - risk__scenario_compare

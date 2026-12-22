@@ -1,0 +1,343 @@
+M36 · 报告问答执行记录，0.19.0。请 Gemini 4 Neon XHigh 仅依据下列脱敏证据，对上一轮问题逐项复审并给出总裁决“通过／须整改／待补证”。请只以本轮需求为基准，明确哪些阻断项解决并引用证据，若仍有阻断请给复现路径，改进建议另列，中文450字以内。上线前验收，正式重启与只读核对在确认后进行。
+E0 需求为各问答轮次折叠呈现独立概览、技能、执行清单和调用时间线，与正式风险分析视觉一致。用已保存的轮内索引关联模型和核算，阶段开始、实际耗时分开。历史不补时间，不增加任何业务调用，保留原记录、权限及双向定位。反馈修订仅改 records.js、report_qa.js 和 2 个隔离浏览器验证脚本，后端、路由、计算规则、模型、任务与数据存储均同首轮。首轮原文如下。
+裁决：须整改
+
+已核实（E1–E5）：public_steps 严格验索引，等毫秒、超时及无关联旧记录均不猜时间（E2、E3 第7–10轮），27轮历史库未改写（E1），基础错配与历史误导控制良好。
+
+一、阻断项（须整改）
+1. 实时更新吞变更（E5 draw）：首判放行 pending 同引用刷新，下句却将 entry.row 与 row 序列化比对，同引用恒真直接跳过，吞掉就地进度更新。整改：渲染时缓存快照串，改为比对快照串。
+2. 回看隔离串态（E4、E5 draw）：E4 存在跨报告同请求号，但 draw 仅按 request_id 复用 DOM，未绑定任务与只读态；直切同号报告会残留展开态、模型详情或旧答复，缺号还会反复重建。整改：绑定任务与只读键，切换先清 turns 并兜底空请求号。
+
+二、阻断项（须补证）
+E3 截网直调，缺中断态界面、真实轮询及同号跨报告直切（含已展开详情/答复）用例；E5 缺轮询、切换与状态映射源码；全量回归未结。补证：补齐上述用例与源码核验，确认全量回归通过。
+
+三、可选改进
+1. 终态错配（E5）：后端仅按 detail 写“本轮未完成/答复完成”，易与 outcome 及标红错配，进行中清单也漏滤“答复完成”。建议按 outcome 统一判定，清单改判“完成”结尾。
+2. 抽检27轮历史脱敏样本做只读渲染验证。
+
+E1 测试结果。文件摘要 d9f7c9431980fe29fbf197236bfdea6bf3ffc790b21fa26092f7feb2b8719ba1，见 var/checks/M36_自测快照_v2.json。逐项核对两次界面脚本记录的哈希与本版一致。.venv/Scripts/python.exe -B -m unittest -v tests.test_m36_qa_timeline tests.test_m33_qa_records tests.test_qa_analysis，34项 OK。M36_专项_v2.json 的 Ruff、全部9份JS语法和依赖锁检查通过。全量 'python -B -m unittest discover -s tests -v' 首轮505中504项通过，M28外部服务重启后目录未列出测试别名，单独一次同样失败、再复测按原配置M28五项全部通过。未更改网关配置、超时、测试断言。第二轮全量 M36_单元测试_v2.txt 末行：
+----------------------------------------------------------------------
+Ran 505 tests in 370.748s
+
+OK
+E2 修复确认。原代码切换任务会通过 note 清空轮次，但同号直接复演证据不足。现将复用限制在相同任务、查看模式、问答会话权限、请求号，先清理上次轮询，过期响应比对当前上下文与请求标记。无编号按本位置快照复用，内容变化即重建并禁用跳转。快照按实际绘制时的值比较，原对象更新不再吞变更。运行中清单排除完成/未完成，终点依有效 outcome 着色。跨任务保持报告与会话不变。以下是本机 Edge 无头真实网页静态文件呈现的文字、状态与计时。全部HTTP在内存拦截，无键鼠模拟、无真实模型访问。
+tools/check_m36_ui.py，var/checks/m36-ui-v7/界面.json。临时数据库真实问答接口，本地计算或受控网关取消，模型为离线返回；另复现截图用量。可写会话用内存凭据 DOM requestSubmit 触发表单，截住 ask 后页面自主两次轮询，返回最终结果后再观察900ms未继续轮询。结果摘录：
+错误 []
+历史统计 第 1 轮
+这类预警在历史上出现过多少次？
+历史统计
+已答复
+总耗时 23 秒
+模型调用 2 次
+MCP 请求 1 次
+Tokens 5,443
+提问时间（北京时间） 2026/12/15 12:05:06
+报告问答 Skill · v1.5.0
+历史统计分析 Skill · v1.1.0
+查看对应问答
+执行清单
+1. 确认计算范围
+核对本轮提问与原报告中的分析条件
+2. 核算历史数据
+case__history_stats
+3. 解读核算结果
+结合本轮核算结果生成答复
+调用时间线
+累计耗时
++0 ms
+核对报告与快照
++63 ms
+模型规划
+校验通过
+gemini-4-neon · 5.913 秒 · Tokens 1,415
++6.094 秒
+MCP 调用 · 历史统计
+成功
+耗时 4.109 秒 · 结束于 +10.203 秒
++10.203 秒
+模型解读
+校验通过
+gemini-4-neon · 12.678 秒 · Tokens 4,028
++23 秒
+答复完成
+同一对象原地追加进度及终态 {"start": "+0 ms\n核对报告与快照\n进行中", "progress": "+6.094 秒\n正在核算历史统计\n进行中", "finish": "+23 秒\n答复完成", "state": "已答复", "models": 2, "firstKept": true, "sameEntry": true}
+缺失请求编号 {"request": "", "sameEntry": true, "disabled": true, "hidden": true, "firstKept": true}
+历史统计中断 {"步骤": [{"label": "核对报告与快照", "ms": 0}, {"label": "原模型确认计算范围", "ms": 0, "call_index": 0}, {"label": "正在核算历史统计", "ms": 0, "event_index": 0}, {"label": "本轮未完成", "ms": 0}], "界面": "第 11 轮\n过去一年 RR25 和期限结构同时预警有几天？\n历史统计\n已中断\n总耗时 0 ms\n模型调用 1 次\nMCP 请求 1 次\nTokens 17\n提问时间（北京时间） 2026/12/22 10:13:10\n报告问答 Skill · v1.5.0\n历史统计分析 Skill · v1.1.0\n查看对应问答\n\n本轮问答中断，请稍后重试。\n\n执行清单\n1. 确认计算范围\n核对本轮提问与原报告中的分析条件\n2. 核算历史数据\ncase__history_stats\n调用时间线\n累计耗时\n+0 ms\n核对报告与快照\n+0 ms\n模型规划\n校验通过\noffline-v1 · 7 ms · Tokens 17\n+0 ms\nMCP 调用 · 历史统计\n已中断\n耗时 0 ms\n+0 ms\n已中断"}
+进行中进程丢失 第 12 轮
+进程丢失示例
+类型未记录
+已中断
+总耗时 未记录
+模型调用 未记录
+MCP 请求 未记录
+Tokens 未记录
+提问时间（北京时间） 2026/12/22 10:13:11
+Skill 未记录
+查看对应问答
+
+本轮结果未保存，无法恢复。
+
+执行清单
+
+该轮未记录执行清单。
+
+调用时间线
+累计耗时
+
+该轮未记录时间线。
+等待答复时的历史统计已完成 +10.203 秒
+历史统计已完成
+等待答复时的历史统计未完成 +10.203 秒
+历史统计未完成
+局部失败 第 2 轮
+核算持仓并比较不同情景。
+问答计算
+部分完成
+总耗时 6.095 秒
+模型调用 1 次
+MCP 请求 1 次
+Tokens 1,415
+提问时间（北京时间） 2026/12/15 12:05:06
+报告问答 Skill · v1.5.0
+情景推演 Skill · v1.0.0
+查看对应问答
+执行清单
+1. 确认计算范围
+核对本轮提问与原报告中的分析条件
+2. 补算持仓指标
+本地持仓补算
+3. 对比情景与持仓影响
+risk__scenario_compare
+调用时间线
+累计耗时
++0 ms
+核对报告与快照
++63 ms
+模型规划
+校验通过
+gemini-4-neon · 5.913 秒 · Tokens 1,415
++6.094 秒
+本地持仓补算
+成功
+耗时 0 ms · 结束于 +6.094 秒
++6.094 秒
+MCP 调用 · 情景试算
+已拒绝
+耗时 0 ms · 结束于 +6.094 秒
++6.095 秒
+部分完成
+可写会话真实定时器 {"内存拦截提问次数": 1, "进度请求时间ms": [422, 1188], "轮次": "规划→核算→答复完成，完成后停止轮询"}
+历史统计布局 {"1366": {"overflow": 0, "left": 595, "right": 595, "stacked": false}, "768": {"overflow": 0, "left": 338.640625, "right": 338.640625, "stacked": false}, "390": {"overflow": 0, "left": 336, "right": 336, "stacked": true}, "320": {"overflow": 0, "left": 266, "right": 266, "stacked": true}}
+刷新结果 进行中更新至答复完成，保留本轮展开和首轮模型详情、只读问答的展开状态。
+tools/check_m33_ui.py，var/checks/m33-ui-v13/界面.json。两份报告故意复用相同请求号。只读历史记录轮询使用页面原1.8秒定时器和受控分次GET。断言结果及关键测试代码：
+错误 []
+同号任务直切 从已展开模型及只读答复的历史记录切回同号当前任务，旧节点已移除，本轮与模型均收起，无旧答复。
+只读记录自动轮询 {"GET次数": 3, "请求间隔ms": [1813, 1812], "状态": "等待→+127 ms→采用程序结果，轮次保持展开"}
+迟到响应 切换至无报告任务，迟到的历史问答没有覆盖当前记录
+跨报告同请求号 对应问答 · 只读
+
+历史问答正文，仅展示可核实的结果。
+显式历史回放 原会话结束，回放报告中的问答只读且可定位
+清空后刷新 问答抽屉与执行记录同时清空，正式记录与报告保留
+进度与未保存 历史列表不受当前轮次的进度刷新影响，返回当前后显示累计耗时和未保存标识
+        # 同号任务直接切换。旧任务同时打开只读正文与模型详情，新任务必须独立初始化。
+        current.first.locator(".record-call").first.evaluate("e => e.open=true")
+        previous = current.first.element_handle()
+        evaluate("id => taskRecords.inspect(id)", CURRENT)
+        expect(current).to_have_count(3)
+        formal("当前", CURRENT)
+        assert not previous.evaluate("e => e.isConnected")
+        assert not current.first.evaluate("e => e.open || e.querySelector('.record-call[open]') !== null")
+        expect(current.first.locator(".record-answer")).to_be_hidden()
+        expect(current.first).not_to_contain_text("历史问答正文")
+        current.first.evaluate("e => {e.open=true; e.querySelector('.record-call').open=true;}")
+        facts["同号任务直切"] = "从已展开模型及只读答复的历史记录切回同号当前任务，旧节点已移除，本轮与模型均收起，无旧答复。"
+
+        # 只读任务不走抽屉的会话进度接口。让页面按真实定时器轮询，只替换三次 HTTP 响应。
+        waiting = {"question": "只读进度", "request_id": SHARED, "status": "pending"}
+        polling.extend([[waiting], [dict(waiting, steps=[{"label": "正在核算持仓补算", "ms": 127}])], rounds[OTHER]])
+        evaluate("id => taskRecords.inspect(id)", OTHER)
+        expect(current).to_have_count(1)
+        expect(current.first).to_contain_text("只读进度")
+        assert not current.first.evaluate("e => e.open || e.querySelector('.record-call[open]') !== null")
+        current.first.evaluate("e => e.open=true")
+        expect(current.first).to_contain_text("+127 ms")
+        expect(current.first).to_contain_text("采用程序结果")
+        assert len(poll_times) == 3 and not polling and current.first.evaluate("e => e.open")
+        intervals = [round(1000 * (b - a)) for a, b in pairwise(poll_times)]
+        assert min(intervals) >= 1700, intervals
+        facts["只读记录自动轮询"] = {"GET次数": 3, "请求间隔ms": intervals, "状态": "等待→+127 ms→采用程序结果，轮次保持展开"}
+        formal("历史", OTHER)
+        assert not any("POST" in req for req in requests)
+
+E3 单独脱敏只读复核全部27轮。var/checks/M36_旧轮次核对_v2.json
+{"来源": "本机问答库 mode=ro，仅取用量、状态、耗时。替换问题和轮次编号，排除引文、答案、明细、时间和原任务号。在内存中合并为一组测试，HTTP 隔离。", "通过轮数": 27, "无时间线": 14, "里程碑节点数": 64, "未关联明细数量": 29, "模型调用未记录": 14, "人为补齐时间": 0, "整体最大溢出像素": {"1366": 0, "768": 0, "390": 0, "320": 0}, "浏览器错误": [], "文件": {"records.js": "b7da34e66bec2c57965252e663614ab03c81a013bf6742255daa44cff6424452", "records.css": "6aaaa086ad9717bbdc02f1f6a11922b823c468a731559e043173fde5a7f0cfde", "qa_records.py": "08eacf1b8fdc4220bff6f0b4a1c0d1033c3d5c069a3f15b526ee3cbd94d6db9f"}}
+E4 终版源代码摘录，未附图片，证据为上述浏览器测量与转录。switchView 内的 note 调用 turns.replaceChildren(line)，旧上下文回调有 ctx !== view 判断。hasSession 只判断是否为相应报告及有会话，不回传秘密。
+  const outcomes = {
+    answered:"已答复", rule:"已拒绝", clarification:"需澄清", partial:"部分完成", fallback:"采用程序结果",
+    mixed:"部分表述已替换", failed:"失败", interrupted:"已中断", pending:"进行中"
+  };
+  const results = {
+    ok:"成功", incomplete:"结果不完整", denied:"已拒绝", unavailable:"服务不可用", auth:"鉴权失败",
+    timeout:"超时", invalid:"校验失败", busy:"服务繁忙", failed:"失败", audit:"审计失败", interrupted:"已中断"
+  };
+
+  function status(row) {
+    const outcome = row.execution?.outcome;
+    const label = outcomes[outcome] || {pending:"进行中", failed:"失败", answered:"已答复"}[row.status];
+    const tag = node("span", [label, row.status === "unsaved" && "未保存"].filter(Boolean).join(" · ") || missing, "tag");
+    if (row.status === "pending") tag.dataset.status = "running";
+    else if (row.status === "failed" || ["failed","interrupted"].includes(outcome)) tag.dataset.status = "failed";
+    else if (row.status === "unsaved" || ["fallback","mixed","partial","clarification"].includes(outcome))
+      tag.dataset.status = "partial";
+    else if (outcome === "rule" || !label) tag.dataset.status = "neutral";
+    return tag;
+  }
+
+
+        const terminal = ["答复完成", "本轮未完成"].includes(step.label);
+        const active = row.status === "pending" && i === steps.length - 1 && !step.label.endsWith("完成");
+        const outcome = row.execution?.outcome;
+        const knownOutcome = terminal && outcomes[outcome];
+        const title = knownOutcome ? (outcome === "answered" ? "答复完成" : outcomes[outcome]) : step.label;
+        const bad = knownOutcome ? ["partial","failed","interrupted"].includes(outcome) : step.label.endsWith("未完成");
+        item.append(eventHead(ms, title, active ? "进行中" : "", bad));
+        if (bad) item.className = "event-bad";
+
+  function draw(ctx) {
+    const rows = ctx.rows;
+    if (!rows) return;
+    count.hidden = false;
+    count.textContent = rows.length + " 轮";
+    overview();
+    if (!rows.length) {
+      turns.replaceChildren(node("p", "暂无问答记录。", "empty"));
+      return;
+    }
+    // 只在同一任务、同一种会话权限下复用展开状态。历史编号可能与其他任务相同。
+    const scope = JSON.stringify([ctx.id, ctx.history, window.reportQA.hasSession(ctx.id)]);
+    for (const [i, row] of rows.entries()) {
+      let entry = turns.children[i];
+      const requestId = row.request_id || "";
+      const snapshot = JSON.stringify(row);
+      if (entry?.recordScope !== scope || entry.dataset.request !== requestId ||
+          (!requestId && snapshot !== entry.snapshot)) {
+        while (turns.children.length > i) turns.lastElementChild.remove();
+        entry = node("details", "", "record-round");
+        entry.recordScope = scope;
+        entry.dataset.request = requestId;
+        entry.append(node("summary"));
+        turns.append(entry);
+      }
+      // 用上次实际渲染时的值比对，兼容原对象追加进度和轮询返回整份新数组。
+      if (entry.snapshot === snapshot) continue;
+      entry.snapshot = snapshot;
+      const expanded = new Set([...entry.querySelectorAll(".record-call[open]")].map(el => el.dataset.call));
+      const showingAnswer = entry.querySelector(".record-answer")?.hidden === false;
+      entry.row = row;
+      entry.firstElementChild.replaceChildren(...summary(row, i));
+      entry.children[1]?.remove();
+      entry.append(details(row));
+      for (const fold of entry.querySelectorAll(".record-call")) fold.open = expanded.has(fold.dataset.call);
+      if (showingAnswer) showReadOnly(entry);
+    }
+    while (turns.children.length > rows.length) turns.lastElementChild.remove();
+    if (ctx.target) {
+      const entry = findRound(ctx.target);
+      ctx.target = null;
+      if (entry) {
+        entry.open = true;
+        entry.firstElementChild.focus({preventScroll:true});
+        entry.scrollIntoView({block:"start"});
+      }
+    }
+  }
+
+
+  async function readRounds(ctx) {
+    if (ctx !== view || ctx.loading || !opened() || !$("record-qa").open || !hasReport(ctx.task)) return;
+    // 同一报告的抽屉负责跟踪正在发送的问题。此时只读接口可能还没有本轮，或尚未收到实时进度。
+    if (live?.id === ctx.id && live.rows === ctx.rows && window.reportQA.hasSession(ctx.id)) return;
+    clearTimeout(ctx.poll);
+    if (window.linkState?.offline) {
+      if (!ctx.rows) note("等待恢复连接。");
+      return;
+    }
+    const key = ctx.loading = {};
+    if (!ctx.rows) note("正在读取问答记录…");
+    try {
+      const data = await window.reportQA.read(ctx.id);
+      if (ctx !== view || ctx.loading !== key) return;
+      ctx.rows = data.rows;
+      draw(ctx);
+      if (data.busy) ctx.poll = setTimeout(() => readRounds(ctx), 1800);
+    } catch {
+      if (ctx === view && ctx.loading === key && !ctx.rows)
+        note(window.linkState?.offline ? "等待恢复连接。" : "暂时无法读取问答记录。", () => readRounds(ctx));
+    } finally {
+      if (ctx.loading === key) ctx.loading = null;
+    }
+  }
+
+  function sync(task) {
+    if (view.history || task.trace_id !== view.id) return;
+    view.task = task;
+    overview();
+    if (hasReport(task) && !view.rows) readRounds(view);
+    else if (!hasReport(task)) note("生成正式报告后，可在这里查看每轮问答的执行过程。");
+  }
+
+  function switchView(id, history, target) {
+    clearTimeout(view?.timer);
+    clearTimeout(view?.poll);
+    const rows = id && live?.id === id && window.reportQA.currentId() === id ? live.rows : null;
+    view = {id, history, target, rows};
+    source.hidden = !history;
+    if (history) sourceText.textContent = "正在查看历史任务 " + id + " 的记录，上方报告保持不变。";
+    taskNote.hidden = true;
+    formal.querySelector(".task-panel").hidden = false;
+    note(id ? "等待任务记录。" : "尚未选择任务。");
+    overview();
+    return view;
+  }
+
+
+  function update(id, rows) {
+    live = {id, rows};
+    if (id !== view.id) return;
+    // 抽屉有更新时，先前发出的只读请求不得覆盖新轮次或清空后的状态。
+    view.loading = null;
+    clearTimeout(view.poll);
+    view.rows = rows;
+    draw(view);
+    if (!window.reportQA.hasSession(id) && rows.some(row => row.status === "pending")) {
+      const ctx = view;
+      ctx.poll = setTimeout(() => readRounds(ctx), 1800);
+    }
+  }
+
+
+  async function showProgress(ctx, sequence, id) {
+    const current = () => ctx === view && ctx.action === "ask" && sequence === ctx.sequence;
+    if (!current() || linkState.offline) return;
+    try {
+      const path = "/api/report-qa/" + encodeURIComponent(ctx.id) + "/progress?request_id=" + encodeURIComponent(id);
+      const res = await linkState.request(path, {headers: {"X-Report-QA": "local", "X-QA-Session":ctx.token}, cache:"no-store"});
+      if (!res.ok) return;
+      const steps = (await res.json()).steps;
+      const step = steps?.at(-1);
+      const label = turns.lastElementChild?.querySelector(".qa-pending");
+      if (current() && label && step) {
+        label.textContent = step.label + "…";
+        ctx.steps = steps;
+        window.taskRecords.update(ctx.id, [...ctx.rows, {...ctx.attempt, steps, status:"pending"}]);
+      }
+    } catch { /* 进度暂不可用时仍等待原来的答复。 */ }
+    if (current() && !linkState.offline) ctx.timer = setTimeout(() => showProgress(ctx, sequence, id), 750);
+  }
+
+
+    currentId:() => view?.id,
+    hasSession:id => view?.id === id && Boolean(view?.token),
+    read:id => request(view?.id === id ? view : {id}),
+

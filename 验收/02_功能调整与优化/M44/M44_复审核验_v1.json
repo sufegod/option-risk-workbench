@@ -1,0 +1,2272 @@
+{
+  "switch_test_v1": {
+    "注入中断后完整反向恢复": true,
+    "新版文件": 830,
+    "冷备文件": 6052,
+    "旧残留": 0,
+    "排除项改动": 0,
+    "新版启动器已更新": true,
+    "旧文件逐一复原": 752,
+    "冷备逐一复原": 6052,
+    "脚本SHA256": "1f62b4893bcca13d515168faccd32a9b7876efa6b6ad66cee7761aaeb81dc765",
+    "快照": "881954fe0829792caf60971bbbe9fff339b1582ade02cfaa9b65c345519e2a17"
+  },
+  "legacy_stack_evidence_v2": {
+    "时间": "2026-12-22T15:54:02+08:00",
+    "源文件数": 141,
+    "源文件清单SHA256": "b8ba9f667673d4c07b1800cbf27b931caddaa5dce2ed9512671416ba7cacebbb",
+    "替换项": "隔离库、无账户、随机回环端口，禁止自动同步。未发送分析和问答请求。",
+    "端口": {
+      "market": 57448,
+      "risk": 57449,
+      "case": 57450,
+      "report": 57451,
+      "gateway": 57452,
+      "web": 57453
+    },
+    "阶段": {
+      "environment": "正常",
+      "market": "正常",
+      "risk": "正常",
+      "case": "正常",
+      "report": "正常",
+      "gateway": "正常",
+      "web": "正常"
+    },
+    "启动器": "DesktopStack.start → LocalStack.__enter__",
+    "版本摘要": "881954fe0829792caf60971bbbe9fff339b1582ade02cfaa9b65c345519e2a17",
+    "快照与启动清单": {
+      "共同同字节": 136,
+      "仅快照": [
+        "launcher.pyw",
+        "pyproject.toml",
+        "uv.lock"
+      ],
+      "仅启动": [
+        "config/gateway.yaml",
+        "config/models.yaml",
+        "config/模拟回归基准_v1.json",
+        "config/模拟回归基准_v2.json",
+        "examples/contract.json"
+      ]
+    },
+    "原库复制": "三库 mode=ro + SQLite backup，校验源、目标 schema 与逐行摘要一致。复制 reports、assessments、market 及两个场景文件，未复制旧 model_access.json 与 .env。",
+    "配置校验": {
+      "gateway.yaml": "read_config 通过，仅改 4 个端口",
+      "models.yaml": 3,
+      "模拟基准两版JSON解析": {
+        "模拟回归基准_v1.json": 8,
+        "模拟回归基准_v2.json": 8
+      },
+      "models_state.json": "与源文件字节相同，State 校验通过",
+      "账户数": 4,
+      "模型数": 9,
+      ".initialized": "原空标记已核对",
+      "credentials.dpapi.json": "4 份临时随机值由 0.23.0 DPAPI 保护并回读成功。未读取原密钥文件内容，未调用外部模型。",
+      "模型目录HTTP": "200"
+    },
+    "启用前": {
+      "数据库": {
+        "tasks": {
+          "tables": {
+            "tasks": {
+              "rows": 64,
+              "sha256": "90312e5e7e2314e19caf38496b136057c7cd0163fc4a37ff6e8969cccff16147"
+            },
+            "trace_events": {
+              "rows": 1230,
+              "sha256": "27c3dea4db3b1f29a18379b58cf124e7163b0c57434f6de58207eac740b5eac6"
+            },
+            "web_submissions": {
+              "rows": 4,
+              "sha256": "9721de1913b690472706363eaef7c12285c06467b90d9bc0a201c7c4eebe11f6"
+            }
+          },
+          "schema_sha256": "a01e80bcd63bd79cbad2b241b832f664e4886a3e7fbbcf571f800f47fa0203b6",
+          "integrity_check": "ok"
+        },
+        "report_qa": {
+          "tables": {
+            "qa_messages": {
+              "rows": 29,
+              "sha256": "7758c7625338c565e19c8eeda1ad41f04b3028b5aeb6a60de66847da0df0f3de"
+            },
+            "qa_seen": {
+              "rows": 29,
+              "sha256": "6982e7932fbfb69f43bf5b794d8b2af7dcb6c1eeb9c01336785df985561a7d90"
+            }
+          },
+          "schema_sha256": "d1e66db22338e286885c63e86fdb1ced4213722bf78e8ce25a9f67fb99b88384",
+          "integrity_check": "ok"
+        },
+        "qa_audit": {
+          "tables": {
+            "qa_tool_events": {
+              "rows": 8,
+              "sha256": "edebf8d1ddd93b04288d4b6a8c9dac63df13d599924e3bb04465f315c81ea8c8"
+            }
+          },
+          "schema_sha256": "1f84216acb18dcd63c6fce164ea9bc21f62305dcac4d42531fd03043af327184",
+          "integrity_check": "ok"
+        }
+      },
+      "报告文件数量": 380,
+      "报告文件清单SHA256": "65636eedc8558a0580403fe8d140d2c930fa895cbc9f9d03fdfa8fe50c38f1f7",
+      "隔离配置清单SHA256": "5a0aa03916aaac5dcddbf1bcea680250f1f07d43d2d7920d82df8e0fd56d89bf"
+    },
+    "启动秒数": 4.594,
+    "启动进程PID": {
+      "market": 11168,
+      "risk": 26640,
+      "case": 1940,
+      "report": 45372,
+      "gateway": 43860,
+      "web": 26220
+    },
+    "作业进程数含解释器引导": 18,
+    "服务健康": {
+      "market": "ok",
+      "risk": "ok",
+      "case": "ok",
+      "report": "ok"
+    },
+    "网页健康": {
+      "status": "ok",
+      "busy": false,
+      "service": "option-risk-web"
+    },
+    "网关授权": [
+      "case__history_stats",
+      "case__search_cases",
+      "market__get_iv_surface",
+      "report__save_report",
+      "risk__assess_market",
+      "risk__scenario_compare"
+    ],
+    "网关状态": {
+      "market": "online",
+      "risk": "online",
+      "case": "online",
+      "report": "online"
+    },
+    "工具目录": {
+      "analysis": [
+        "case__search_cases",
+        "market__get_iv_surface",
+        "report__save_report",
+        "risk__assess_market"
+      ],
+      "qa": [
+        "case__history_stats",
+        "risk__scenario_compare"
+      ]
+    },
+    "技能目录": {
+      "analysis": [
+        "case_review",
+        "comprehensive",
+        "greeks",
+        "portfolio",
+        "report",
+        "surface"
+      ],
+      "qa": [
+        "historical_statistics",
+        "report_qa",
+        "scenario_analysis"
+      ]
+    },
+    "静态资源": [
+      {
+        "uri": "/",
+        "status": 200,
+        "mime": "text/html",
+        "sha256": "f8faab514006add0854017a6bcfe84fb97c450a10e8f50d18345efb8ed5c1452"
+      },
+      {
+        "uri": "/static/core/style.css?v=0.23.0",
+        "status": 200,
+        "mime": "text/css",
+        "sha256": "3ef9f81606f8ca47722f0ef763c530a8026f5519843fef80c7d622c9aad6ab4b"
+      },
+      {
+        "uri": "/static/management/management.css?v=0.23.0",
+        "status": 200,
+        "mime": "text/css",
+        "sha256": "cf59e1275411554b0256c41e8c67ace08d1544cc3d76cbccb497da760d435dcc"
+      },
+      {
+        "uri": "/static/analysis/simulation.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "c5d6df5ac09e2a22251fe87d2bea11908936c49b5117057ce9012795eeeba586"
+      },
+      {
+        "uri": "/static/core/connection.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "ee8f53ed6efacf93116458a64765d061188ce523c434d079fa35c0e5d76ea81b"
+      },
+      {
+        "uri": "/static/core/app.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "0d18b7ce15c8c6332b804895f0f5db460e7230eb195256f5515c72c5c0918150"
+      },
+      {
+        "uri": "/static/management/models.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "1ca83833dd75d69610acef1ed0e803fa722dc8397c41ee33076493859e46a6c5"
+      },
+      {
+        "uri": "/static/management/gateway.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "d5efec97bf255c0a1f871d2688e9fd6802fa0d93ffaa9aaa18e613ac31632523"
+      },
+      {
+        "uri": "/static/analysis/formulas.css?v=0.23.0",
+        "status": 200,
+        "mime": "text/css",
+        "sha256": "72c8224301da4192391410d0d9f7978eb10f8a76036635866baf694a84558e0d"
+      },
+      {
+        "uri": "/static/analysis/formulas.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "300f95ce48bbf1f403eb1d475ba3d0f910a2db97da8e329c5f5bcbe1493a16ee"
+      },
+      {
+        "uri": "/static/qa/report_qa.css?v=0.23.0",
+        "status": 200,
+        "mime": "text/css",
+        "sha256": "cf524dd8a19eee9ad3af7c75eabe1b1f0c3a63c91d8ac1a082d8881bff977ca6"
+      },
+      {
+        "uri": "/static/qa/display.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "1e787fe02eb5597dcc9e23a90a7e8e209bdfe15132508fb48348c176fc37b01e"
+      },
+      {
+        "uri": "/static/qa/report_qa.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "bffe6cf1cdc1706617b341cca2150525a18d7f5636a1254e6c8827272a90c1df"
+      },
+      {
+        "uri": "/static/core/connection.css?v=0.23.0",
+        "status": 200,
+        "mime": "text/css",
+        "sha256": "f21f122f04c2b7543348591585040e8354c796afff5f17fd62455a2639ef186e"
+      },
+      {
+        "uri": "/static/records/records.css?v=0.23.0",
+        "status": 200,
+        "mime": "text/css",
+        "sha256": "e4d4c979bd84cf8c2aa0f3f0d1649b0ba9f4604dcddc226fa8713735f475690b"
+      },
+      {
+        "uri": "/static/records/records.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "2d28718c480ba1b980fc90173c154a7be7d05688e9e127c7b3241c1860f3bc1c"
+      }
+    ],
+    "审计只读": {
+      "数量": 8,
+      "匹配问答": 8,
+      "工具状态": {
+        "case__history_stats/ok": 3,
+        "risk__scenario_compare/ok": 5
+      },
+      "方式": "无审计对外接口，直接在备份库逐条核对任务与问题编号及全表摘要。"
+    },
+    "HTTP 200": {
+      "任务列表": 64,
+      "合并历史分页": 5,
+      "历史总数": 93,
+      "任务详情": 64,
+      "事件时间线": 64,
+      "事件总条数": 1230,
+      "SSE": 64,
+      "报告问答列表": 60,
+      "问答轮数": 29,
+      "报告下载.json": 60,
+      "报告下载.md": 60,
+      "内容摘要": "21b0dfe70703d2057e6bb234af59fdbce53c4e13f38340a86f5267051628efe1",
+      "范围": "64 个任务完整详情和时间线与原库逐字段一致，SSE 双核。29 轮问答与原库公开投影一致。60 个网页任务的双格式报告逐字节比对。其余 130 对非网页归档一并核对磁盘清单，未开放按任意路径下载。"
+    },
+    "无头浏览器": {
+      "浏览器": "Edge 159.0.4402.72",
+      "视图": [
+        "首页",
+        "任务记录",
+        "风险分析详情含调用时间线",
+        "报告问答详情含调用时间线"
+      ],
+      "任务记录首屏": 20,
+      "HTTP": {
+        "resource:200": 16,
+        "api:200": 15
+      },
+      "异常": [],
+      "阻断": [],
+      "方式": "新建无头上下文，调用 taskRecords.open/inspect。仅放行临时回环源 GET 及只读 records/search，未模拟键鼠。"
+    },
+    "停止后作业进程数": 0,
+    "停止后端口均已释放": {
+      "market": true,
+      "risk": true,
+      "case": true,
+      "report": true,
+      "gateway": true,
+      "web": true
+    },
+    "停止后": {
+      "数据库": {
+        "tasks": {
+          "tables": {
+            "tasks": {
+              "rows": 64,
+              "sha256": "90312e5e7e2314e19caf38496b136057c7cd0163fc4a37ff6e8969cccff16147"
+            },
+            "trace_events": {
+              "rows": 1230,
+              "sha256": "27c3dea4db3b1f29a18379b58cf124e7163b0c57434f6de58207eac740b5eac6"
+            },
+            "web_submissions": {
+              "rows": 4,
+              "sha256": "9721de1913b690472706363eaef7c12285c06467b90d9bc0a201c7c4eebe11f6"
+            }
+          },
+          "schema_sha256": "a01e80bcd63bd79cbad2b241b832f664e4886a3e7fbbcf571f800f47fa0203b6",
+          "integrity_check": "ok"
+        },
+        "report_qa": {
+          "tables": {
+            "qa_messages": {
+              "rows": 29,
+              "sha256": "7758c7625338c565e19c8eeda1ad41f04b3028b5aeb6a60de66847da0df0f3de"
+            },
+            "qa_seen": {
+              "rows": 29,
+              "sha256": "6982e7932fbfb69f43bf5b794d8b2af7dcb6c1eeb9c01336785df985561a7d90"
+            }
+          },
+          "schema_sha256": "d1e66db22338e286885c63e86fdb1ced4213722bf78e8ce25a9f67fb99b88384",
+          "integrity_check": "ok"
+        },
+        "qa_audit": {
+          "tables": {
+            "qa_tool_events": {
+              "rows": 8,
+              "sha256": "edebf8d1ddd93b04288d4b6a8c9dac63df13d599924e3bb04465f315c81ea8c8"
+            }
+          },
+          "schema_sha256": "1f84216acb18dcd63c6fce164ea9bc21f62305dcac4d42531fd03043af327184",
+          "integrity_check": "ok"
+        }
+      },
+      "报告文件数量": 380,
+      "报告文件清单SHA256": "65636eedc8558a0580403fe8d140d2c930fa895cbc9f9d03fdfa8fe50c38f1f7",
+      "隔离配置清单SHA256": "5a0aa03916aaac5dcddbf1bcea680250f1f07d43d2d7920d82df8e0fd56d89bf"
+    },
+    "DDL及既有数据变更": "0 项，web_submissions 在原库已有，三库 schema、各表全行与全部文件摘要相同",
+    "临时目录已移除": true
+  },
+  "entry_evidence_v1": {
+    "快照": "881954fe0829792caf60971bbbe9fff339b1582ade02cfaa9b65c345519e2a17",
+    "快照文件数": 139,
+    "脚本SHA256": "83b7c250cf1dd135f9055cb61c339f2f6883cb1a1f04c1f388681dee88886526",
+    "Python": "3.11.15",
+    "虚拟环境文件验证": {
+      "python.exe": "967d4ebadfdbccbba72934f663487fb0c6b4214c0b1f3cbcd456cbfb31fae86d",
+      "pythonw.exe": "967d4ebadfdbccbba72934f663487fb0c6b4214c0b1f3cbcd456cbfb31fae86d",
+      "pyvenv.cfg": "a06a5788c7d11ed9092d99042a252add55e3d9e7a2f539051c5a8efdfb2cea3a"
+    },
+    "依赖": {
+      "声明依赖数": 11,
+      "pyproject.toml": {
+        "旧SHA256": "26bcff7bd379939c66ecccdb1c33c4965b37f37fbbf8010e5aa2f412fa68e9dc",
+        "新SHA256": "3c862b0c62d08eb5f7cf724043ffaca173af5f49bfbf4d53061f9140ba7c7f4f",
+        "差异": "仅工作台自身版本 0.22.0 → 0.23.0"
+      },
+      "第三方锁定包数": 68,
+      "uv.lock": {
+        "旧SHA256": "943c2d39550da12dd129a840bf8c219f1ed409e5bbac930cd3c9a9b53d36e017",
+        "新SHA256": "d54b43d0f0fa82b063ae46b5865cd9a871f599426a9bae41aba49b8eb1ab828f",
+        "差异": "仅工作台自身版本 0.22.0 → 0.23.0"
+      }
+    },
+    "桌面快捷方式": {
+      "用户桌面": {
+        "SHA256": "696cc3331d252cf42ed44dac00547c552a17ccce8e2af01d6f349183256e0d10",
+        "命令": "wscript.exe //NoLogo \"<项目根>\\启动工作台.vbs\"",
+        "工作目录": "<项目根>",
+        "图标": "<项目根>\\launcher.ico"
+      },
+      "项目根目录": {
+        "SHA256": "696cc3331d252cf42ed44dac00547c552a17ccce8e2af01d6f349183256e0d10",
+        "命令": "wscript.exe //NoLogo \"<项目根>\\启动工作台.vbs\"",
+        "工作目录": "<项目根>",
+        "图标": "<项目根>\\launcher.ico"
+      },
+      "VBS": ".venv\\Scripts\\pythonw.exe -X utf8 launcher.pyw --from-vbs",
+      "VBS_SHA256": "b9462d7cc6814b3de2f19a36e38c85d9453a8cbed91b059e5c6bdb9bc49d0162",
+      "原入口": "8ea414bb4b9c7d3b98d1c14d668af560dde29887fefd95714dd3e606b7e1016a",
+      "新入口": "8a37e64a9f828d11486f67404d3a6125ad4f12ab2d73d3686bcc263277b7a669"
+    },
+    "迁移前后技能摘要一致": {
+      "skills/analysis/case_review/SKILL.md": "2a0c722b2a87092bfe588753639345d8d8c4d40e557b4bbf2ab96d293eb81fcd",
+      "skills/analysis/comprehensive/SKILL.md": "60ef0ea1227ecdce77a381bed9532e80b6f3a586aec3711f0a3ab2a8a1084193",
+      "skills/analysis/greeks/SKILL.md": "49f4841f0d206700a05cdab910d043af467bca59f8c1373707b18b2e1fc3b911",
+      "skills/analysis/portfolio/SKILL.md": "b9a89dc61b0ba261eec04c498ef61821599d1c639f9f47cab1ab64e88f61b20b",
+      "skills/analysis/report/SKILL.md": "9380f066e1bbc86e87bd61a2596fd4b5426420f5e34acff0eba144e02021b3aa",
+      "skills/analysis/surface/SKILL.md": "84d2cda643bf786224fe9904672ef049c7e186da86c6e12552a5b21caff2da6e",
+      "skills/qa/historical_statistics/SKILL.md": "c9b2da1d30aa44ff61161fd8d8f9c2258bd376c8ac3259391d6038c768c1a8c7",
+      "skills/qa/report_qa/SKILL.md": "07813fa81bfedc4512b2e043d9b7c67e72e3fce19bd99598fb93b4047a947de8",
+      "skills/qa/scenario_analysis/SKILL.md": "6f1bbb90255d6b215502456c5e07b7621d6c67a6c2e451a6c4eb79fe228a95d2"
+    },
+    "执行限制": "独立临时目录，使用原 .venv，无真实凭据、端口绑定、键鼠或外部调用。",
+    "launcher.pyw": {
+      "启动进程": "pythonw.exe -X utf8 -B launcher.pyw --manager --from-vbs --breakaway",
+      "窗口命令": "python.exe -X utf8 -B -m riskapp.runtime.launcher.window 8765 <隔离根>/var/launcher.log",
+      "管理进程入口和窗口模块可执行": true,
+      "管理配置": "config/gateway.yaml，网关 8770，网页 8765",
+      "模拟边界": "原 .venv/pythonw.exe 运行两个入口分支，替换进程创建和管理循环，窗口到达 Tk() 即拦截，未显示窗口或打开浏览器"
+    },
+    "run_stack.py": {
+      "无参数": true,
+      "服务端口": {
+        "market": 8771,
+        "risk": 8772,
+        "case": 8773,
+        "report": 8774
+      },
+      "网关": 8770,
+      "网页": 8765,
+      "六条命令和回收校验": true,
+      "模拟边界": "实际执行入口和配置解析，拦截端口、连接、进程和等待"
+    },
+    "run.py": {
+      "默认参数": "riskapp.app:app 127.0.0.1:8765",
+      "版本": "0.23.0",
+      "迁移次数": 1,
+      "环境文件": "<隔离根>/.env，异目录同名文件设不同假值，迁移前后原值读取一致",
+      "模型位置": [
+        "config/models.yaml",
+        "var/model_access.json",
+        "config/local/"
+      ],
+      "模拟边界": "仅拦截 uvicorn.run，实际解析 ASGI 应用和迁移隔离测试配置"
+    },
+    "临时目录已清除": true,
+    "快捷方式和解释器及快照前后未变": true,
+    "验证结果": "通过"
+  },
+  "optional_results_v1": {
+    "业务快照": "881954fe0829792caf60971bbbe9fff339b1582ade02cfaa9b65c345519e2a17",
+    "覆盖文件数": 139,
+    "测试和工具摘要": "a3df4b3a7b06707e411cf1d5ffb8b63b733b586ec9b39cd9cd28989240979028",
+    "符号核对": {
+      "Python文件": 308,
+      "原模块口径目标数": 1572,
+      "普通导入模块数": 0,
+      "内部from语句数": 1247,
+      "内部from符号逐项": 2075,
+      "命中类别": {
+        "直接定义": 1191,
+        "显式子模块": 325,
+        "模块赋值": 379,
+        "显式导入": 180
+      },
+      "目标所属": {
+        "riskapp": 1713,
+        "tools": 329,
+        "tests": 33
+      },
+      "别名数": 296,
+      "函数内延迟导入符号数": 241,
+      "延迟导入所属": {
+        "riskapp": 206,
+        "tools": 35
+      },
+      "延迟导入所在文件数": 74,
+      "缺失数": 0,
+      "通配导入": 0,
+      "Q16旧版回退脚本保留字符串": [
+        "riskapp.gateway_client",
+        "riskapp.launcher_stack",
+        "riskapp.model_store"
+      ],
+      "符号检查明细摘要": "5c8dee3e85de94f41af3f8e16e6d49deb4465fdc24a197855bf13d469e459388",
+      "延迟导入明细": [
+        [
+          "riskapp/agent/catalog.py",
+          28,
+          "riskapp.qa.analysis.skill_dependencies",
+          "直接定义"
+        ],
+        [
+          "riskapp/agent/executor.py",
+          83,
+          "riskapp.integrations.mcp.plugins.BUSINESS_TOOLS",
+          "模块赋值"
+        ],
+        [
+          "riskapp/agent/executor.py",
+          310,
+          "riskapp.integrations.models.client.resolve_selection",
+          "直接定义"
+        ],
+        [
+          "riskapp/agent/skill_loader.py",
+          222,
+          "riskapp.integrations.mcp.plugins.BUSINESS_TOOLS",
+          "模块赋值"
+        ],
+        [
+          "riskapp/analysis/market_risk/assessment.py",
+          41,
+          "riskapp.simulation.positions.evaluate_positions",
+          "直接定义"
+        ],
+        [
+          "riskapp/analysis/market_risk/assessment.py",
+          103,
+          "riskapp.analysis.portfolio_risk.impact.analyze",
+          "直接定义"
+        ],
+        [
+          "riskapp/analysis/market_risk/baseline.py",
+          31,
+          "riskapp.market.coverage.study_dir",
+          "直接定义"
+        ],
+        [
+          "riskapp/analysis/market_risk/baseline.py",
+          40,
+          "riskapp.market.live_data.live_dates",
+          "直接定义"
+        ],
+        [
+          "riskapp/app.py",
+          121,
+          "riskapp.integrations.models.client.ModelAccessError",
+          "直接定义"
+        ],
+        [
+          "riskapp/app.py",
+          121,
+          "riskapp.integrations.models.client.provider_catalog",
+          "直接定义"
+        ],
+        [
+          "riskapp/app.py",
+          171,
+          "riskapp.agent.skill_loader.TOOL_DETAILS",
+          "模块赋值"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          34,
+          "riskapp.analysis.market_risk.assessment.history_slots",
+          "显式导入"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          51,
+          "riskapp.analysis.market_risk.assessment.assess",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          51,
+          "riskapp.analysis.market_risk.assessment.history_slots",
+          "显式导入"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          110,
+          "riskapp.reports.interpretation.TITLES",
+          "显式导入"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          110,
+          "riskapp.reports.interpretation.watch_items",
+          "显式导入"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          177,
+          "riskapp.agent.skill_loader.NAMES",
+          "模块赋值"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          177,
+          "riskapp.agent.skill_loader.SKILL_VERSION_PATTERN",
+          "模块赋值"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          192,
+          "riskapp.analysis.market_risk.diagnostics.CURVE",
+          "模块赋值"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          192,
+          "riskapp.analysis.market_risk.diagnostics.GAMMA",
+          "模块赋值"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          192,
+          "riskapp.analysis.market_risk.diagnostics.match_previous",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          253,
+          "riskapp.analysis.market_risk.diagnostics.format_summary",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          254,
+          "riskapp.agent.skill_loader.analysis_catalog",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          254,
+          "riskapp.agent.skill_loader.load_catalog",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          66,
+          "riskapp.runtime.workbench.inputs.evaluate",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          66,
+          "riskapp.runtime.workbench.inputs.verify_frozen",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          72,
+          "riskapp.simulation.regression.compare",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          72,
+          "riskapp.simulation.regression.reference",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          165,
+          "riskapp.analysis.portfolio_risk.interpretation.valid_checks",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          327,
+          "riskapp.reports.interpretation.limitations",
+          "显式导入"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          337,
+          "riskapp.reports.interpretation._heading",
+          "显式导入"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          341,
+          "riskapp.reports.interpretation._quality_label",
+          "显式导入"
+        ],
+        [
+          "riskapp/integrations/mcp/business_tools.py",
+          341,
+          "riskapp.reports.interpretation.quality_tags",
+          "显式导入"
+        ],
+        [
+          "riskapp/integrations/mcp/qa_tools.py",
+          100,
+          "riskapp.integrations.mcp.client.session",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/qa_tools.py",
+          100,
+          "riskapp.integrations.mcp.client.transport_error",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/qa_tools.py",
+          143,
+          "riskapp.qa.evidence.cards.load_qa_report",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/qa_tools.py",
+          74,
+          "riskapp.qa.calculations.history.validate_history_params",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/qa_tools.py",
+          76,
+          "riskapp.qa.calculations.scenario.validate_scenario_params",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/qa_tools.py",
+          148,
+          "riskapp.qa.calculations.history.history_stats",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/qa_tools.py",
+          150,
+          "riskapp.qa.calculations.scenario.scenario_compare",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/registry.py",
+          78,
+          "riskapp.integrations.models.client.ModelAccessError",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/registry.py",
+          78,
+          "riskapp.integrations.models.client.ModelTarget",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/registry.py",
+          78,
+          "riskapp.integrations.models.client._unprotect_key",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/registry.py",
+          101,
+          "riskapp.integrations.models.client.ModelAccessError",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/registry.py",
+          101,
+          "riskapp.integrations.models.client.ModelTarget",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/mcp/registry.py",
+          101,
+          "riskapp.integrations.models.client.protect_key",
+          "直接定义"
+        ],
+        [
+          "riskapp/integrations/models/client.py",
+          143,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "riskapp/integrations/models/client.py",
+          298,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "riskapp/integrations/models/client.py",
+          321,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "riskapp/integrations/models/client.py",
+          343,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "riskapp/integrations/models/client.py",
+          417,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "riskapp/integrations/models/client.py",
+          442,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "riskapp/integrations/models/client.py",
+          456,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "riskapp/integrations/models/client.py",
+          471,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "riskapp/integrations/models/client.py",
+          602,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          150,
+          "riskapp.analysis.market_risk.assessment.FEATURES",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          185,
+          "riskapp.analysis.market_risk.assessment.FEATURES",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          185,
+          "riskapp.analysis.market_risk.assessment.HISTORY_DAYS",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          185,
+          "riskapp.analysis.market_risk.assessment.IV_MIN_OBS",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          185,
+          "riskapp.analysis.market_risk.assessment.IV_WINDOW",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          185,
+          "riskapp.analysis.market_risk.assessment.MIN_OBS",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          185,
+          "riskapp.analysis.market_risk.assessment.RULE_VERSION",
+          "模块赋值"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          185,
+          "riskapp.analysis.market_risk.assessment.WINDOW",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          185,
+          "riskapp.analysis.market_risk.assessment._day",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          185,
+          "riskapp.analysis.market_risk.assessment._score",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          185,
+          "riskapp.analysis.market_risk.assessment.study_calendar",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          185,
+          "riskapp.analysis.market_risk.assessment.empty_day",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          255,
+          "riskapp.analysis.market_risk.assessment.HISTORY_DAYS",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          255,
+          "riskapp.analysis.market_risk.assessment.assess",
+          "直接定义"
+        ],
+        [
+          "riskapp/market/coverage.py",
+          58,
+          "riskapp.analysis.market_risk.assessment.study_calendar",
+          "显式导入"
+        ],
+        [
+          "riskapp/market/snapshots.py",
+          118,
+          "riskapp.market.live_data.published",
+          "直接定义"
+        ],
+        [
+          "riskapp/market/underlying.py",
+          23,
+          "riskapp.market.coverage.LAST",
+          "模块赋值"
+        ],
+        [
+          "riskapp/market/underlying.py",
+          25,
+          "riskapp.market.live_data.published",
+          "直接定义"
+        ],
+        [
+          "riskapp/qa/calculations/history.py",
+          461,
+          "riskapp.reports.archive.assessment_for",
+          "直接定义"
+        ],
+        [
+          "riskapp/reports/archive.py",
+          103,
+          "riskapp.reports.markdown.markdown",
+          "直接定义"
+        ],
+        [
+          "riskapp/reports/archive.py",
+          117,
+          "riskapp.reports.markdown.supplemental_lines",
+          "直接定义"
+        ],
+        [
+          "riskapp/reports/archive.py",
+          156,
+          "riskapp.analysis.cases.index.DIRECTIONS",
+          "模块赋值"
+        ],
+        [
+          "riskapp/reports/details.py",
+          24,
+          "riskapp.analysis.cases.index.DIRECTIONS",
+          "模块赋值"
+        ],
+        [
+          "riskapp/reports/markdown.py",
+          72,
+          "riskapp.analysis.cases.index.DIRECTIONS",
+          "模块赋值"
+        ],
+        [
+          "riskapp/runtime/launcher/stack.py",
+          118,
+          "riskapp.integrations.mcp.gateway.read_config",
+          "显式导入"
+        ],
+        [
+          "riskapp/runtime/launcher/stack.py",
+          119,
+          "riskapp.agent.skill_loader.TOOL_DETAILS",
+          "模块赋值"
+        ],
+        [
+          "riskapp/runtime/launcher/stack.py",
+          215,
+          "riskapp.agent.skill_loader.TOOL_DETAILS",
+          "模块赋值"
+        ],
+        [
+          "riskapp/runtime/launcher/stack.py",
+          263,
+          "riskapp.agent.skill_loader.TOOL_DETAILS",
+          "模块赋值"
+        ],
+        [
+          "riskapp/runtime/workbench/api.py",
+          24,
+          "riskapp.simulation.workspace.catalog",
+          "直接定义"
+        ],
+        [
+          "riskapp/runtime/workbench/api.py",
+          32,
+          "riskapp.simulation.workspace.preview_simulation",
+          "直接定义"
+        ],
+        [
+          "riskapp/runtime/workbench/inputs.py",
+          85,
+          "riskapp.analysis.portfolio_risk.assessment.evaluate",
+          "直接定义"
+        ],
+        [
+          "riskapp/runtime/workbench/inputs.py",
+          97,
+          "riskapp.analysis.portfolio_risk.assessment.prepare",
+          "直接定义"
+        ],
+        [
+          "riskapp/runtime/workbench/inputs.py",
+          31,
+          "riskapp.simulation.workspace.strengths",
+          "直接定义"
+        ],
+        [
+          "riskapp/runtime/workbench/inputs.py",
+          32,
+          "riskapp.simulation.portfolios._PRESETS",
+          "模块赋值"
+        ],
+        [
+          "riskapp/runtime/workbench/inputs.py",
+          32,
+          "riskapp.simulation.portfolios._validate_quantities",
+          "直接定义"
+        ],
+        [
+          "riskapp/runtime/workbench/tasks.py",
+          234,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "riskapp/runtime/workbench/tasks.py",
+          300,
+          "riskapp.reports.interpretation.quality_tags",
+          "显式导入"
+        ],
+        [
+          "riskapp/runtime/workbench/tasks.py",
+          303,
+          "riskapp.reports.archive.desk_label",
+          "显式导入"
+        ],
+        [
+          "riskapp/simulation/api.py",
+          50,
+          "riskapp.simulation.regression.run_suite",
+          "直接定义"
+        ],
+        [
+          "riskapp/simulation/regression.py",
+          93,
+          "riskapp.simulation.snapshot.SimulationInput",
+          "直接定义"
+        ],
+        [
+          "riskapp/simulation/regression.py",
+          93,
+          "riskapp.simulation.snapshot.make_snapshot",
+          "直接定义"
+        ],
+        [
+          "riskapp/simulation/regression.py",
+          94,
+          "riskapp.simulation.market",
+          "显式子模块"
+        ],
+        [
+          "riskapp/simulation/regression.py",
+          95,
+          "riskapp.simulation.positions",
+          "显式子模块"
+        ],
+        [
+          "riskapp/simulation/scenarios.py",
+          90,
+          "riskapp.market.coverage.write_json",
+          "直接定义"
+        ],
+        [
+          "riskapp/simulation/workspace.py",
+          43,
+          "riskapp.analysis.portfolio_risk.assessment.TEMPLATE_SPOT",
+          "显式导入"
+        ],
+        [
+          "run.py",
+          14,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "run_stack.py",
+          57,
+          "riskapp.integrations.mcp.gateway.read_config",
+          "显式导入"
+        ],
+        [
+          "run_stack.py",
+          59,
+          "riskapp.integrations.mcp.client.SERVICE_NAMES",
+          "模块赋值"
+        ],
+        [
+          "tests/analysis/test_market_risk.py",
+          174,
+          "riskapp.analysis.market_risk.assessment._concentration",
+          "显式导入"
+        ],
+        [
+          "tests/integrations/test_model_admin.py",
+          430,
+          "riskapp.market.snapshots.save_snapshot",
+          "直接定义"
+        ],
+        [
+          "tests/integrations/test_model_management.py",
+          201,
+          "riskapp.app.app",
+          "模块赋值"
+        ],
+        [
+          "tests/market/test_coverage.py",
+          17,
+          "riskapp.market.coverage.risk_statistics",
+          "直接定义"
+        ],
+        [
+          "tests/market/test_coverage.py",
+          63,
+          "tools.regression.check_t08.collect_days",
+          "直接定义"
+        ],
+        [
+          "tests/qa/test_qa_agent_loop.py",
+          114,
+          "riskapp.qa.analysis.resolve_subject",
+          "直接定义"
+        ],
+        [
+          "tests/reports/test_checklist.py",
+          52,
+          "riskapp.agent.executor._qualitative_sentence",
+          "直接定义"
+        ],
+        [
+          "tests/reports/test_narrative.py",
+          277,
+          "riskapp.integrations.models.client.generate_report_text",
+          "直接定义"
+        ],
+        [
+          "tests/runtime/test_connection.py",
+          50,
+          "riskapp.runtime.records.tracing.TraceStore",
+          "直接定义"
+        ],
+        [
+          "tests/runtime/test_connection.py",
+          50,
+          "riskapp.runtime.records.tracing._exited",
+          "直接定义"
+        ],
+        [
+          "tests/runtime/test_connection.py",
+          70,
+          "riskapp.runtime.records.tracing.TraceStore",
+          "直接定义"
+        ],
+        [
+          "tests/runtime/test_connection.py",
+          70,
+          "riskapp.runtime.records.tracing._birth_ms",
+          "直接定义"
+        ],
+        [
+          "tests/runtime/test_connection.py",
+          70,
+          "riskapp.runtime.records.tracing._exited",
+          "直接定义"
+        ],
+        [
+          "tests/runtime/test_history.py",
+          103,
+          "riskapp.agent.executor.ExecutionError",
+          "直接定义"
+        ],
+        [
+          "tests/runtime/test_history.py",
+          104,
+          "tools.support.agent_fakes.FixedGateway",
+          "直接定义"
+        ],
+        [
+          "tests/runtime/test_launcher.py",
+          72,
+          "riskapp.runtime.launcher.manager.Manager",
+          "直接定义"
+        ],
+        [
+          "tests/runtime/test_launcher.py",
+          73,
+          "riskapp.runtime.launcher.window.Launcher",
+          "直接定义"
+        ],
+        [
+          "tests/runtime/test_launcher.py",
+          102,
+          "riskapp.runtime.launcher.manager.BUSY",
+          "模块赋值"
+        ],
+        [
+          "tests/runtime/test_launcher.py",
+          158,
+          "riskapp.runtime.launcher.manager.log_handler",
+          "显式导入"
+        ],
+        [
+          "tools/browser/check_m08_ui.py",
+          281,
+          "tools.regression.check_t03.free_ports",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m11_browser.py",
+          129,
+          "tools.regression.check_m11.isolated",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m11_ui.py",
+          286,
+          "tools.regression.check_t03.free_ports",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m12_ui.py",
+          481,
+          "tools.regression.check_t03.free_ports",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m17_ui.py",
+          98,
+          "riskapp.integrations.models.client",
+          "显式子模块"
+        ],
+        [
+          "tools/browser/check_m17_ui.py",
+          153,
+          "riskapp.integrations.models.client",
+          "显式子模块"
+        ],
+        [
+          "tools/browser/check_m17_ui.py",
+          159,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "tools/browser/check_m17_ui.py",
+          160,
+          "riskapp.runtime.workbench.tasks",
+          "显式子模块"
+        ],
+        [
+          "tools/browser/check_m17_ui.py",
+          161,
+          "riskapp.app.app",
+          "模块赋值"
+        ],
+        [
+          "tools/browser/check_m18_ui.py",
+          547,
+          "riskapp.integrations.models.client",
+          "显式子模块"
+        ],
+        [
+          "tools/browser/check_m18_ui.py",
+          548,
+          "riskapp.agent.skill_loader",
+          "显式子模块"
+        ],
+        [
+          "tools/browser/check_m18_ui.py",
+          550,
+          "tools.browser.check_m17_ui.presets",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m18_ui.py",
+          551,
+          "tools.regression.check_t03.free_ports",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m18_ui.py",
+          641,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "tools/browser/check_m18_ui.py",
+          642,
+          "riskapp.app.app",
+          "模块赋值"
+        ],
+        [
+          "tools/browser/check_m28_ui.py",
+          360,
+          "riskapp.integrations.mcp.transport.ServiceAuth",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m28_ui.py",
+          360,
+          "riskapp.integrations.mcp.transport.mcp_app",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m28_ui.py",
+          362,
+          "tools.regression.check_t03.free_ports",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m30_ui.py",
+          237,
+          "riskapp.qa.orchestrator",
+          "显式子模块"
+        ],
+        [
+          "tools/browser/check_m30_ui.py",
+          238,
+          "riskapp.integrations.mcp.client.BUILTIN_TITLES",
+          "模块赋值"
+        ],
+        [
+          "tools/browser/check_m30_ui.py",
+          239,
+          "riskapp.integrations.mcp.qa_tools.QA_TOOL_DETAILS",
+          "模块赋值"
+        ],
+        [
+          "tools/browser/check_m30_ui.py",
+          240,
+          "riskapp.agent.catalog.public_skills",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m30_ui.py",
+          240,
+          "riskapp.agent.catalog.public_tools",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m32_ui.py",
+          26,
+          "tools.browser.check_m33_ui",
+          "显式子模块"
+        ],
+        [
+          "tools/browser/check_m33_ui.py",
+          28,
+          "riskapp.integrations.mcp.client.BUILTIN_TITLES",
+          "模块赋值"
+        ],
+        [
+          "tools/browser/check_m33_ui.py",
+          28,
+          "riskapp.integrations.mcp.client.SERVICE_NAMES",
+          "模块赋值"
+        ],
+        [
+          "tools/browser/check_m33_ui.py",
+          29,
+          "riskapp.qa.records.execution.public_row",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m33_ui.py",
+          30,
+          "riskapp.agent.catalog.public_skills",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m33_ui.py",
+          30,
+          "riskapp.agent.catalog.public_tools",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m35_ui.py",
+          33,
+          "tools.browser.check_m33_ui",
+          "显式子模块"
+        ],
+        [
+          "tools/browser/check_m36_ui.py",
+          20,
+          "riskapp.qa.records.execution.public_row",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m36_ui.py",
+          74,
+          "tools.support.qa_records.QARecordFixture",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m36_ui.py",
+          74,
+          "tools.support.qa_records.reply",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m36_ui.py",
+          75,
+          "tools.support.qa_positions._SHARE",
+          "模块赋值"
+        ],
+        [
+          "tools/browser/check_m36_ui.py",
+          94,
+          "tools.support.qa_records.QARecordFixture",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m36_ui.py",
+          94,
+          "tools.support.qa_records.reply",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m36_ui.py",
+          95,
+          "tools.support.qa_positions._HISTORY",
+          "模块赋值"
+        ],
+        [
+          "tools/browser/check_m36_ui.py",
+          95,
+          "tools.support.qa_positions._JOINT",
+          "模块赋值"
+        ],
+        [
+          "tools/browser/check_m39_ui.py",
+          236,
+          "tools.regression.check_m37_gateway.QUESTION",
+          "模块赋值"
+        ],
+        [
+          "tools/browser/check_m_ui.py",
+          29,
+          "riskapp.agent.intent.highlights",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m_ui.py",
+          30,
+          "riskapp.integrations.mcp.business_tools.history_for",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m_ui.py",
+          31,
+          "riskapp.simulation.snapshot.SimulationInput",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m_ui.py",
+          31,
+          "riskapp.simulation.snapshot.make_snapshot",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m_ui.py",
+          32,
+          "riskapp.simulation.api.preview",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m_ui.py",
+          32,
+          "riskapp.simulation.api.simulation_catalog",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m_ui.py",
+          33,
+          "riskapp.integrations.models.client.provider_catalog",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m_ui.py",
+          34,
+          "riskapp.analysis.market_risk.assessment.assess",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m_ui.py",
+          35,
+          "riskapp.integrations.mcp.plugins.BUSINESS_TOOLS",
+          "模块赋值"
+        ],
+        [
+          "tools/browser/check_m_ui.py",
+          36,
+          "riskapp.agent.skill_loader.load_catalog",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m_ui.py",
+          36,
+          "riskapp.agent.skill_loader.tool_directory",
+          "直接定义"
+        ],
+        [
+          "tools/browser/check_m_ui.py",
+          37,
+          "riskapp.runtime.workbench.tasks.samples",
+          "直接定义"
+        ],
+        [
+          "tools/browser/qa_review_browser.py",
+          289,
+          "tools.validation.qa_review_history.history",
+          "直接定义"
+        ],
+        [
+          "tools/demo/qa_demo_stack.py",
+          47,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "tools/demo/qa_demo_stack.py",
+          48,
+          "riskapp.integrations.models.client",
+          "显式子模块"
+        ],
+        [
+          "tools/demo/qa_demo_stack.py",
+          49,
+          "riskapp.integrations.mcp.client.GatewayClient",
+          "直接定义"
+        ],
+        [
+          "tools/demo/qa_demo_stack.py",
+          50,
+          "riskapp.integrations.mcp.qa_tools.QAError",
+          "直接定义"
+        ],
+        [
+          "tools/demo/qa_demo_stack.py",
+          51,
+          "riskapp.qa.records.storage.QAStore",
+          "直接定义"
+        ],
+        [
+          "tools/demo/qa_demo_stack.py",
+          51,
+          "riskapp.qa.records.storage.StoreError",
+          "直接定义"
+        ],
+        [
+          "tools/demo/qa_demo_stack.py",
+          52,
+          "riskapp.runtime.records.tracing.TraceStore",
+          "直接定义"
+        ],
+        [
+          "tools/demo/qa_demo_stack.py",
+          150,
+          "riskapp.integrations.mcp.qa_tools.HISTORY",
+          "模块赋值"
+        ],
+        [
+          "tools/demo/qa_demo_stack.py",
+          150,
+          "riskapp.integrations.mcp.qa_tools.SCENARIO",
+          "模块赋值"
+        ],
+        [
+          "tools/regression/check_m08.py",
+          166,
+          "tools.regression.check_t03.free_ports",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m08.py",
+          167,
+          "riskapp.market.snapshots.list_snapshots",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m14.py",
+          112,
+          "riskapp.app.app",
+          "模块赋值"
+        ],
+        [
+          "tools/regression/check_m15_m16.py",
+          138,
+          "riskapp.runtime.workbench.inputs",
+          "显式子模块"
+        ],
+        [
+          "tools/regression/check_m15_m16.py",
+          139,
+          "riskapp.integrations.models.client",
+          "显式子模块"
+        ],
+        [
+          "tools/regression/check_m15_m16.py",
+          140,
+          "riskapp.app.app",
+          "模块赋值"
+        ],
+        [
+          "tools/regression/check_m15_m16.py",
+          142,
+          "tools.regression.check_t03.free_ports",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m15_m16.py",
+          207,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "tools/regression/check_m20.py",
+          382,
+          "riskapp.integrations.models.client",
+          "显式子模块"
+        ],
+        [
+          "tools/regression/check_m20.py",
+          384,
+          "tools.browser.check_m17_ui.presets",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m20.py",
+          385,
+          "tools.regression.check_t03.free_ports",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m20.py",
+          458,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "tools/regression/check_m20.py",
+          459,
+          "riskapp.app.app",
+          "模块赋值"
+        ],
+        [
+          "tools/regression/check_m22.py",
+          161,
+          "riskapp.runtime.launcher.manager.main",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m22.py",
+          162,
+          "riskapp.runtime.launcher.stack.DesktopStack",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m22.py",
+          247,
+          "riskapp.runtime.launcher.window.run_window",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m23.py",
+          211,
+          "riskapp.integrations.models.client",
+          "显式子模块"
+        ],
+        [
+          "tools/regression/check_m23.py",
+          212,
+          "tools.browser.check_m17_ui.presets",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m23.py",
+          213,
+          "tools.browser.check_m18_ui.save",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m23.py",
+          214,
+          "tools.regression.check_t03.free_ports",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m23.py",
+          238,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "tools/regression/check_m23.py",
+          239,
+          "riskapp.app.app",
+          "模块赋值"
+        ],
+        [
+          "tools/regression/check_m26_cases.py",
+          151,
+          "riskapp.integrations.models.client",
+          "显式子模块"
+        ],
+        [
+          "tools/regression/check_m26_cases.py",
+          152,
+          "riskapp.agent.skill_loader",
+          "显式子模块"
+        ],
+        [
+          "tools/regression/check_m26_cases.py",
+          154,
+          "tools.browser.check_m17_ui.presets",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m26_cases.py",
+          155,
+          "tools.regression.check_t03.free_ports",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m26_cases.py",
+          245,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "tools/regression/check_m26_cases.py",
+          246,
+          "riskapp.app.app",
+          "模块赋值"
+        ],
+        [
+          "tools/regression/check_m28_stack.py",
+          33,
+          "riskapp.runtime.launcher.stack.DesktopStack",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m28_stack.py",
+          34,
+          "riskapp.agent.skill_loader.TOOL_DETAILS",
+          "模块赋值"
+        ],
+        [
+          "tools/regression/check_m28_stack.py",
+          34,
+          "riskapp.agent.skill_loader.CASE",
+          "模块赋值"
+        ],
+        [
+          "tools/regression/check_m28_stack.py",
+          34,
+          "riskapp.agent.skill_loader.RISK",
+          "模块赋值"
+        ],
+        [
+          "tools/regression/check_m32_launcher.py",
+          118,
+          "riskapp.runtime.launcher.manager.read_commands",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m32_launcher.py",
+          118,
+          "riskapp.runtime.launcher.manager.send",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m32_launcher.py",
+          137,
+          "riskapp.runtime.launcher.manager",
+          "显式子模块"
+        ],
+        [
+          "tools/regression/check_m32_launcher.py",
+          138,
+          "riskapp.runtime.launcher.stack.DesktopStack",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m41_boundaries.py",
+          44,
+          "riskapp.agent.skill_loader.skill_path",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_m_replay.py",
+          243,
+          "tools.regression.check_t03.free_ports",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_t03.py",
+          95,
+          "riskapp.integrations.mcp.services.build_service",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_t03.py",
+          96,
+          "riskapp.integrations.mcp.plugins.BUSINESS_TOOLS",
+          "模块赋值"
+        ],
+        [
+          "tools/regression/check_t05.py",
+          137,
+          "riskapp.reports.archive.similar_cases",
+          "显式导入"
+        ],
+        [
+          "tools/regression/check_t07.py",
+          155,
+          "riskapp.simulation.snapshot.SimulationInput",
+          "直接定义"
+        ],
+        [
+          "tools/regression/check_t07.py",
+          155,
+          "riskapp.simulation.snapshot.make_snapshot",
+          "直接定义"
+        ],
+        [
+          "tools/support/model_admin.py",
+          91,
+          "riskapp.app.app",
+          "模块赋值"
+        ],
+        [
+          "tools/support/qa_review_stack.py",
+          44,
+          "riskapp.agent.executor",
+          "显式子模块"
+        ],
+        [
+          "tools/support/qa_review_stack.py",
+          45,
+          "riskapp.integrations.models.client",
+          "显式子模块"
+        ],
+        [
+          "tools/validation/check_management.py",
+          257,
+          "tools.regression.check_t03.free_ports",
+          "直接定义"
+        ],
+        [
+          "tools/validation/check_qa_history.py",
+          87,
+          "riskapp.qa.calculations.history.history_plan",
+          "直接定义"
+        ],
+        [
+          "tools/validation/check_qa_history.py",
+          87,
+          "riskapp.qa.calculations.history.history_stats",
+          "直接定义"
+        ],
+        [
+          "tools/validation/check_qa_release.py",
+          210,
+          "tools.browser.qa_screen_checks.screens",
+          "直接定义"
+        ],
+        [
+          "tools/validation/check_qa_rollback.py",
+          108,
+          "riskapp.runtime.records.tracing.TraceStore",
+          "直接定义"
+        ],
+        [
+          "tools/validation/check_qa_rollback.py",
+          259,
+          "tools.regression.check_m22.listeners",
+          "直接定义"
+        ],
+        [
+          "tools/validation/check_qa_rollback.py",
+          259,
+          "tools.regression.check_m22.wait",
+          "直接定义"
+        ],
+        [
+          "tools/validation/check_qa_rollback.py",
+          250,
+          "riskapp.integrations.models.storage",
+          "显式子模块"
+        ],
+        [
+          "tools/validation/check_qa_rollback.py",
+          251,
+          "riskapp.integrations.models.client",
+          "显式子模块"
+        ],
+        [
+          "tools/validation/check_qa_rollback.py",
+          252,
+          "riskapp.integrations.mcp.client.discover",
+          "直接定义"
+        ],
+        [
+          "tools/validation/check_qa_rollback.py",
+          253,
+          "riskapp.runtime.launcher.stack.DesktopStack",
+          "直接定义"
+        ],
+        [
+          "tools/validation/check_report_qa.py",
+          81,
+          "tools.browser.qa_browser_steps.exercise",
+          "直接定义"
+        ]
+      ],
+      "范围": "AST 逐文件检查相对与绝对导入及别名，函数内按需导入也计入。按静态可见定义、赋值、显式导入及子模块核对，不执行函数。"
+    },
+    "明细口径": {
+      "明细条数": 300,
+      "Python文件数": 308,
+      "交集": 268,
+      "仅Python扫描的空文件或包说明": 40,
+      "仅明细中的非Python资料": 32,
+      "非Python资料分类": {
+        "config": 3,
+        "examples": 1,
+        "pyproject.toml": 1,
+        "riskapp/static": 16,
+        "skills": 9,
+        "uv.lock": 1,
+        "启动工作台.vbs": 1
+      },
+      "差值说明": "308 = 268 个共用 Python 入口加 40 个空或只有说明的包文件。300 = 268 个共用 Python 入口加 32 份网页、技能、配置与脚本等非 Python 文件。",
+      "包文件": [
+        "riskapp/__init__.py",
+        "riskapp/agent/__init__.py",
+        "riskapp/analysis/__init__.py",
+        "riskapp/analysis/cases/__init__.py",
+        "riskapp/analysis/market_risk/__init__.py",
+        "riskapp/analysis/portfolio_risk/__init__.py",
+        "riskapp/integrations/__init__.py",
+        "riskapp/integrations/mcp/__init__.py",
+        "riskapp/integrations/models/__init__.py",
+        "riskapp/market/__init__.py",
+        "riskapp/qa/__init__.py",
+        "riskapp/qa/calculations/__init__.py",
+        "riskapp/qa/evidence/__init__.py",
+        "riskapp/qa/planning/__init__.py",
+        "riskapp/qa/records/__init__.py",
+        "riskapp/reports/__init__.py",
+        "riskapp/runtime/__init__.py",
+        "riskapp/runtime/launcher/__init__.py",
+        "riskapp/runtime/records/__init__.py",
+        "riskapp/runtime/workbench/__init__.py",
+        "riskapp/simulation/__init__.py",
+        "tests/__init__.py",
+        "tests/agent/__init__.py",
+        "tests/analysis/__init__.py",
+        "tests/end_to_end/__init__.py",
+        "tests/integrations/__init__.py",
+        "tests/market/__init__.py",
+        "tests/qa/__init__.py",
+        "tests/regression/__init__.py",
+        "tests/reports/__init__.py",
+        "tests/runtime/__init__.py",
+        "tests/simulation/__init__.py",
+        "tools/__init__.py",
+        "tools/browser/__init__.py",
+        "tools/data/__init__.py",
+        "tools/demo/__init__.py",
+        "tools/maintenance/__init__.py",
+        "tools/regression/__init__.py",
+        "tools/support/__init__.py",
+        "tools/validation/__init__.py"
+      ],
+      "非Python资料": [
+        "config/gateway.yaml",
+        "config/models.yaml",
+        "config/模拟回归基准_v2.json",
+        "examples/contract.json",
+        "pyproject.toml",
+        "riskapp/static/analysis/formulas.css",
+        "riskapp/static/analysis/formulas.js",
+        "riskapp/static/analysis/simulation.js",
+        "riskapp/static/core/app.js",
+        "riskapp/static/core/connection.css",
+        "riskapp/static/core/connection.js",
+        "riskapp/static/core/style.css",
+        "riskapp/static/index.html",
+        "riskapp/static/management/gateway.js",
+        "riskapp/static/management/management.css",
+        "riskapp/static/management/models.js",
+        "riskapp/static/qa/display.js",
+        "riskapp/static/qa/report_qa.css",
+        "riskapp/static/qa/report_qa.js",
+        "riskapp/static/records/records.css",
+        "riskapp/static/records/records.js",
+        "skills/analysis/case_review/SKILL.md",
+        "skills/analysis/comprehensive/SKILL.md",
+        "skills/analysis/greeks/SKILL.md",
+        "skills/analysis/portfolio/SKILL.md",
+        "skills/analysis/report/SKILL.md",
+        "skills/analysis/surface/SKILL.md",
+        "skills/qa/historical_statistics/SKILL.md",
+        "skills/qa/report_qa/SKILL.md",
+        "skills/qa/scenario_analysis/SKILL.md",
+        "uv.lock",
+        "启动工作台.vbs"
+      ]
+    },
+    "历史材料及链接": {
+      "历史资料总数": 473,
+      "逐字节一致数": 377,
+      "一致类型": {
+        ".md": 7,
+        ".docx": 5,
+        ".png": 13,
+        ".gitattributes": 1,
+        ".json": 193,
+        ".txt": 142,
+        ".html": 13,
+        ".py": 3
+      },
+      "其中其他未变文件": 42,
+      "其他未变分类": {
+        ".md": 7,
+        ".docx": 5,
+        ".png": 13,
+        ".gitattributes": 1,
+        ".html": 13,
+        ".py": 3
+      },
+      "其他未变汇总摘要": "7cb5c40625b168ae8d522782b8dedb03a8682ee295312cb0d45ecb39b69928ca",
+      "仅调整链接": {
+        ".md": 92,
+        ".html": 4
+      },
+      "链接核验文档数": 136,
+      "链接核验总数": 3476,
+      "链接分布": {
+        "副本内可达": 3071,
+        "由原项目var验证": 405
+      },
+      "缺失": 0,
+      "本地历史var目标去重数": 395,
+      "历史链接定位摘要": "93461af49a6b35ba477bfd5e95c4edfd6d5b557a46601486ceebc8a66d0d57f6",
+      "口径": "以迁移后的文档目录为基准解析链接，去锚点、解码、合并相对路径。隔离区找不到且目标在 var/ 下时，按原项目根目录逐项查验实际存在性，只检查路径，不打开运行证据。"
+    },
+    "技能比较": [
+      {
+        "原位置": "skills/case_review/SKILL.md",
+        "新位置": "skills/analysis/case_review/SKILL.md",
+        "原SHA256": "2a0c722b2a87092bfe588753639345d8d8c4d40e557b4bbf2ab96d293eb81fcd",
+        "新SHA256": "2a0c722b2a87092bfe588753639345d8d8c4d40e557b4bbf2ab96d293eb81fcd",
+        "逐字节一致": true
+      },
+      {
+        "原位置": "skills/comprehensive/SKILL.md",
+        "新位置": "skills/analysis/comprehensive/SKILL.md",
+        "原SHA256": "60ef0ea1227ecdce77a381bed9532e80b6f3a586aec3711f0a3ab2a8a1084193",
+        "新SHA256": "60ef0ea1227ecdce77a381bed9532e80b6f3a586aec3711f0a3ab2a8a1084193",
+        "逐字节一致": true
+      },
+      {
+        "原位置": "skills/greeks/SKILL.md",
+        "新位置": "skills/analysis/greeks/SKILL.md",
+        "原SHA256": "49f4841f0d206700a05cdab910d043af467bca59f8c1373707b18b2e1fc3b911",
+        "新SHA256": "49f4841f0d206700a05cdab910d043af467bca59f8c1373707b18b2e1fc3b911",
+        "逐字节一致": true
+      },
+      {
+        "原位置": "skills/historical_statistics/SKILL.md",
+        "新位置": "skills/qa/historical_statistics/SKILL.md",
+        "原SHA256": "c9b2da1d30aa44ff61161fd8d8f9c2258bd376c8ac3259391d6038c768c1a8c7",
+        "新SHA256": "c9b2da1d30aa44ff61161fd8d8f9c2258bd376c8ac3259391d6038c768c1a8c7",
+        "逐字节一致": true
+      },
+      {
+        "原位置": "skills/portfolio/SKILL.md",
+        "新位置": "skills/analysis/portfolio/SKILL.md",
+        "原SHA256": "b9a89dc61b0ba261eec04c498ef61821599d1c639f9f47cab1ab64e88f61b20b",
+        "新SHA256": "b9a89dc61b0ba261eec04c498ef61821599d1c639f9f47cab1ab64e88f61b20b",
+        "逐字节一致": true
+      },
+      {
+        "原位置": "skills/report/SKILL.md",
+        "新位置": "skills/analysis/report/SKILL.md",
+        "原SHA256": "9380f066e1bbc86e87bd61a2596fd4b5426420f5e34acff0eba144e02021b3aa",
+        "新SHA256": "9380f066e1bbc86e87bd61a2596fd4b5426420f5e34acff0eba144e02021b3aa",
+        "逐字节一致": true
+      },
+      {
+        "原位置": "skills/report_qa/SKILL.md",
+        "新位置": "skills/qa/report_qa/SKILL.md",
+        "原SHA256": "07813fa81bfedc4512b2e043d9b7c67e72e3fce19bd99598fb93b4047a947de8",
+        "新SHA256": "07813fa81bfedc4512b2e043d9b7c67e72e3fce19bd99598fb93b4047a947de8",
+        "逐字节一致": true
+      },
+      {
+        "原位置": "skills/scenario_analysis/SKILL.md",
+        "新位置": "skills/qa/scenario_analysis/SKILL.md",
+        "原SHA256": "6f1bbb90255d6b215502456c5e07b7621d6c67a6c2e451a6c4eb79fe228a95d2",
+        "新SHA256": "6f1bbb90255d6b215502456c5e07b7621d6c67a6c2e451a6c4eb79fe228a95d2",
+        "逐字节一致": true
+      },
+      {
+        "原位置": "skills/surface/SKILL.md",
+        "新位置": "skills/analysis/surface/SKILL.md",
+        "原SHA256": "84d2cda643bf786224fe9904672ef049c7e186da86c6e12552a5b21caff2da6e",
+        "新SHA256": "84d2cda643bf786224fe9904672ef049c7e186da86c6e12552a5b21caff2da6e",
+        "逐字节一致": true
+      }
+    ],
+    "Web静态资源": {
+      "方式": "仅向隔离工作区的 FastAPI 应用发送进程内 ASGI HTTP GET。保留原始路径和一次解码路径。未进入 lifespan，无端口、业务接口、模型调用或模拟键鼠。",
+      "文件范围": {
+        ".css": 6,
+        ".js": 9,
+        ".html": 1
+      },
+      "扫描文件": [
+        "riskapp/static/analysis/formulas.css",
+        "riskapp/static/analysis/formulas.js",
+        "riskapp/static/analysis/simulation.js",
+        "riskapp/static/core/app.js",
+        "riskapp/static/core/connection.css",
+        "riskapp/static/core/connection.js",
+        "riskapp/static/core/style.css",
+        "riskapp/static/index.html",
+        "riskapp/static/management/gateway.js",
+        "riskapp/static/management/management.css",
+        "riskapp/static/management/models.js",
+        "riskapp/static/qa/display.js",
+        "riskapp/static/qa/report_qa.css",
+        "riskapp/static/qa/report_qa.js",
+        "riskapp/static/records/records.css",
+        "riskapp/static/records/records.js"
+      ],
+      "旧版扁平路径数": 15,
+      "旧路径残留数": 0,
+      "正常响应数": 15,
+      "资源验证": [
+        {
+          "路径": "/static/analysis/formulas.css?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/analysis/formulas.js?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/analysis/simulation.js?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/core/app.js?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/core/connection.css?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/core/connection.js?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/core/style.css?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/management/gateway.js?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/management/management.css?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/management/models.js?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/qa/display.js?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/qa/report_qa.css?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/qa/report_qa.js?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/records/records.css?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        },
+        {
+          "路径": "/static/records/records.js?v=0.23.0",
+          "状态": 200,
+          "字节一致": true
+        }
+      ],
+      "越界拒绝": [
+        {
+          "原始路径": "/static/../__init__.py",
+          "解码路径": "/static/../__init__.py",
+          "状态": 404
+        },
+        {
+          "原始路径": "/static/%2e%2e/__init__.py",
+          "解码路径": "/static/../__init__.py",
+          "状态": 404
+        }
+      ]
+    },
+    "核验前后代码一致": true,
+    "复现命令": ".\\.venv\\Scripts\\python.exe -I -B -X utf8 var\\M44\\optional_checks_v1.py"
+  }
+}

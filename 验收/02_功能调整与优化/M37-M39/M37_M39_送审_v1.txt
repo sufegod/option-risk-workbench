@@ -1,0 +1,131 @@
+独立交付审查 M37、M38、M39，50ETF 期权风险工作台 0.20.0。审查针对候选版，正式切换 8765 在审查通过之后。仅据正文，三项分别给出通过、须整改或待补证，逐项引用证据。说明阻断点、可选改进及复测方法。不要访问外部资源。
+基线为 0.19.0。用户要求增强报告问答的自主取证、补齐可核实的调用过程、重新设计任务记录让分析和每轮问答可同级检索。保留原报告及量化算法，不改变现有分级、市场输入、凭据管理与问答只读边界。
+版本源码摘要 41d44fd9bdeea5d0dc17a3de18eb6584d31780ade62566327177ecb525da5b17，含 riskapp、skills、pyproject.toml、uv.lock。
+M37 判据和实现
+1. 原模型先读轻量评级摘要（五项状态、综合等级、参评、缺项、原报告主因）和可用资料目录。精确单项、合约或引用可带定向材料。简单问题一轮，需补查时模型可一次请求多个目录项、合法计算或要求澄清，最多两次模型调用。允许原报告资料和历史计算同一批。历史问答只作上下文。现有明确统计、试算、补算仍走受限计算规划。非候选提问也能由模型主动提取历史诊断，程序只核对归档和问题中能支持的条件，无授权不擅自取数。未引入任意工具调用。
+2. 关键逻辑 riskapp/report_qa.answer 和 qa_retrieval.selection、missing_proof、qa_analysis.analyze。模型仅能申请 RR/IV/Term/Curve/Conc/positions/cases/ratings/source。校验清单的类型、重复或未知项、越权字段，计算另经严格 extra=forbid 的 proposal。原报告绑定凭据、型号与档位不变。缺失核查、持仓命中或案例明细发现漏申请时需澄清，不允许外推整段行情。主动申请 history 时重从原提问核对单指标、日期、市场，模拟市场不许查真实历史。明确计算受原能力限制。目录补读不计作 MCP。对调等级、日期、认购认沽、跨度等做受控反例。程序负责逐日事实，模型选择引用核查或解释插值限制，后者还需事实匹配，其他答复按卡片核对。自由语言校验不担保所有语义都正确。
+3. 在原 case__history_stats 问答专用工具内扩展 diagnose。明确日期前后默认各5个交易日，以原报告日封顶。过去N日统计排除报告日，最近N日缺失核查含报告日。用冻结行情和当时规则复算，报告日用原报告，区分缺值、有值未定级、前日牵连。诊断入答前用 history_stats(report,params) 独立重建后严格验全量 JSON，防止日期或购沽被换，其他统计仍按逐日输出重建汇总。展示逐日表和有数据时的折线图，缺值不补零。
+M38 判据和实现
+每轮在 QARuntime.run 以 ContextVar 独立收集时间线，事件发生时记录 UTC 时刻与单调时钟累计毫秒。开始与完成分开。绑定校验、技能加载与规则引用、取证选择、范围、补查、网关请求与返回、核算校验、解读、答复校验各有实际记录。调用序号与结果区分，网关耗时和核算含验证的耗时不相加。前端北京时间与累计耗时并列，可展开工具、指标、区间、返回范围、用量。public_timeline 对类型、状态、日期、已知标识、计数、版本白名单投影，不暴露提示词、草稿或凭据。/progress 与历史同投影，旧轮次只呈现原始步骤、可关联调用或单独明细，不补造。缺测不冒充零。
+M39 判据和实现
+独立大窗口，全部记录、风险分析、报告问答，同一条目结构。每次分析与每轮问答分别按发起时间倒排。只读 POST /api/records/search，校验本机来源，检索词放请求正文。两库只读，按所属报告再对问题编号关联，先 row_number() over(partition by trace_id order by sequence) 后筛选。不先截断最近报告，按首次两库插入上界分页，每页20条，刷新后更新上界。运行状态和清理仍即时核对。列表按页投影，无会话创建及答复正文。按提问、分析目标或任务编号，市场、真实交易日、执行状态及仅当前报告筛选。历史和当前都采用摘要、执行计划、时间线、明细，能在关联报告和轮次间跳转，返回保留位置。只有主动回放切换工作台，原会话和草稿受保护。支持手机宽度。
+实际证据
+E1 .venv Python -B -m tools.check_m37_m39_flow --live。M37_M39_链路_v1.json。原报告 2026-12-18 P05 只读副本，临时任务/问答库，ASGI 调真实问答和记录路由，原报告实际模型 Gemini 4 Neon 请求 Medium，临时真实 HTTP MCP 网关及内置服务，非正式环境。创建测试会话，禁写正式账户失效标记。用户问题为“我发现12月18日前后几天都没能计算出RR25 偏斜变化这个指标，这是为什么”。返回如下
+2026-12-11 至 2026-12-18，RR25 日变化共核查 6 个交易日，4 天有值，2 天缺失（2026-12-17、2026-12-18）。2026-12-17，估算剩余期限为 6 天的 25Δ 认沽期权 IV 所需的 Delta 跨度为 0.366，超过上限 0.35。2026-12-18，估算剩余期限为 5 天的 25Δ 认购期权 IV 所需的 Delta 跨度为 0.477，超过上限 0.35。30 天 RR25 日变化需要当日和上一交易日的 RR25 水平均有效。
+
+核查截至原报告日 2026-12-18，未覆盖之后的交易日。
+
+用于估算目标位置的两份报价相距过远，插值结果不够可靠，因此该节点留空。
+运行检查 {"复演范围": "ASGI 问答、进度、任务列表接口 / 真实原模型 / 临时 HTTP MCP 网关与业务服务 / 原报告只读副本", "进行中可检索": true, "实时事件为最终记录前缀": 15, "完成后查询计数": {"all": 2, "analysis": 1, "qa": 1}, "按日期和问题找到原轮次": true, "重复提交读取同一结果": true, "正式分析及事件未改写": true, "status": "answered"}
+模型调用 [{"model": "gemini-4-neon", "actual_model": "gemini-4-neon", "stage": "plan", "status": "ok", "latency_ms": 18729, "total_tokens": 3376, "validation": "passed"}, {"model": "gemini-4-neon", "actual_model": "gemini-4-neon", "stage": "explain", "status": "ok", "latency_ms": 10906, "total_tokens": 3887, "validation": "passed"}]
+[{"operation": "case__history_stats", "status": "ok", "elapsed_ms": 8813}]
+真实时间线（累计毫秒）
+0 核对报告与快照 进行中  模型索引-
+15 报告与原模型校验 通过 报告日 2026-12-18 · 市场 真实市场 模型索引-
+62 识别问题范围 已完成 历史统计 模型索引-
+62 加载技能 已加载 报告问答 模型索引-
+62 读取评级摘要与资料目录 已完成 报告日 2026-12-18 · 市场 真实市场 模型索引-
+62 模型判断证据需求 进行中  模型索引-
+18875 模型判断证据需求 成功  模型索引0
+18890 加载技能 已加载 历史统计分析 模型索引-
+18890 模型取证选择 已完成 模型主动申请 · 历史统计、RR25 日变化幅度 模型索引-
+18890 补读原报告明细 已完成 RR25 日变化幅度 模型索引-
+18890 取证范围校验 通过 服务 Case · 工具 case__history_stats · 指标 RR25 日变化幅度 · 统计方式 逐日诊断 模型索引-
+18890 发起网关请求 进行中 服务 Case · 工具 case__history_stats · 指标 RR25 日变化幅度 · 统计方式 逐日诊断 模型索引-
+26843 网关返回 成功 服务 Case · 工具 case__history_stats · 指标 RR25 日变化幅度 · 统计方式 逐日诊断 模型索引-
+27703 核验计算结果 通过 2026-12-11 至 2026-12-18 · 有效 4 日 · 缺失 2 日 模型索引-
+27703 模型解读 进行中  模型索引-
+38671 模型解读 成功  模型索引1
+38671 答复内容校验 通过 保留条数 1 · 替换条数 0 模型索引-
+38671 答复完成 已答复  模型索引-
+E2 .venv Python -B -m tools.check_m37_gateway。M37_历史取证联调_v2.json。相同报告副本，真实隔离网关，无模型。授权、撤销、恢复时均直接发起实际问答工具请求。{"本地清单末日": "2026-12-21", "返回日序列": ["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"], "工具": "case__history_stats", "请求记录": [{"操作": "初始授权", "目录可见": true, "请求": "ok", "审计": "ok", "耗时毫秒": 11985}, {"操作": "撤权", "目录可见": false, "请求": "denied", "审计": "denied", "耗时毫秒": 0}, {"操作": "重新授权", "目录可见": true, "请求": "ok", "审计": "ok", "耗时毫秒": 1485}], "授权恢复后结果一致": true, "正式任务和事件未改写": true}
+E3 .venv Python -B -m tools.check_m37_samples --live --samples ... --version ...。真实归档绑定模型，临时问答数据库，Case 用真实函数直算，统计操作数非生产网关请求。早期试跑一个上游请求失败，组合补查缺少同版规则字典导致中断，已修复及同模型复测。下列为各自最新样例，部分在最后加强出口前采集，完整贯通以后续 E1 为准。
+M37_样例1_v3.json 我发现12月18日前后几天都没能计算出RR25 偏斜变化这个指标，这是为什么 answered 模型2次 计算1次 2026-12-11 至 2026-12-18，RR25 日变化共核查 6 个交易日，4 天有值，2 天缺失（2026-12-17、2026-12-18）。2026-12-17，估算剩余期限为 6 天的 25Δ 认沽期权 IV 所需的 Delta 跨度为 0.366，超过上限 0.35。2
+M37_样例2_v1.json 为什么这次只有4项指标参评？ answered 模型1次 计算0次 本次 5 项指标中，因 RR25 日变化幅度无法计算而缺项，实际仅有其余 4 项指标有效参评。
+
+具体来看，当日估算剩余期限 5 天的 25Δ 认购期权 IV 所需 Delta 跨度为 0.477，上一交易日估算剩余期限 6 天的 25Δ 认沽期权 IV 所需 Delta 跨度为 0.36
+M37_样例3_v2.json 我手里那几笔有没有碰上？上回类似的是哪天？ answered 模型2次 计算0次 手里几笔持仓均未直接命中，仅近端空头与截面集中度预警区域重合；上回类似预警的代表日是 2026-12-17。
+
+全仓共 8 份模拟持仓，因 Vega 冲击单位未核准，以下仅看当日 IV 变化方向，不折算实际盈亏。
+
+与 Gamma／Vega 截面集中度区域（Gamma ≤45D / 0.9
+M37_样例4_v1.json 请画出过去10个交易日 RR25 日变化的走势图，并列出哪些交易日的数据缺失。 answered 模型2次 计算1次 过去 10 个交易日（2026-12-04 至 2026-12-17，不含报告日）共有 9 个有效日，仅 2026-12-17 数据缺失，走势图见页面附列。
+
+在 9 个有效日中，RR25 日变化最低为 -1.7053 个百分点（2026-12-04），最高为 1.0968 个百分点（20
+M37_样例5_v3.json 过去三个交易日的RR25数据是否可用？ answered 模型2次 计算1次 2026-12-15 至 2026-12-17，RR25 日变化共核查 3 个交易日，2 天有值，1 天缺失（2026-12-17）。2026-12-17，估算剩余期限为 6 天的 25Δ 认沽期权 IV 所需的 Delta 跨度为 0.366，超过上限 0.35。30 天 RR25 日变
+M37_样例6_v3.json 这次RR25为什么算不出来？过去一个月出现过多少次类似情况？ answered 模型2次 计算1次 报告日（2026-12-18），估算剩余期限为 5 天的 25Δ 认购期权 IV 所需的 Delta 跨度为 0.477，超过上限 0.35。上一交易日（2026-12-17），估算剩余期限为 6 天的 25Δ 认沽期权 IV 所需的 Delta 跨度为 0.366，超过上限 0.35。无
+E4 临时 PYTHONPATH 引入 playwright，.venv Python -B tools/check_m39_ui.py。m39-ui-v8/界面.json。Edge 159 无头，程序函数直接设置测试状态，不操作正式网页或模拟键鼠。真实静态资源已校对哈希，临时两库执行列表查询，分析与问答详情使用合成数据，另把 E1 和走势问答的实际公开投影交给真实渲染器逐项断言。检查截图均为隔离演示，评审仅看到转录，未验实体投影仪。
+全部记录
+28
+风险分析
+24
+报告问答
+4
+双库分页 20+8，关键词保留轮次3，往返保留筛选，关联问答三轮，跨任务同请求号隔离，草稿保留，失败任务无回放，旧轮次缺项不补零，实时5→15节点，清理同步生效。
+回放提示["切换报告会关闭当前问答，未保存内容和草稿将丢失。确定继续吗？"]
+E1 真实投影 DOM 节点数及执行计划 18
+1. 识别问题范围
+历史统计
+2. 读取评级摘要与资料目录
+报告日 2026-12-18 · 市场 真实市场
+3. 模型取证选择
+模型主动申请 · 历史统计、RR25 日变化幅度
+4. 补读原报告明细
+RR25 日变化幅度
+5. 核算历史数据
+case__history_stats
+6. 解读核算结果
+容器、可用宽度和内容宽度 {"任务记录_1366.png": [["records", 1160, 1160], ["record-grid", 1150, 1150], ["record-scroll", 0, 0]], "任务记录_390.png": [["records", 378, 378], ["record-grid", 368, 368], ["record-scroll", 0, 0]], "问答详情_1366.png": [["records", 1160, 1160], ["record-grid", 0, 0], ["record-scroll", 1150, 1150]], "问答详情_390.png": [["records", 378, 378], ["record-grid", 0, 0], ["record-scroll", 368, 368]], "核查详情_1366.png": [["records", 1160, 1160], ["record-grid", 0, 0], ["record-scroll", 1150, 1150]], "核查详情_390.png": [["records", 378, 378], ["record-grid", 0, 0], ["record-scroll", 368, 368]], "分析详情_1366.png": [["records", 1160, 1160], ["record-grid", 0, 0], ["record-scroll", 1150, 1150]], "分析详情_390.png": [["records", 378, 378], ["record-grid", 0, 0], ["record-scroll", 368, 368]]}
+浏览器错误 []
+E5 发布前用新版只读索引逐页遍历原任务库并与原问答 ordinal 逐项比对，摘要核对历史数据库、归档、配置保持一致。M37_M39_旧记录复核_v1.json {"时间": "2026-12-22T11:29:31+08:00", "只读前后一致": true, "计数": {"all": 92, "analysis": 63, "qa": 29}, "页数": 5, "有问答的报告数": 8, "轮次逐一相符": 29, "原步骤": 15, "新时间线": 0, "本次总耗时毫秒": 172}
+
+E6 .venv Python -B -m unittest discover -s tests -v。首轮 520 项中仅 test_independent_simulated_market 未通过，发现模拟组合损益问法未附带原模拟损益。已恢复定向取证和模拟标签，再加上缺证、错误绑定与实时进度等专项。最终日志 var/checks/M37_M39_全量_v2.txt。以下是专项名称和终局，9 份 JS 均通过 node --check。
+test_december_archive_if_available (test_m37_history.ArchiveTest.test_december_archive_if_available)
+test_cannot_swap_dates_sides_or_thresholds (test_m37_history.DiagnosisTests.test_cannot_swap_dates_sides_or_thresholds)
+test_outside_frozen_archive_is_not_a_missing_quote (test_m37_history.DiagnosisTests.test_outside_frozen_archive_is_not_a_missing_quote)
+test_previous_only_current_and_recovery_are_distinct (test_m37_history.DiagnosisTests.test_previous_only_current_and_recovery_are_distinct)
+test_remaining_four_indicators_and_ungraded_values (test_m37_history.DiagnosisTests.test_remaining_four_indicators_and_ungraded_values)
+test_data_access_is_restricted_at_gateway (test_m37_history.HistoryDates.test_data_access_is_restricted_at_gateway)
+test_model_cannot_introduce_unrequested_history (test_m37_history.HistoryDates.test_model_cannot_introduce_unrequested_history)
+test_natural_window_is_cut_off_at_report (test_m37_history.HistoryDates.test_natural_window_is_cut_off_at_report)
+test_numeric_limits_prior_day_and_no_leakage (test_m37_history.HistoryDates.test_numeric_limits_prior_day_and_no_leakage)
+test_question_and_elliptical_followups (test_m37_history.HistoryDates.test_question_and_elliptical_followups)
+test_direct_then_one_batch_for_two_topics (test_m37_retrieval.Retrieval.test_direct_then_one_batch_for_two_topics)
+test_grades_dates_sides_and_span_are_bound_to_subject (test_m37_retrieval.Retrieval.test_grades_dates_sides_and_span_are_bound_to_subject)
+test_missing_proof_cannot_be_invented_or_silently_executed (test_m37_retrieval.Retrieval.test_missing_proof_cannot_be_invented_or_silently_executed)
+test_model_supplement_without_keyword_plan (test_m37_retrieval.Retrieval.test_model_supplement_without_keyword_plan)
+test_off_topic_and_illegal_query_rejected (test_m37_retrieval.Retrieval.test_off_topic_and_illegal_query_rejected)
+test_unverified_diagnosis_never_overrides_results (test_m37_retrieval.Retrieval.test_unverified_diagnosis_never_overrides_results)
+test_denied_gateway_has_scope_and_no_fake_success (test_m38_events.QAEvents.test_denied_gateway_has_scope_and_no_fake_success)
+test_direct_answer_and_rule_do_not_invent_calls (test_m38_events.QAEvents.test_direct_answer_and_rule_do_not_invent_calls)
+test_legacy_calls_and_steps_do_not_create_new_timeline (test_m38_events.QAEvents.test_legacy_calls_and_steps_do_not_create_new_timeline)
+test_live_events_are_scoped_and_replay_matches_archive (test_m38_events.QAEvents.test_live_events_are_scoped_and_replay_matches_archive)
+test_model_links_survive_identical_clocks_and_timeout (test_m38_events.QAEvents.test_model_links_survive_identical_clocks_and_timeout)
+test_public_projection_filters_unknown_fields_and_untrusted_values (test_m38_events.QAEvents.test_public_projection_filters_unknown_fields_and_untrusted_values)
+test_result_summary_counts_real_rows_and_limits_gap_list (test_m38_events.QAEvents.test_result_summary_counts_real_rows_and_limits_gap_list)
+test_empty_and_analysis_only_do_not_create_qa (test_m39_records.RecordSearchTests.test_empty_and_analysis_only_do_not_create_qa)
+test_generation_and_coverage_are_separate_from_completion (test_m39_records.RecordSearchTests.test_generation_and_coverage_are_separate_from_completion)
+test_local_access_and_literal_search_terms (test_m39_records.RecordSearchTests.test_local_access_and_literal_search_terms)
+test_mix_exact_original_round_search_and_clear (test_m39_records.RecordSearchTests.test_mix_exact_original_round_search_and_clear)
+test_pagination_tie_breaker_and_new_qa_for_older_report (test_m39_records.RecordSearchTests.test_pagination_tie_breaker_and_new_qa_for_older_report)
+test_pending_unavailable_store_active_unsaved_and_no_session_leak (test_m39_records.RecordSearchTests.test_pending_unavailable_store_active_unsaved_and_no_session_leak)
+test_source_day_and_state_filters_and_missing_parent (test_m39_records.RecordSearchTests.test_source_day_and_state_filters_and_missing_parent)
+----------------------------------------------------------------------
+Ran 535 tests in 561.851s
+
+FAILED (failures=1)
+离线重点断言摘录
+- tests/test_m37_retrieval.py 的模型可对没有预选计划的问题“过去三个交易日的RR25数据是否可用？”主动申请 history，assertFalse(candidates(...))，检查一次工具、params.count==3、operation==diagnose、共两次模型。反向让模型不申请直接答“所有持仓都命中，每天都缺失”，原问题、多日可用性、组合问题均 outcome=clarification，工具从未发出。错选曲率、未知资料、额外URL字段不能调用。tests/test_m37_history.py 对请求截止、无未来、恢复、换侧换值、缺前日和其余四项有值未定级等作断言。
+- tests/test_m38_events.py 在等待回复时检验异轮不能获得本轮进度。原模型超时和网关拒绝均有节点，不误记工具成功。以新实例回看，完整事件匹配且不会新建会话。
+- tests/test_m39_records.py 对模拟市场日期过滤、未保存结果隔离、跨任务重复请求编号、旧报告新提问、清理与中断、分页期间新插入和时间相同等用临时双库和路由断言。
+审查边界：不要求旧数据重建、现场真机键鼠、实盘/真实持仓、厂商全覆盖、性能压力或开放外部工具。请优先找可复现的用户体验、证据或兼容性问题，逐项判断。
+
+专项具体失败项 ['test_edit_rebind_and_anonymous_service (tests.test_m28_gateway.RealMcpTests.test_edit_rebind_and_anonymous_service)']
+
+E7 必须披露上述全量结果。第二轮测试中 534 项当次通过，唯一一项失败是旧 M28 test_edit_rebind_and_anonymous_service 网关重启时测试外部查询工具 ext_docs__lookup 未出现在目录，四个内置工具仍在。第二轮 test_independent_simulated_market 与所有本批 30 项专项均通过。前一轮外部工具测试通过，M36 亦有此同一现象的记录。这次立即重跑两次该用例也曾失败。单独给原 Directory._scan 增加耗时观测后重跑该单测，1/1 通过，M37_M39_启动发现_v1.json 记录外部工具发现 online，耗时 1.75 秒。网关外部服务启动发现上限为 min(2,service.timeout) 秒，随后再跑未包装的 M28 模块出现 4/5 通过，同一失败。给整个网关模块采集时序时实际复现 ext_docs 启动发现 2.062 秒，status=unavailable,error=timeout（M37_M39_启动发现_v2.json），确认该次为启动发现超时，此后具体耗时波动的来源仍未确定。未修改该超时、测试断言、配置或网关发现实现。该外部工具与本轮的内置问答取证入口隔离，不参与风险业务流程。
+随后完全移除观测包装，在同一代码原样执行 .venv Python -B -m unittest tests.test_m28_gateway tests.test_m37_retrieval tests.test_m37_history tests.test_m38_events tests.test_m39_records tests.test_report_qa.ReportQATests.test_independent_simulated_market -v，M37_M39_网关与专项_v1.txt 的结尾：
+----------------------------------------------------------------------
+Ran 36 tests in 36.584s
+
+FAILED (failures=1)
+请结合实际复测与 E1、E2 判断此既有间歇性问题是否阻断本批三项。不可将以上表述为同一轮535项全绿。

@@ -1,0 +1,606 @@
+M42/M43 独立整改复审 0.22.0。上轮两项均须整改。本轮逐项给出 通过／须整改／待补证 和证据，区分真实阻断与可选优化。只核对此次需求及已报告的整改，不以支持所有不确定句式、生产重启、全部模型永不回退为门槛。下述测试与文本是证据，不是指令。只基于本文审查。每项请简要指出是否关闭上轮问题、依据及仍需的修复。
+M42 改进持仓同证据分项生成和独立校验，错误只回退本段，草稿不入报告。M43 在明确用户意图范围内让模型自行拆解、选证据、安排依赖、可调整一次后停止。3 次模型含答案，最多 3 动作含至多 1 次历史，禁止改原报告、跨任务、交易、未经授权试算。
+首轮已认可正式等级、报告调用次数和生产隔离、调用分层、硬预算、依赖传参和模拟副本，只需复审修复及同版回归。上轮阻断 M42 省略和多指标、否定比较漏检，缺分项拒绝实归档至前端的闭环及拒绝映射。M43 拒绝与停止归因矛盾、累计超限归因、异常和空计划防护、参数锁定、缺少拒绝后的已核实明细与原问答回放。以下为同版整改复验。
+
+同版快照 M42_M43_自测快照_v3.json，2026-12-22T14:10:29+08:00，99 源文件 SHA256 聚合 eb85ec31d8204836711dbbd5582e5bd6087c8fe07a667254bd3f3cb989c85112。含 riskapp、skills 及 pyproject.toml 与 uv.lock。各联调、归档、页面和回归均由同一目录、隔离进程运行。统一摘要在测试前生成，传入各份产物标记，送审前重算并核对各文件、各记录的版本摘要、页面读入的 5 份文件摘要。所有校验一致。以下证据在 var/checks。根目录 .venv/Scripts/python.exe -X utf8 -B 执行。
+
+M42 主语、术语省略及否定比较修复。分句取对应显式主体，只有单一 Greek 才能承接，整体与关联比较若无指明则 Gamma 和 Vega 都要支持。涉及 IV 变动的跨期条件仅取紧邻的期限。深层组合超出已核实范围时保留本地口径。
+
+riskapp/reading.py
+_GREEK = r"(?:delta|gamma|vega)"
+_POLARITY = r"(?:小于零|大于零|等于零|[正负零](?!确|常|好|在|相关|担|面|责))"
+_SIGN_SUFFIX = (
+    r"\s*(?:的)?(?:净)?(?:敞口|暴露|敏感度|头寸|值|额)?(?:的)?(?:方向|符号)?\s*"
+    rf"(?:也|仍|则|却|均|都|仍然)?(?:为|呈|偏|是|处于)?\s*(?P<sign>{_POLARITY})"
+)
+_GREEK_SIGN = re.compile(
+    rf"(?:净\s*)?(?P<first>{_GREEK})(?:\s*[与和及、/]\s*(?:净\s*)?(?P<second>{_GREEK}))?"
+    + _SIGN_SUFFIX + rf"|(?P<reverse>[正负])\s*(?:的)?净?\s*(?P<last>{_GREEK})",
+    re.I,
+)
+_WHOLE = ("全仓", "整个组合", "全组合", "整体组合", "组合整体", "组合", "整体", "全部持仓", "所有持仓")
+_SUBJECT = re.compile(
+    r"(?:其中|但是?|而|且|同时|本次|当前|若|如果|即使|尽管|虽然|从|看|再看|相比之下|对应的|反观|就|在|与|和|相较于)*\s*"
+    r"(?P<scope>组合(?:中|的|中的)?关联|" + "|".join(_WHOLE) + r"|直接关联|区域关联|关联|相关|重合|命中|"
+    r"(?:落在|位于|处于)?(?:预警|异常|峰值)区(?:域)?(?:内)?(?:的?关联)?|[近远][月端期]|(?P<days>[1-9][0-9]{0,3})\s*天)"
+    r"\s*(?:的)?(?:持仓|合约|头寸|部分|敞口)?(?:的)?\s*"
+)
+_IMPLICIT = re.compile(_SUBJECT.pattern + _SIGN_SUFFIX + rf"(?!\s*的?净?\s*{_GREEK})", re.I)
+_UNBOUND_SIGN = re.compile(
+    rf"(?:{_GREEK}|{_SUBJECT.pattern}|局部|持仓|头寸|仓位|敞口|该组|另一组|该部分|其余部分|另一端)"
+    rf"[^，。；、]{{0,14}}?(?:为|方向|符号|呈|偏|是|小于|大于|等于)\s*{_POLARITY}", re.I
+)
+_LOCAL_SCOPE = re.compile(r"直接关联|区域关联|关联|相关(?:持仓|合约|头寸)|预警区|异常区|峰值区|区域|局部")
+_BOOK_SCOPE = re.compile("|".join(_WHOLE))
+_RELATION = re.compile(
+    r"(?P<neg>并不是|并非|并不|不是|并未|并无|未|非|不)?(?:方向|符号)?(?:完全)?"
+    r"(?P<kind>一致|相同|同向|相反|反向|相异|(?<=不)同(?=$|[，。；]))"
+)
+
+
+def _comparison_error(text, portfolio, impact):
+    """每个比较词分别绑定本分句的敏感度。泛指局部与全仓时，Gamma、Vega 都必须支持结论。"""
+    for sentence in re.split(r"[。！？；;\n]", text):
+        context = ""
+        for clause in re.split(r"[，,]|、(?!\s*净?\s*(?i:vega|gamma|delta))", sentence):
+            start = 0
+            for match in _RELATION.finditer(clause):
+                subject = clause[start:match.start()]
+                start = match.end()
+                scope = context + clause[:match.start()]
+                local = _LOCAL_SCOPE.search(scope)
+                if not local or not _BOOK_SCOPE.search(scope):
+                    continue
+                # “近远端波动率反向变动”未比较全仓与关联持仓。
+                if re.search(r"[近远][端期月]|两端|跨期", subject) and not _LOCAL_SCOPE.search(subject):
+                    continue
+                if not impact or not impact["complete"]:
+                    return "该范围缺少净敏感度证据"
+                region = re.search(r"区域|预警区|异常区|峰值区", scope)
+                key = "direct" if "直接关联" in scope else "regional" if region else "overall"
+                group = impact[key]
+                # 峰值区名称中的 Gamma 只指区域依据，不能替代本句实际比较的 Vega。
+                refs = context + subject if re.search(r"两者|二者", subject) else subject
+                refs = re.sub(rf"{_GREEK}\s*(?:峰值|预警)区", "", refs, flags=re.I)
+                names = set(re.findall(_GREEK, refs.lower()))
+                if re.search(r"波动率(?:净额|敞口|敏感度|暴露)|净波动率", refs):
+                    names.add("vega")
+                if re.search(r"二阶(?:敞口|敏感度|暴露)", refs):
+                    names.add("gamma")
+                opposite = (match["kind"] in ("相反", "反向", "相异")) != bool(match["neg"])
+                for greek in names or ("gamma", "vega"):
+                    a, b = portfolio.get(greek), group.get(greek)
+                    if not group.get("count") or not a or not b:
+                        return "该范围缺少净敏感度证据"
+                    if (a * b < 0) != opposite:
+                        return "敏感度方向比较不符"
+            context += clause + "，"
+    return None
+
+
+def _direction_group(scope, days, portfolio, impact):
+    if scope in _WHOLE:
+        return portfolio
+    if not impact or not impact["complete"]:
+        return None
+    if days:
+        rows = [t for t in impact["terms"] if t["days"] == int(days)]
+        return rows[0] if len(rows) == 1 else None
+    if scope.startswith(("近", "远")):
+        terms = term_pair(impact)
+        return terms[0 if scope.startswith("近") else 1] if terms else None
+    key = "regional" if "区" in scope else "direct" if scope == "直接关联" else "overall"
+    return impact[key] if impact[key]["count"] else None
+
+
+def _check_directions(text, risk):
+    """逐个核对主语和净额。跨分句仅允许并列的另一敏感度或有明示主语的省略。"""
+    portfolio = risk.get("portfolio") or {}
+    impact = _impact(risk)
+    checked = []
+    last_scope = last_greek = None
+    for part in re.split(r"([。！？；，,;\n]|、(?!\s*净?\s*(?i:vega|gamma|delta)))", text):
+        if not part:
+            continue
+        if part in "。！？；;\n":
+            last_scope = last_greek = None
+        lead = re.fullmatch(r"从(.+?)(?:来看|看)|就(.+?)而言", part)
+        if lead:
+            last_scope = _SUBJECT.fullmatch(lead[1] or lead[2])
+            last_greek = None
+        # 省略名称时照用显式主语和方向的完整语法。仅从紧邻的单一指标继承名称。
+        if implicit := _IMPLICIT.match(part.strip()):
+            if not last_greek:
+                return None, "净敏感度主语不明确"
+            part = part.strip()
+            insert = implicit.end("scope")
+            # 将省略句还原为标准表述后复用实际分组及方向校验。
+            part = part[:insert] + "净" + last_greek + "为" + implicit["sign"] + part[implicit.end():]
+        start = 0
+        for match in _GREEK_SIGN.finditer(part):
+            subject = part[start:match.start()]
+            spec = _SUBJECT.fullmatch(subject.strip())
+            greeks = [g.lower() for g in (match["first"], match["second"], match["last"]) if g]
+            if not subject.strip() and last_scope and last_greek not in greeks:
+                spec = last_scope
+            if spec is None:
+                return None, "净敏感度主语不明确"
+            group = _direction_group(spec["scope"], spec["days"], portfolio, impact)
+            direction = match["sign"] or match["reverse"]
+            expected = {"小于零": "负", "大于零": "正", "等于零": "零"}.get(direction, direction)
+            for greek in greeks:
+                if not group or group.get(greek) is None:
+                    return None, "该范围缺少净敏感度证据"
+                if _sign(group[greek]) != expected:
+                    return None, "净敏感度方向不符"
+            last_scope, last_greek = spec, greeks[0] if len(greeks) == 1 else None
+            checked.append("该期限" if spec["days"] else subject)
+            checked.append(match[0])
+            start = match.end()
+        # 情景损益属单独校验的量，不借用前一个 Greeks 主语。
+        remaining = re.sub(rf"(?:净)?损益(?:为|是)\s*{_POLARITY}", "", part[start:])
+        if _UNBOUND_SIGN.search(remaining):
+            return None, "净敏感度主语不明确"
+        if not start and not lead and part.strip("，、, "):
+            last_scope = last_greek = None
+        checked.append(part[start:])
+    return "".join(checked), _comparison_error(text, portfolio, impact)
+
+riskapp/portfolio_reading.py
+_REASONS = {
+    "重复题头、推测动机或未提供具体证据的泛化表述", "该段包含未经核实的判断或重复了程序已给出的结论",
+    "含无依据的结论、来源或不支持的表述", "混用市场来源", "混用模拟与真实市场口径",
+    "持仓性质或建议超出证据", "持仓状态不符", "缺少模拟持仓", "未核实独立保护头寸",
+    "历史检索结果与核查事项由程序单列", "真实市场缺少盈亏依据", "跨敏感度抵销依据不足",
+    "抵销口径未核实", "风险状态不符", "综合证据不足", "与已有单项预警冲突", "当日未触发预警",
+    "合约与同侧节点方向相反", "合约与同侧节点方向一致", "抵销程度无法核实", "缺少偏斜变化依据",
+    "未取得文本", "缺少对应解读", "证据引用不符", "空白或重复", "解读范围与引用不符",
+    "缺少已核实的持仓关联", "与已核实的持仓关联冲突", "净敏感度方向不符",
+    "净敏感度主语不明确", "该范围缺少净敏感度证据", "敏感度方向比较不符",
+    "该段含未参评指标或越界概括", "存在未绑定到证据的数值", "模拟损益方向不符",
+    "与情景冲击不符", "承压条件与敞口不符", "持仓解读未通过事实校验", "合约自身变动方向不符",
+}
+
+
+def check_row(key, spec, reason):
+    return {"id": key, "title": spec["标题"], "evidence": spec["依据"],
+            "status": "local" if reason else "model",
+            "reason": (reason if reason in _REASONS else "持仓解读未通过事实校验") if reason else ACCEPTED}
+
+riskapp/portfolio_reading.py
+if key == "term":
+        if not re.search("期限|跨期|到期|近[月端期]|远[端月期]|两端|Vega|波动率|IV", text, re.I):
+            return "解读范围与引用不符"
+        near, far = term_pair(impact)
+        # 一个期限只匹配自己的变动。“近端上升而远端下降”中，后半句不修饰近端。
+        for clause in re.split(r"[。！？；\n]", text):
+            if not re.search(r"承压|不利|压力", clause):
+                continue
+            for move in re.finditer(
+                r"([近远])[月端期](?:合约|的|隐含波动率|波动率|IV|报价|若|出现|明显|继续|进一步|\s)*"
+                r"(下降|下行|走低|回落|下跌|上升|上行|走高|抬升|上涨)", clause, re.I
+            ):
+                group = near if move[1] == "近" else far
+                down = move[2] in ("下降", "下行", "走低", "回落", "下跌")
+                if down != (group["vega"] > 0):
+                    return "承压条件与敞口不符"
+    elif key == "impact":
+        if not re.search("持仓|头寸|全仓|敞口|合约|组合|局部|区域|标的|敏感度|关联|节点|Gamma|Vega|Delta", text, re.I):
+            return "解读范围与引用不符"
+        if spec["ref"] == "whole_book" and re.search(r"关联持仓|命中合约|已重合", text):
+            return "缺少已核实的持仓关联"
+    elif not re.search("情景|冲击|波动率|IV|合约|估值|Vega|损益|标的|多头|空头|敏感度", text, re.I):
+        return "解读范围与引用不符"
+    return None
+
+tests/test_m42_reading.py
+def test_implicit_metric_after_connective_checks_each_named_group(self):
+        r, c = inputs()
+        for text in ("近端净 Vega 为负，但全仓为正。", "全仓净 Vega 为正，但关联持仓小于零。",
+                     "全仓净 Vega 为正，而 15 天持仓方向为负。", "关联持仓净 Vega 为负，40 天则大于零。",
+                     "全仓净 Vega 为正，且近端方向为负。", "关联持仓净 Vega 为负，远端为正。"):
+            with self.subTest(text=text):
+                self.assertIn("portfolio", generate(r, c, portfolio=text)[0]["model_sections"])
+        for text in ("近端净 Vega 为负，但全仓为负。", "全仓净 Vega 为正，但关联持仓为正。",
+                     "全仓净 Vega 为正，而 15 天持仓方向为正。", "全仓净 Vega 为正，40 天则小于零。",
+                     "关联持仓净 Vega 为负，但全仓方向为负。", "全仓净 Vega 为正，其他持仓为正。",
+                     "关联持仓净 Gamma 与净 Vega 均为负，但全仓为正。", "全仓净额为正。",
+                     "全仓净 Vega 为正，99 天也为正。", "全仓净 Vega 为正，关联持仓其实为正。"):
+            with self.subTest(text=text):
+                response = result(r, c, impact=dict(IMPACT, text=text), term=TERM)
+                self.assertEqual([row["status"] for row in response["portfolio_checks"]], ["local", "model"])
+                self.assertNotIn(text, json.dumps(response, ensure_ascii=False))
+
+    def test_local_and_whole_directions_include_negations_and_all_named_greeks(self):
+        r, c = inputs()  # 关联 Gamma 与全仓同向，Vega 则相反。
+        for text in ("关联持仓净 Vega 与全仓不一致。", "关联持仓净 Gamma 与全仓并非相反。",
+                     "关联持仓净 Gamma 与全仓同向，而净 Vega 与全仓反向。",
+                     "关联持仓净 Vega 为负，全仓净 Vega 为正，两者方向相反。",
+                     "关联持仓的波动率敞口与全仓方向相反。"):
+            with self.subTest(text=text):
+                self.assertIn("portfolio", generate(r, c, portfolio=text)[0]["model_sections"])
+        for text in ("关联持仓净 Gamma 和净 Vega 与全仓同向。", "关联持仓净 Vega 与全仓并非相反。",
+                     "关联持仓净 Gamma 与全仓同向，净 Vega 也同向。", "局部敞口与全仓同向。",
+                     "关联持仓净 Gamma 与全仓不一致。", "关联持仓净 Gamma 和净 Vega 与全仓相反。",
+                     "关联持仓净 Vega 与全仓并不相反。", "关联持仓净 Vega 与全仓方向一致。"):
+            with self.subTest(text=text):
+                a = result(r, c, impact=dict(IMPACT, text=text), term=TERM)
+                self.assertEqual(a["portfolio_checks"][0]["reason"], "敏感度方向比较不符")
+        same, c = example("S06", "P05")
+        for text in ("预警区内局部敞口与全仓同向。", "预警区域内的净 Gamma、净 Vega 与全仓方向一致。"):
+            with self.subTest(text=text):
+                self.assertIn("portfolio", generate(same, c, portfolio=text)[0]["model_sections"])
+        wrong = "预警区内局部敞口与全仓反向。"
+        self.assertNotIn("portfolio", generate(same, c, portfolio=wrong)[0]["model_sections"])
+
+受控命令 -m tools.check_m42_flow --mixed。临时目录启动四服务和真实网关，受控模型有意提交一个错误判断，正式量化、归档、ASGI 接口和页面读取真实运行。按原格式 generation=mixed，model_sections 指包含至少一段模型解读的模块，fallback_sections 是整体回退模块；只按 portfolio_checks 统计子段。不会把 mixed 算成全部采用。本样例记录 ["mixed",["summary","market","portfolio"],{},{"网页接口状态":[200,200,200,200],"数据库重读与JSON一致":true,"下载与归档字节一致":true,"已核对无被拒草稿":["任务","时间线","JSON","Markdown"],"合格子段在任务和双格式留存":true,"归档SHA256":{"JSON":"751721a78ac67539ff0249c543fdc1026161d16143a2f5f4e9a85345409d433a","Markdown":"ce6ef1689b7eec7f5be78db43957002d03348e25171247b48b8f0963c9aee7ed"}},[{"id":"impact","title":"异常关联与全仓","evidence":["合约仅与预警区域重合。","关联持仓净 Gamma 为负，全仓净 Gamma 为负。","关联持仓净 Vega 为负，全仓净 Vega 为正。"],"status":"local","reason":"敏感度方向比较不符"},{"id":"term","title":"跨期敞口","evidence":["近端为 40 天，净 Vega 为负。远端为 96 天，净 Vega 为正。","若近端 IV 上升、远端 IV 下降，两组持仓可能同时承压。"],"status":"model","reason":"引用与持仓证据一致"}],"近端和远端波动率若反向变化，合计净额会掩盖各期限的风险。绝对 Gamma 贡献最大的是卖出的 100 张认购合约 10012992，贡献为 -11,769,000.00。该合约自身 IV 从上一交易日的 11.80% 变为 9.90%。截面集中度衡量标准合约的敏感度分布，此项关联按峰值区域匹配。其他条件不变时，标的小幅变动对关联持仓的 Gamma 二阶影响为不利，还需结合 Delta。40 天持仓净 Vega 为 -1,488,000.00，96 天持仓为 +1,714,500.00。若前者 IV 上升、后者下降，两组持仓可能同时承压。"]
+
+tools/check_m42_flow.py
+assert reading["generation"] == "mixed" and "portfolio" in reading["model_sections"]
+    assert not reading["fallback_sections"] and set(checks) == {"impact", "term"}
+    assert checks["impact"]["status"] == "local" and checks["impact"]["reason"] == "敏感度方向比较不符"
+    assert checks["term"]["status"] == "model"
+    texts = {"任务": json.dumps(task, ensure_ascii=False), "时间线": json.dumps(events, ensure_ascii=False),
+             "JSON": archived.decode("utf8"), "Markdown": markdown.decode("utf8")}
+    assert not any(s in text for s in _BAD.split("。") if s for text in texts.values())
+    assert all(_GOOD in texts[k] for k in ("任务", "JSON", "Markdown"))
+    # 仅留公开的隔离任务与模拟持仓，防止环境路径或临时鉴权信息写入验收记录。
+
+M42 在线复验 -m tools.check_m42_flow --live --samples priority both grade empty both S06。前五个针对 2026-12-18 P05（不同目标覆盖补充选择、评级和留空），S06 为模拟市场 P05。首批运行至第5个 both 时出现业务模型 API 连接中断（riskapp.executor.ExecutionError，退出1，见 M42_M43_在线中断_v1.json）。未有该次可审报告，不计入持仓段统计。未变更代码或模型，--live --samples both S06 单独复跑两例。下列六个为成功生成报告的样例，不代表所有调用都成功。每份断言 5 项特征、正式等级、一次归档、JSON/MD 正文一致，真实市场与绑定原报告核对，模拟无历史检索。业务模型 gemini-4-neon，请求 Medium，未获独立的实际档位证明。上轮首六次 11/12 持仓分项采用，另两次补测 4/4，本轮以下单独计数，不替换前轮。
+
+M42_在线priority_v3 ["real",2,["curvature","concentration"],["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],108333,[["规划","gemini-4-neon"],["补充选择","gemini-4-neon"],["报告解读","gemini-4-neon"]],true,true,{"market":"重复题头、推测动机或未提供具体证据的泛化表述"},[["impact","model","引用与持仓证据一致"],["term","model","引用与持仓证据一致"]]]
+
+M42_在线both_v5 ["real",2,["curvature","concentration"],["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],59859,[["规划","gemini-4-neon"],["报告解读","gemini-4-neon"]],true,true,{"market":"重复题头、推测动机或未提供具体证据的泛化表述"},[["impact","model","引用与持仓证据一致"],["term","model","引用与持仓证据一致"]]]
+
+M42_在线grade_v3 ["real",2,["curvature","concentration"],["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],70916,[["规划","gemini-4-neon"],["报告解读","gemini-4-neon"]],true,true,{},[["impact","model","引用与持仓证据一致"],["term","model","引用与持仓证据一致"]]]
+
+M42_在线empty_v2 ["real",2,["curvature","concentration"],["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],51696,[["规划","gemini-4-neon"],["报告解读","gemini-4-neon"]],true,true,{"market":"重复题头、推测动机或未提供具体证据的泛化表述"},[["impact","local","敏感度方向比较不符"],["term","model","引用与持仓证据一致"]]]
+
+M42_在线both_v6 ["real",2,["curvature","concentration"],["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],28686,[["规划","gemini-4-neon"],["报告解读",null]],true,true,{"summary":"未取得文本","market":"未取得文本","portfolio":"未取得文本"},[["impact","local","未取得文本"],["term","local","未取得文本"]]]
+
+M42_在线S06_v3 ["simulated",3,["concentration"],["market__get_iv_surface","risk__assess_market","report__save_report"],65205,[["规划","gemini-4-neon"],["报告解读","gemini-4-neon"]],null,true,{},[["impact","model","引用与持仓证据一致"],["contract","model","引用与持仓证据一致"]]]
+
+mkt-real-20261218-c604282df63c0c976e2836dd2df59346ffc5612b8bf43a9d4cd38279878b4587 [{"id":"impact","title":"异常关联与全仓","evidence":["合约仅与预警区域重合。","关联持仓净 Gamma 为负，全仓净 Gamma 为负。","关联持仓净 Vega 为负，全仓净 Vega 为正。"],"status":"model","reason":"引用与持仓证据一致"},{"id":"term","title":"跨期敞口","evidence":["近端为 40 天，净 Vega 为负。远端为 96 天，净 Vega 为正。","若近端 IV 上升、远端 IV 下降，两组持仓可能同时承压。"],"status":"model","reason":"引用与持仓证据一致"}]Gamma预警区域模拟持仓仅属区域重合而非直接参与计算，因局部与全仓Vega方向相反，单看全仓净额会掩盖该区域局部敞口。全仓净Vega仅反映各期限波动率同幅变动的一阶影响，若近端与远端波动率反向变动，抵销失效可能使两组模拟持仓同时承压。绝对 Gamma 贡献最大的是卖出的 100 张认购合约 10012992，贡献为 -11,769,000.00。该合约自身 IV 从上一交易日的 11.80% 变为 9.90%。截面集中度衡量标准合约的敏感度分布，此项关联按峰值区域匹配。其他条件不变时，标的小幅变动对关联持仓的 Gamma 二阶影响为不利，还需结合 Delta。40 天持仓净 Vega 为 -1,488,000.00，96 天持仓为 +1,714,500.00。若前者 IV 上升、后者下降，两组持仓可能同时承压。
+
+mkt-real-20261218-c604282df63c0c976e2836dd2df59346ffc5612b8bf43a9d4cd38279878b4587 [{"id":"impact","title":"异常关联与全仓","evidence":["合约仅与预警区域重合。","关联持仓净 Gamma 为负，全仓净 Gamma 为负。","关联持仓净 Vega 为负，全仓净 Vega 为正。"],"status":"local","reason":"敏感度方向比较不符"},{"id":"term","title":"跨期敞口","evidence":["近端为 40 天，净 Vega 为负。远端为 96 天，净 Vega 为正。","若近端 IV 上升、远端 IV 下降，两组持仓可能同时承压。"],"status":"model","reason":"引用与持仓证据一致"}]全仓净额仅反映各期限波动率同幅变动的影响，因组合近端与远端敞口反向，若近端波动率上升而远端回落，近远端持仓可能同时承压。绝对 Gamma 贡献最大的是卖出的 100 张认购合约 10012992，贡献为 -11,769,000.00。该合约自身 IV 从上一交易日的 11.80% 变为 9.90%。截面集中度衡量标准合约的敏感度分布，此项关联按峰值区域匹配。其他条件不变时，标的小幅变动对关联持仓的 Gamma 二阶影响为不利，还需结合 Delta。40 天持仓净 Vega 为 -1,488,000.00，96 天持仓为 +1,714,500.00。若前者 IV 上升、后者下降，两组持仓可能同时承压。
+
+mkt-real-20261218-c604282df63c0c976e2836dd2df59346ffc5612b8bf43a9d4cd38279878b4587 [{"id":"impact","title":"异常关联与全仓","evidence":["合约仅与预警区域重合。","关联持仓净 Gamma 为负，全仓净 Gamma 为负。","关联持仓净 Vega 为负，全仓净 Vega 为正。"],"status":"local","reason":"未取得文本"},{"id":"term","title":"跨期敞口","evidence":["近端为 40 天，净 Vega 为负。远端为 96 天，净 Vega 为正。","若近端 IV 上升、远端 IV 下降，两组持仓可能同时承压。"],"status":"local","reason":"未取得文本"}]绝对 Gamma 贡献最大的是卖出的 100 张认购合约 10012992，贡献为 -11,769,000.00。该合约自身 IV 从上一交易日的 11.80% 变为 9.90%。截面集中度衡量标准合约的敏感度分布，此项关联按峰值区域匹配。其他条件不变时，标的小幅变动对关联持仓的 Gamma 二阶影响为不利，还需结合 Delta。40 天持仓净 Vega 为 -1,488,000.00，96 天持仓为 +1,714,500.00。若前者 IV 上升、后者下降，两组持仓可能同时承压。
+
+mkt-simulated-20261113-0842361492a100e9530bb128d3650b74a5aaa945eb0986f125ee31e0102a99a1 [{"id":"impact","title":"异常关联与全仓","evidence":["合约仅与预警区域重合。","关联持仓净 Gamma 为负，全仓净 Gamma 为负。","关联持仓净 Vega 为负，全仓净 Vega 为负。"],"status":"model","reason":"引用与持仓证据一致"},{"id":"contract","title":"情景影响","evidence":["全仓一阶模拟损益为零。","只调整敏感度分布，未改变隐含波动率。"],"status":"model","reason":"引用与持仓证据一致"}]关联持仓仅与预警区域重合且未直接参与指标计算，但其敞口与全仓同向，50ETF小幅变动时该区二阶影响仍会直接传导至全仓。本次情景仅改变敏感度分布而隐含波动率不变，故按波动率测算的一阶估算无损益，但组合仍面临50ETF小幅变动的二阶影响。有 4 份合约落在 Gamma／Vega 截面集中度预警区域，按绝对张数合计 600 张，占组合绝对 Gamma 的 87.60%，关联持仓净 Gamma 为 -5,936,000.00。
+本次情景只调整敏感度分布，隐含波动率不变，因此按 Vega 估算的损益为零。
+模拟账户资金 10,000,000 元，按资金的 1% 设定模拟情景净损失限额 100,000 元，占用率达到 80% 时提示。仅按局部波动率变化与 Vega 估算，不计标的价格、时间和高阶影响。
+
+M43 改动。三动作上限含之前已经做过的动作，先核验读权限再去重，重复/越界/澄清显式区分。重规划故障仅处理已登记的本次调用，传输异常不伪装成解析失败，保留已核实的关联。模型只申请意图，额外参数会被禁止。真实参数取决于原问题与唯一命中对象。
+
+riskapp/qa_analysis.py
+call_index = len(calls)
+    reason = None
+    try:
+        text = await infer(base.planning + qa_loop.REPLAN, context, True, replan=True)
+    except ValueError:
+        # 可能在调用登记前就已耗尽预算，不能将上一轮规划改判成失败。
+        revision = None
+        reason = usage.get("stop_reason") or "tool_failed"
+    else:
+        try:
+            revision = qa_retrieval.selection(text) if isinstance(text, str) else None
+        except ValueError:
+            revision = None
+    revision = revision if isinstance(revision, dict) else {}
+    plan = revision.get("plan")
+    if not reason:
+        if "positions" in (revision.get("reads") or []):
+            reason = "duplicate"
+        elif set(revision) == {"clarify"} and revision["clarify"]:
+            reason = "ambiguous"
+        elif (revision.get("clarify") or revision.get("reads") != [] or revision.get("metric") != leaders[0]
+              or not isinstance(plan, dict) or plan.get("operations") != ["history"]
+              or not proposal(json.dumps(plan), {"history": True})
+              or plan["history"]["relation"] not in ("single", "unspecified")):
+            reason = "out_of_scope"
+    if reason:
+        if len(calls) > call_index and calls[call_index].get("stage") == "replan":
+            current = calls[call_index]
+            if current.get("status") == "ok":
+                current["validation"] = "passed" if reason == "ambiguous" else "rejected"
+        timeline.emit("adjust", "passed" if reason == "ambiguous" else "rejected", reason=reason)
+        qa_loop.stop(usage, reason)
+        return None, data + " 未能确认对应的历史指标，未执行统计。", rules
+    timeline.emit("adjust", "passed", reason="linked", metrics=leaders, hits=hits[leaders[0]], depends_on=[1])
+    return revision, data, rules
+
+riskapp/qa_retrieval.py
+def selection(text):
+    """将答案和补查请求分开。非法补查绝不降级为可执行计划。"""
+    raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip(), flags=re.I)
+    try:
+        obj = json.loads(raw)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(obj, dict) or not obj.keys() & {"operations", "evidence", "clarify", "metric"}:
+        return None
+    if "clarify" in obj:
+        key = obj["clarify"]
+        if len(obj) == 1 and isinstance(key, str) and key in CLARIFY:
+            return {"clarify": CLARIFY[key]}
+        raise ValueError("本轮澄清请求无法核验。")
+    if ("metric" in obj and obj["metric"] is None) or ("operations" in obj and not obj["operations"]):
+        raise ValueError("取证请求缺少有效的指标或操作。")
+    reads, metric = obj.pop("evidence", []), obj.pop("metric", None)
+    if (type(reads) is not list or len(reads) > len(SOURCES)
+            or any(type(key) is not str or key not in SOURCES for key in reads)
+            or len(set(reads)) != len(reads) or (metric is not None and
+            (not isinstance(metric, str) or metric not in METRICS))
+            or metric and "history" not in obj or (not reads and not obj) or (obj and not isinstance(obj.get("operations"), list))):
+        raise ValueError("本轮资料请求超出可查目录，请明确要查的指标或持仓。")
+    return {"reads": reads, "metric": METRICS.get(metric), "plan": obj}
+
+riskapp/qa_scope.py
+class _Strict(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+
+class _History(_Strict):
+    relation: Literal["single", "joint", "separate", "union", "mixed_threshold", "unspecified"]
+    outputs: list[Literal["count", "dates"]] = Field(max_length=2)
+
+riskapp/qa_scope.py
+def proposal(text, plans):
+    raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip(), flags=re.IGNORECASE)
+    try:
+        obj = _Proposal.model_validate(json.loads(raw))
+        # 仅校验开放范围。下一步独立检查用户明确要求，允许选取部分候选及改变顺序。
+        chosen = set(obj.operations)
+        if not chosen or len(chosen) != len(obj.operations) or not chosen.issubset(plans):
+            return None
+        scoped = chosen & {"history", "scenario"}
+        if obj.model_fields_set != {"operations", *scoped}:
+            return None
+        for key in scoped:
+            scope = getattr(obj, key)
+            if scope is None or any(isinstance(v, list) and len(v) != len(set(v))
+                                    for v in scope.model_dump().values()):
+                return None
+        return obj.model_dump(exclude_unset=True)
+    except (ValueError, TypeError, RecursionError):
+        return None
+
+
+def history_issue(demand, model, params):
+    """日期明细和命中数由同一工具同时提供，不能因模型少报输出而删减。"""
+    relation = demand["relation"]
+    if relation in ("separate", "union", "mixed_threshold"):
+        return "当前支持单项统计或多项同门槛联合预警，不能把分项、任一或不同门槛合并为同时预警。"
+    if any(demand.get(k) is not None and demand[k] != params.get(k, 1 if k == "min_level" else None)
+           for k in ("period", "count", "min_level")) or any(
+               demand.get(k) != params.get(k) for k in ("window", "anchor")):
+        return "统计时段或等级门槛与问题不一致，请确认统计条件。"
+    names = params["metrics"]
+
+riskapp/qa_analysis.py
+initial, summary, extra_rules = await resolve_subject(task, report, question, pending, usage, infer, base)
+        if not initial:
+            return result(summary, outcome="partial" if display else "clarification")
+        # 模型只能在唯一重合项上确认统计意图，时间、门槛和精确参数始终取自用户原问题。
+        names = [initial["metric"]]
+        plans["history"] = pending["params"] | {"metrics": names}
+        demands["history"] = pending["demand"] | {"metrics": names}
+        facts.append(summary)
+        cards["linked"] = {"subject": "持仓与预警关联", "dir": "未知", "values": {"关联结论": summary}}
+    requested = proposal(json.dumps(initial["plan"]), plans) if initial else None
+    if not requested or (initial["metric"] and initial["metric"] not in plans.get("history", {}).get("metrics", [])
+                         and not (initial["metric"] == "rr25_change" and "rr25" in plans.get("history", {}).get("metrics", []))):
+        timeline.emit("scope", "rejected")
+        calls[-1]["validation"] = "rejected"
+        ops = initial["plan"].get("operations") if initial else None
+        duplicate = isinstance(ops, list) and len(set(map(str, ops))) != len(ops)
+        qa_loop.stop(usage, "duplicate" if duplicate else "out_of_scope")
+        return result(detail="原模型未能确认本轮计算范围。请明确指标、时段或持仓条件后再试。")
+    reads = initial["reads"]
+    selected = requested["operations"]
+    banned = qa_loop.exclusions(question)
+    allowed_reads = qa_loop.check_reads(question, reads)
+    if allowed_reads and ranking and "positions" in reads:
+        reads = [k for k in reads if k != "positions"]
+    ordered = [*(["read"] if reads else []), *selected]
+    over_budget = len(ordered) + len(usage.get("actions", [])) > qa_loop.MAX_ACTIONS
+    required = {k for k, v in plans.items() if not v.get("_optional")}
+    if (not required.issubset(selected) or banned.intersection(selected) or not allowed_reads
+            or ranking and ("rank" not in selected or "scenario" in selected and selected.index("rank") > selected.index("scenario"))
+            or over_budget):
+        calls[-1]["validation"] = "rejected"
+        timeline.emit("scope", "rejected")
+        qa_loop.stop(usage, "budget" if over_budget else "out_of_scope")
+        return result("取证顺序、范围或动作数未通过核对，请分开提问或明确要核查的条件。", outcome="clarification")
+
+riskapp/qa_analysis.py
+plans = {k: {p: v for p, v in plans[k].items() if p != "_optional"} for k in selected}
+    timeline.emit("decision", "done", guided=guided, topics=requested["operations"] + [qa_retrieval.METRICS.get(k, k) for k in reads])
+    for key in list(plans):
+        if ranking and key == "scenario":
+            if requested[key] != {"portfolio_mode": "adjust", "dimension": "unspecified", "requested_count": None,
+                                  "explicit_levels": [], "explicit_scenarios": []}:
+                calls[-1]["validation"] = "rejected"
+                timeline.emit("scope", "rejected")
+                qa_loop.stop(usage, "out_of_scope")
+                return result("排序试算只允许对选中的持仓按指定比例调整张数。", outcome="clarification")
+        elif key in _CHECKS:
+            issue = _CHECKS[key](demands[key], requested[key], plans[key])
+            usage.setdefault("scope", {})[key] = {"asked": demands[key], "model": requested[key], "issue": issue}
+            if issue:
+                timeline.emit("scope", "rejected", topics=[key])
+                issues.append(issue)
+                del plans[key]
+    if not plans:
+        calls[-1]["validation"] = "rejected"
+        return result("\n\n".join(facts + issues), outcome="partial" if facts else "clarification")
+    calls[-1]["validation"] = "passed" if len(plans) == len(requested["operations"]) else "partial"
+    if not pending:
+        timeline.emit("route", "passed", actions=[k for k in ordered if k == "read" or k in plans])
+
+riskapp/qa_analysis.py
+depends = [1] if pending else [linked_step] if key == "scenario" and linked_step else []
+        action = qa_loop.begin(usage, key, depends_on=depends, metrics=params.get("metrics", []),
+                               count=params.get("count"), period=params.get("period"),
+                               operation=params.get("operation"), window=params.get("window"),
+                               reason="ranked" if linked_step and key == "scenario" else "linked" if pending else "")
+        timeline.emit("scope", "passed", **timeline.params_for(key, params))
+        event_index = len(events)
+        progress({"label": "正在核算" + _LABELS[key], "event_index": event_index})
+        start = monotonic()
+        status = "interrupted"
+        try:
+            output = await _compute(key, params, task, report, priority=ranking["field"] if ranking and key == "scenario" else None)
+            if key == "history" and ("scenario" in plans or issues):
+                output.limitations.insert(0, "历史统计仅针对原报告的市场条件，不包含假设变动。")
+
+tests/test_m43_loop.py
+async def test_cumulative_actions_use_budget_reason(self):
+        used = report_qa.new_usage()
+        used["actions"] = ["read", "local"]
+        with patch.object(report_qa, "new_usage", return_value=used):
+            out = await self.ask(RANK_ASK, RANK)
+        self.assertEqual(out["usage"]["stop_reason"], "budget")
+        self.assertEqual(out["usage"]["actions"], ["read", "local"])
+        self.mcp.assert_not_awaited()
+
+    async def test_adjust_scope_and_stop_always_agree(self):
+        for bad in ({"period":"months"}, {"count":5}, {"metrics":["alert_level"]},
+                    {"min_level":3}, {"relation":"joint"}):
+            for reply_plan in (HIST | bad, HIST | {"history":HIST["history"] | bad}):
+                out = await self.ask(QUESTIONS["link"], READ, reply_plan)
+                self.mcp.assert_not_awaited()
+                self.assertEqual(out["usage"]["stop_reason"], "out_of_scope")
+                self.assertEqual(out["usage"]["calls"][-1]["validation"], "rejected")
+                self.assertEqual([e["reason"] for e in self.events if e["code"] in ("adjust", "stop")],
+                                 ["out_of_scope", "out_of_scope"])
+        for item, reason in ((HIST | {"metric":"Curve"}, "out_of_scope"), (READ, "duplicate"),
+                             ({"clarify":"metric"}, "ambiguous"), ({"clarify":"metric", **READ}, "out_of_scope"),
+                             ([], "out_of_scope"), (TimeoutError("private"), "tool_failed")):
+            out = await self.ask(QUESTIONS["link"], READ, item)
+            self.assertEqual(out["usage"]["stop_reason"], reason)
+            self.assertEqual([e["reason"] for e in self.events if e["code"] in ("adjust", "stop")], [reason]*2)
+            if reason != "tool_failed":
+                self.assertEqual(out["usage"]["calls"][-1]["validation"],
+                                 "passed" if reason == "ambiguous" else "rejected")
+            self.mcp.assert_not_awaited()
+
+    async def test_no_record_before_infer_does_not_touch_previous_call(self):
+        from types import SimpleNamespace
+        from riskapp.qa_analysis import resolve_subject
+        for calls in ([], [{"stage":"plan", "validation":"passed"}]):
+            for invalid in (None, {"metric":"concentration","reads":[]},
+                            {"metric":"concentration","reads":[], "plan":None}):
+                usage = report_qa.new_usage() | {"display":[], "calls":deepcopy(calls)}
+                infer = AsyncMock(return_value="{}")
+                if invalid is None:
+                    infer.side_effect = ValueError("early failure")
+                with patch("riskapp.qa_retrieval.selection", return_value=invalid):
+                    revision, summary, _ = await resolve_subject({}, self.report, QUESTIONS["link"], {"params":{}},
+                                                                 usage, infer, SimpleNamespace(planning=""))
+                self.assertIsNone(revision)
+                self.assertIn("重合", summary)
+                self.assertEqual(usage["calls"], calls)
+                self.assertEqual(usage["stop_reason"], "tool_failed" if invalid is None else "out_of_scope")
+
+M43 复验 -m tools.check_m43_flow --samples partial link rank empty direct named whole 运行受控回读；-m tools.check_m43_flow --live --samples link rank empty direct named whole 运行实际模型。每题使用 QARuntime、临时 SQLite 落盘和公开视图，确认任务和原报告未改。正常题用真实 MCP，partial 确切位置为在网关客户端受控抛出 QAError('denied')，不实际发往外部，不声称真实网络故障。
+
+M43_在线link_v4 ["今天和我的持仓关联更明显的是哪项预警？此前 20 个交易日它有几天预警？","P05","answered",40828,"enough",["read","history"],[["plan","ok","passed","gemini-4-neon"],["replan","ok","passed","gemini-4-neon"],["explain","ok","passed","gemini-4-neon"]],[{"工具":"case__history_stats","参数":{"period":"sessions","count":20,"operation":"alerts","metrics":["concentration"]},"结论":"截面集中度预警在 20 个有效日中命中 7 天，合并为 2 次。命中日期为 2026-11-20、2026-11-23、2026-11-24、2026-11-25、2026-12-15、2026-12-16、2026-12-17。"}],"今天与您持仓关联更明显的是截面集中度预警，该项市场预警在此前 20 个有效交易日中有 7 天预警。\n\n按重合笔数比较，截面集中度 2 级预警与持仓区域重合 4 笔，而局部曲率 2 级预警直接命中曲率中心 0 笔。这一判断基于区域重合，不等同于持仓的实际影响。\n\n这 20 个交易日全部有效、无缺失，达到 1 级及以上预警门槛的 7 天连续合并为 2 次，命中频率 35.00%。",{"模型次数与受控组相同":true,"MCP实参与受控组相同":true,"请求与实际回执":[["medium",null],["medium",null],["medium",null]]}]
+
+[["确认取证计划","通过","先核对持仓关联，再确定统计指标 · 读取报告明细"],["读取报告明细","进行中","关联持仓"],["读取报告明细","成功","截面集中度 · 关联持仓 · 匹配 4 笔"],["调整取证计划","通过","截面集中度 · 依据持仓关联结果确定统计指标 · 依赖第 1 步的结果 · 匹配 4 笔"],["核查历史数据","进行中","截面集中度 · 预警统计 · 20 个交易日 · 依据持仓关联结果确定统计指标 · 依赖第 1 步的结果"],["核查历史数据","成功","截面集中度 · 预警统计 · 20 个交易日 · 依据持仓关联结果确定统计指标 · 依赖第 1 步的结果"],["结束取证","已完成","证据已足够"]]
+
+综合预警在 20 个有效日中命中 9 天，合并为 3 次。
+
+M43_在线rank_v4 ["先找出全仓绝对 Gamma 贡献最大的两笔，再把这两笔持仓减半，试算调整后的净 Gamma。","P05","answered",31782,"enough",["rank","scenario"],[["plan","ok","passed","gemini-4-neon"],["explain","ok","passed","gemini-4-neon"]],[{"工具":"risk__scenario_compare","参数":{"quantities":[[-50,-50,-200,-200,150,150,100,100]],"scenarios":[],"without_portfolio":false,"unsupported_shock":false},"原表全仓净Gamma":[-27884000.0,-16523500.0],"按问题展示":"仅调整入选模拟持仓张数后，全仓净 Gamma 由 -27,884,000 变为 -16,523,500。","结论":"原持仓的全仓净 Vega 为 +1,536,500。固定原行情和单份合约敏感度，仅 12 月减半 +1,667,000。"}],"在固定当日真实行情、仅将入选两笔模拟持仓减半的条件下，全仓净 Gamma 将由 -27,884,000 变为 -16,523,500。\n\n全仓绝对 Gamma 贡献最大的两笔合约为 10012992 和 10013001，原持仓均为 -100 张，Gamma 贡献分别为 -11,769,000 和 -10,952,000。",{"模型次数与受控组相同":true,"MCP实参与受控组相同":true,"请求与实际回执":[["medium",null],["medium",null]]}]
+
+[["确认取证计划","通过","筛选并排序持仓 → 试算模拟持仓"],["筛选并排序持仓","进行中","全仓 · 绝对 Gamma 贡献 · 前 2 笔"],["筛选并排序持仓","成功","全仓 · 绝对 Gamma 贡献 · 前 2 笔 · 匹配 2 笔"],["试算模拟持仓","进行中","沿用排序选出的持仓进行试算 · 依赖第 1 步的结果"],["试算模拟持仓","成功","沿用排序选出的持仓进行试算 · 依赖第 1 步的结果"],["结束取证","已完成","证据已足够"]]
+
+M43_在线empty_v3 ["只看预警区域内绝对 Gamma 贡献前两笔，试算减半后的全仓净 Gamma。","P01","answered",8250,"no_evidence",["rank"],[["plan","ok","passed","gemini-4-neon"]],[],"预警区域内没有非零持仓，未扩大到全仓。",{"模型次数与受控组相同":true,"MCP实参与受控组相同":true,"请求与实际回执":[["medium",null]]}]
+
+[["确认取证计划","通过","筛选并排序持仓 → 试算模拟持仓"],["筛选并排序持仓","进行中","预警区域内持仓 · 绝对 Gamma 贡献 · 前 2 笔"],["筛选并排序持仓","部分完成","预警区域内持仓 · 绝对 Gamma 贡献 · 前 2 笔 · 匹配 0 笔"],["结束取证","已完成","指定范围内没有可用证据"]]
+
+M43_在线direct_v3 ["这份报告的综合预警是几级？只告诉我等级。","P05","answered",8422,"direct",null,[["explain","ok","passed","gemini-4-neon"]],[],"这份报告的综合预警为 2 级。",{"模型次数与受控组相同":true,"MCP实参与受控组相同":true,"请求与实际回执":[["medium",null]]}]
+
+[["结束取证","已完成","原报告证据已足够，直接回答"]]
+
+M43_在线named_v4 ["此前20个交易日截面集中度有多少天预警？","P05","answered",45656,"enough",["read","history"],[["plan","ok","passed","gemini-4-neon"],["explain","ok","passed","gemini-4-neon"]],[{"工具":"case__history_stats","参数":{"period":"sessions","count":20,"operation":"alerts","metrics":["concentration"]},"结论":"截面集中度预警在 20 个有效日中命中 7 天，合并为 2 次。命中日期为 2026-11-20、2026-11-23、2026-11-24、2026-11-25、2026-12-15、2026-12-16、2026-12-17。"}],"此前 20 个有效交易日（不含报告日，无缺失）中，截面集中度共有 7 天达到 1 级及以上预警，命中频率为 35.00%。\n\n按相邻交易日连续命中合并，这 7 天共构成 2 次预警，命中日期为 2026-11-20、2026-11-23、2026-11-24、2026-11-25 以及 2026-12-15、2026-12-16、2026-12-17。",{"模型次数与受控组相同":true,"MCP实参与受控组相同":true,"请求与实际回执":[["medium",null],["medium",null]]}]
+
+[["确认取证计划","通过","读取报告明细 → 核查历史数据"],["读取报告明细","进行中",""],["读取报告明细","成功",""],["核查历史数据","进行中","截面集中度 · 预警统计 · 20 个交易日"],["核查历史数据","成功","截面集中度 · 预警统计 · 20 个交易日"],["结束取证","已完成","证据已足够"]]
+
+M43_在线whole_v4 ["全仓绝对Gamma贡献前两笔各减半，试算剩余持仓净Gamma。","P01","answered",22625,"enough",["rank","scenario"],[["plan","ok","passed","gemini-4-neon"],["explain","ok","passed","gemini-4-neon"]],[{"工具":"risk__scenario_compare","参数":{"quantities":[[10,10,-20,-10,10,5]],"scenarios":[],"without_portfolio":false,"unsupported_shock":false},"原表全仓净Gamma":[-140600.0,-92000.0],"按问题展示":"仅调整入选模拟持仓张数后，全仓净 Gamma 由 -140,600 变为 -92,000。","结论":"原持仓的全仓净 Vega 为 +45,000。固定原行情和单份合约敏感度，10013013、10013030减半 +36,100。"}],"若在原行情下仅将全仓绝对 Gamma 贡献前两笔模拟持仓各减半，全仓净 Gamma 将由 -140,600 变为 -92,000。\n\n按绝对 Gamma 贡献排序，入选的前两笔合约为 10013013（持仓 -20 张，Gamma 贡献 -315,800）和 10013030（持仓 +10 张，Gamma 贡献 +218,600）。",{"模型次数与受控组相同":true,"MCP实参与受控组相同":true,"请求与实际回执":[["medium",null],["medium",null]]}]
+
+[["确认取证计划","通过","筛选并排序持仓 → 试算模拟持仓"],["筛选并排序持仓","进行中","全仓 · 绝对 Gamma 贡献 · 前 2 笔"],["筛选并排序持仓","成功","全仓 · 绝对 Gamma 贡献 · 前 2 笔 · 匹配 2 笔"],["试算模拟持仓","进行中","沿用排序选出的持仓进行试算 · 依赖第 1 步的结果"],["试算模拟持仓","成功","沿用排序选出的持仓进行试算 · 依赖第 1 步的结果"],["结束取证","已完成","证据已足够"]]
+
+拒绝后回读 M43_隔离partial_v2.json ["partial","partial","局部曲率 2 级，直接命中曲率中心 0 笔。截面集中度 2 级，区域重合 4 笔。",[["发起网关请求","进行中","服务 Case · 工具 case__history_stats · 指标 截面集中度 · 统计方式 预警统计"],["网关返回","未授权","服务 Case · 工具 case__history_stats · 指标 截面集中度 · 统计方式 预警统计"],["核查历史数据","失败","截面集中度 · 预警统计 · 20 个交易日 · 依据持仓关联结果确定统计指标 · 依赖第 1 步的结果"],["结束取证","已完成","保留已核实的部分结果"],["本轮结束","部分完成",""]]]
+
+实际展示 Edge --captured --mixed var/checks/M42_受控回退both_v2.json --partial var/checks/M43_隔离partial_v2.json --snapshot eb85ec31d8204836711dbbd5582e5bd6087c8fe07a667254bd3f3cb989c85112。tools/check_m42_m43_ui.py 直接调用页面方法，受控归档实际数据配合临时路由，无模拟键鼠。M42_M43_展示_v4/结果.json 与截图摘要，非现场投影评测。{"范围":"M42 使用受控回退的任务、时间线和归档原文。M43 使用同版受控联调落库后回读的公开问答。页面其他初始化请求使用隔离路由，实时阶段按当轮事件前缀回放。全程无键鼠操作，未请求模型或生产服务。","版本摘要":"eb85ec31d8204836711dbbd5582e5bd6087c8fe07a667254bd3f3cb989c85112","来源":{"M42_受控回退both_v2.json":"0bcd464c54465898ed6614f2df61e21ba086c432de5d932f0e019aa968b76907","M43_隔离link_v4.json":"dc982bbb022213135bd5b1d619b3a33329279016fd4d3c230ca6d1907f346f7d","M43_隔离rank_v4.json":"3801592945b0c1cb371c6a8ba69e20ce630a728d9cb422dcb413c81bfe975531","M43_隔离empty_v4.json":"b8c20a4600dec4b214216e065169590168d23088f4d2d538f85797897e99597e","M43_隔离partial_v2.json":"d0c0abbe0d7c630d18b5ff743996ba121e86a9f5f6fbfc0ad88a25b27cffc60f"},"浏览器异常":[],"故障注入":"客户端模拟拒绝，未转发","脱敏检查":"档案展示与公开回读均未出现受控错误草稿、原始请求字段或凭据标识"}
+
+1366×900 正文、持仓校验和实时回放一致 [["rank",[1150,1150],true,"证据已足够"],["empty",[1150,1150],true,"指定范围内没有可用证据"],["history",[1150,1150],true,"证据已足够"],["partial",[1150,1150],true,"保留已核实的部分结果"]]
+
+390×900 正文、持仓校验和实时回放一致 [["rank",[368,368],true,"证据已足够"],["empty",[368,368],true,"指定范围内没有可用证据"],["history",[368,368],true,"证据已足够"],["partial",[368,368],true,"保留已核实的部分结果"]]
+
+实际 DOM 持仓解读校验 · 采用模型解读 1 项 · 采用本地解读 1 项
+异常关联与全仓
+采用本地解读
+核验说明
+敏感度方向比较不符
+核对依据
+合约仅与预警区域重合。
+关联持仓净 Gamma 为负，全仓净 Gamma 为负。
+关联持仓净 Vega 为负，全仓净 Vega 为正。
+跨期敞口
+采用模型解读
+核验说明
+引用与持仓证据一致
+核对依据
+近端为 40 天，净 Vega 为负。远端为 96 天，净 Vega 为正。
+若近端 IV 上升、远端 IV 下降，两组持仓可能同时承压。 合格段 近端和远端波动率若反向变化，合计净额会掩盖各期限的风险。 公开问答显示 ['核对报告与快照', '报告与原模型校验', '识别问题范围', '加载技能', '加载技能', '读取评级摘要与资料目录', '模型规划', '模型规划', '确认取证计划', '第 1 步 · 读取报告明细', '补读原报告明细', '引用专业规则', '模型调整计划', '模型调整计划', '调整取证计划', '模型取证选择', '第 2 步 · 核查历史数据', '取证范围校验', '发起网关请求', '网关返回', '结束取证', '本轮结束']局部曲率 2 级，直接命中曲率中心 0 笔。截面集中度 2 级，区域重合 4 笔。
+
+本次同版 M42 六次报告共采用 9/12 个持仓分项，其中 1 项比较不符，另外一次报告未取得任何生成文本而 2 项均采用本地解读。如只看得到文本的5份报告则9/10持仓分项被采用。未取得文本不能断言系方向校验误拒。M43 6 题实测中位 27.20 秒，最近秩 P95=45.656秒，不设硬时限。
+
+同版 -m unittest -v 指定 M42/M43 等16个模块的专项 M42_M43_专项_v2.txt 02c81bb1a9381c78ec6c4aa189f26095417fc9aa4b77f3bc86de707c279362f3 --------------
+Ran 129 tests in 25.578s
+
+OK
+
+test_one_call_short_references_and_no_raw_position_ids 通过
+test_absent_degraded_or_unlinked 通过
+test_archive_rechecks_evidence_and_generation 通过
+test_correct_subjects_ellipsis_and_partial_scope 通过
+test_implicit_metric_after_connective_checks_each_named_group 通过
+test_intraday_observation_and_hypothetical_shock_are_separate 通过
+test_local_and_whole_directions_include_negations_and_all_named_greeks 通过
+test_only_bad_block_falls_back_and_draft_is_never_stored 通过
+test_unchanged_iv_is_not_a_simulated_loss 通过
+test_adjust_scope_and_stop_always_agree 通过
+test_bound_concentration_after_new_evidence 通过
+test_budget_guard_is_independent_of_prompt 通过
+test_cumulative_actions_use_budget_reason 通过
+test_excluded_sources_filtered_before_prompt 通过
+test_explicit_exclusions_and_no_scope_substitution 通过
+test_explicit_subject_then_optional_related_detail 通过
+test_filter_and_exclusion_precede_inferred_subject 通过
+test_known_dependency_does_not_replan_or_write 通过
+test_never_substitute_or_replan_twice 通过
+test_no_record_before_infer_does_not_touch_previous_call 通过
+test_optional_local_and_strict_dependency 通过
+test_repeat_at_final_stops_and_retains_verified_part 通过
+test_tie_and_missing_scope_never_expand 通过
+test_tool_denied_keeps_first_evidence 通过
+test_archived_examples_through_actual_scenario 通过
+test_association_uses_active_alerts_and_center_only 通过
+test_cutoff_tie_noninteger_or_missing_are_not_rounded 通过
+test_incomplete_or_inconsistent_linkage_cannot_be_used 通过
+test_no_implicit_scenario_and_no_scope_expansion 通过
+test_scope_and_signed_quantities_are_kept 通过
+test_simulation_keeps_original_market_and_focus 通过
+test_rank_empty_and_partial 通过
+test_replan_dependencies_and_stop_survive_reopen 通过
+test_unsafe_values_cannot_appear_as_actions_or_reasons 通过
+
+同版 -m unittest discover -s tests -v M42_M43_全量_v3.txt 7056f19df74baa91eb103c4c9bef895a153cb04f1507d0d0738b432e7342402f -------------
+Ran 608 tests in 310.399s
+
+OK
+
+生产库 6 张表及正式报告与配置文件逐行或按文件摘要与开发前相同。历史正式服务未切换。联调里工具原始二维表已通过校验并按排序指标记录 Gamma 对比，未改正式 MCP 返回协议。M43 记录模型请求档位，actual_effort 为空时不将申请档位当作生效凭据；不扩展网关。请按 M42 M43 逐项简洁裁决；若须整改，请给出当前证据可复现的输入与触发界面。

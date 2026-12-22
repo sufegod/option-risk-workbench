@@ -1,0 +1,194 @@
+{
+  "case": "B",
+  "date": "2024-01-23",
+  "portfolio": "P01",
+  "model": "gemini-4-neon",
+  "reasoning_effort": "medium",
+  "version": "1.4.1",
+  "report_sha256": "91a9d32f59b498051e0db85907d122bde05b226fd582c2d456ec579eae513156",
+  "questions_sha256": "aeb402e4490f1289bfb337419996f5f397a0d324ca7b6d864f13989436768332",
+  "started": "2026-12-17T08:51:30.117584+00:00",
+  "rows": [
+    {
+      "id": "B1",
+      "question": "今天的综合预警是由单个指标触发的，还是有多项指标并列？请列出各自的等级和历史分位。",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 26409,
+      "segments": [
+        "A",
+        "A",
+        "RR",
+        "Term"
+      ],
+      "http": 200,
+      "answer": "今天的 3 级综合预警由 RR25 日变化幅度和期限结构两项指标并列触发。\n\n综合等级取全部 5 项有效指标的最高等级并保留并列项，3 级门槛为 99%。RR25 按日变化幅度定级，历史分位为 100%，评为 3 级；期限结构按利差日变幅度定级，历史分位为 99.35%（倒挂水平分位为 0%），同样评为 3 级。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 26531,
+      "usage": {
+        "input_tokens": 3041,
+        "output_tokens": 255,
+        "reasoning_tokens": null,
+        "total_tokens": 6260,
+        "latency_ms": 26409,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "B2",
+      "question": "那它的分位用了多少个有效样本？",
+      "quote": "",
+      "calls": 0,
+      "http": 200,
+      "answer": "你指的是 RR25 日变化幅度，还是期限结构？",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 15,
+      "usage": {}
+    },
+    {
+      "id": "B3",
+      "question": "我指的是期限结构。它的分位是怎么算的？这次预警看的是利差倒挂，还是利差一天内的变化？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 25988,
+      "segments": [
+        "Term",
+        "说明",
+        "Term",
+        "Term",
+        "Termdiff"
+      ],
+      "http": 200,
+      "answer": "这次期限结构触发 3 级预警看的是利差日变幅度，当日处于未倒挂状态。\n\n期限结构同时比较倒挂水平和利差日变绝对幅度，取两者中较高的有效分位定级。\n\n本次分位以此前 500 个交易日为窗口，有效样本 463 个，按日变绝对幅度排名有 460 个严格小于本次，算得 460 ÷ 463 ≈ 99.35%，超过 99% 的 3 级门槛。\n\n当日利差为 -0.19 个百分点，倒挂水平分位为 0%；但利差单日下降了 2.75 个百分点，因此由日变幅度触发预警。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 26031,
+      "usage": {
+        "input_tokens": 2710,
+        "output_tokens": 320,
+        "reasoning_tokens": null,
+        "total_tokens": 5815,
+        "latency_ms": 25988,
+        "qa": {
+          "items": 5,
+          "kept": 5,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "B4",
+      "question": "RR25 今天上升了，是不是说明认购的隐含波动率已经超过认沽了？请用前后两天的数据判断。",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 31201,
+      "segments": [
+        "说明",
+        "RRprev",
+        "RR",
+        "RRdiff"
+      ],
+      "http": 200,
+      "answer": "不是，当日仍是认沽隐含波动率高于认购，RR25 上升只是差距收窄，并未跨零反超。\n\n前一交易日 RR25 为 -8.42 个百分点，当日为 -2.37 个百分点，依然为负，认沽端仍居高位。\n\nRR25 上升 6.05 个百分点，是因为两翼同步回落且认沽降得更多，认沽隐含波动率下降了 6.65 个百分点，认购仅下降了 0.6 个百分点。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 31250,
+      "usage": {
+        "input_tokens": 2354,
+        "output_tokens": 247,
+        "reasoning_tokens": null,
+        "total_tokens": 6345,
+        "latency_ms": 31201,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "B5",
+      "question": "只看 2 月持仓，哪份合约直接命中了预警位置？命中就意味着它当天承压吗？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 31952,
+      "segments": [
+        "L2",
+        "L2",
+        "L1",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "2 月持仓中直接命中预警位置的是 2 月认购 10006507，但单看 IV 影响，它当天反而受益。\n\n该合约为空头，直接命中 RR25 偏斜变化的 30 天 25Δ 认购翼；当日其 IV 从 18.20% 降至 17.90%，下降了 0.3 个百分点，对空头有利。同月另一份认沽 10006510 未直接命中预警位置。\n\n命中预警位置只提示合约落在异常指标对应区域、需要核查，不直接决定影响方向；具体方向要看持仓多空和合约自身 IV 变动，且因 Vega 单位未核准，不能据此估算人民币损益。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 32000,
+      "usage": {
+        "input_tokens": 2635,
+        "output_tokens": 296,
+        "reasoning_tokens": null,
+        "total_tokens": 6748,
+        "latency_ms": 31952,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "B6",
+      "question": "再看 3 月持仓，认购和认沽受到的影响一样吗？能算出这两笔当天合计赚亏了多少元吗？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 19741,
+      "segments": [
+        "M1",
+        "L2",
+        "L1",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "单看 IV 影响，3 月持仓中认购与认沽表现分化、影响并不一样，且无法算出两笔当天合计赚亏多少元。\n\n3 月认购 10006403 为多头，当日 IV 上升了 1.1 个百分点，因此受益。3 月认沽 10006442 也是多头，当日 IV 下降了 3 个百分点，因此承压。\n\n由于行情中 Vega 对应的波动率变动单位尚未核准，不能据此换算人民币损益，也无法得出实际盈亏。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 19781,
+      "usage": {
+        "input_tokens": 2600,
+        "output_tokens": 180,
+        "reasoning_tokens": null,
+        "total_tokens": 5053,
+        "latency_ms": 19741,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    }
+  ],
+  "checks": {
+    "history_read_only": true,
+    "original_qa_unchanged": true,
+    "original_task_unchanged": true,
+    "files_equal": true,
+    "answers_equal": true
+  },
+  "finished": "2026-12-17T08:53:46.104641+00:00"
+}

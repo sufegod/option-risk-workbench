@@ -54,10 +54,13 @@ class LocalStack:
         raise TimeoutError(f"{name} 在端口 {port} 未就绪")
 
     def service_ports(self):
-        from riskapp.gateway import read_config
+        from riskapp.integrations.mcp.gateway import read_config
 
+        from riskapp.integrations.mcp.client import SERVICE_NAMES
+
+        # 内置进程由工作台托管。接入开关仅控制网关发现与转发，外部服务自行运行。
         return {name: urlsplit(service.url).port for name, service in
-                read_config(self.config).services.items() if service.enabled}
+                read_config(self.config).services.items() if name in SERVICE_NAMES}
 
     def __enter__(self):
         ports = self.service_ports()
@@ -71,10 +74,10 @@ class LocalStack:
                 sock.bind(("127.0.0.1", port))
         try:
             for name, port in ports.items():
-                self.launch(name, "-m", "riskapp.services", name, "--port", str(port))
+                self.launch(name, "-m", "riskapp.integrations.mcp.services", name, "--port", str(port))
             for name, port in ports.items():
                 self.ready(name, port)
-            self.launch("gateway", "-m", "riskapp.gateway", "--config", str(self.config),
+            self.launch("gateway", "-m", "riskapp.integrations.mcp.gateway", "--config", str(self.config),
                         "--port", str(self.gateway_port))
             self.ready("gateway", self.gateway_port)
             if self.web_port is not None:

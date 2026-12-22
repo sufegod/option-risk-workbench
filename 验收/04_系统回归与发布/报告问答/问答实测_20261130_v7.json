@@ -1,0 +1,148 @@
+{
+  "case": "C",
+  "date": "2026-11-30",
+  "portfolio": "P01",
+  "model": "gemini-4-neon",
+  "reasoning_effort": "medium",
+  "version": "1.4.1",
+  "report_sha256": "581109fffe0026c9adfdff7d16d46bd1e0e1045fd1402b7d26d5caaf6a10101f",
+  "questions_sha256": "40018a381c7013702a758afe6278f7d18964d34a70890efa73179f53fd2d54b1",
+  "started": "2026-12-17T08:53:39.460581+00:00",
+  "rows": [
+    {
+      "id": "C1",
+      "question": "今天的预警主要由哪项指标触发？分位怎么来的，为什么没到最高级？分母是500吗？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 28853,
+      "segments": [
+        "A",
+        "RR",
+        "RR",
+        "RR",
+        "RR",
+        "A"
+      ],
+      "http": 200,
+      "answer": "今天的 2 级综合预警主要由 RR25 日变化幅度触发，因未达 3 级门槛而未到最高级，且分位分母不是 500。\n\n分位计算以此前 500 个交易日为观察窗口，分母取窗内 330 个有效样本；按日变化绝对幅度排名，窗内有 325 个有效样本严格小于本次幅度。\n\n325 ÷ 330 ≈ 98.48%\n\n该分位达到 95% 的 2 级门槛，但低于 99% 的 3 级门槛，故该项定为 2 级。综合预警取 5 项有效指标的最高等级，因此最终维持在 2 级。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 28938,
+      "usage": {
+        "input_tokens": 2749,
+        "output_tokens": 363,
+        "reasoning_tokens": null,
+        "total_tokens": 6608,
+        "latency_ms": 28853,
+        "qa": {
+          "items": 6,
+          "kept": 6,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "C2",
+      "question": "那这次变化主要是哪一边推动的？请用前后两个交易日的数据解释。",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 25127,
+      "segments": [
+        "RRdiff",
+        "RRprev",
+        "RR",
+        "RRdiff"
+      ],
+      "http": 200,
+      "answer": "这次 RR25 下降，主要由认购端大幅回落推动，认沽端变动很小。\n\n11 月 27 日，30 天期 25Δ 认购 IV 为 17.51%，认沽 IV 为 17.99%，RR25 为 -0.48 个百分点，本就是认沽较高。11 月 30 日，认购 IV 降至 13.84%，认沽 IV 为 18.16%，RR25 降至 -4.31 个百分点，仍是认沽较高。\n\n按原值计算，RR25 下降了 3.83 个百分点，其中认购 IV 下降了 3.67 个百分点，认沽 IV 变动仅 +0.16 个百分点，认购端回落贡献了绝大部分变化。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 25187,
+      "usage": {
+        "input_tokens": 2341,
+        "output_tokens": 317,
+        "reasoning_tokens": null,
+        "total_tokens": 5805,
+        "latency_ms": 25127,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "C3",
+      "question": "明年1月两笔空头应该都受益了吧？哪一笔能判断，哪一笔不能？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 19474,
+      "segments": [
+        "M1",
+        "L1",
+        "L2"
+      ],
+      "http": 200,
+      "answer": "仅看 IV 影响方向，还不能确认 2027 年 1 月两笔空头都受益，目前仅一笔能判断，另一笔缺少前日数据。\n\n能判断的是 2027 年 1 月认沽 10012870，该合约为空头，当日 IV 从前日的 19.10% 下降了 0.5 个百分点至 18.60%，因此受益。\n\n不能判断的是 2027 年 1 月认购 10012949，该合约虽同为空头且当日 IV 为 14.70%，但前日 IV 缺失导致 IV 日变未知，不能填零或用其他合约替代。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 19531,
+      "usage": {
+        "input_tokens": 2580,
+        "output_tokens": 254,
+        "reasoning_tokens": null,
+        "total_tokens": 5148,
+        "latency_ms": 19474,
+        "qa": {
+          "items": 3,
+          "kept": 3,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "question": "只看认购 10012949，既然有当日 IV，为什么不能直接判断它当天是受益还是承压？请用两句话解释。",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 16832,
+      "segments": [
+        "L1",
+        "L1"
+      ],
+      "http": 200,
+      "answer": "2027 年 1 月认购 10012949 虽然有 14.70% 的当日 IV，但因缺少前日 IV，单看 IV 无法判断它当天是受益还是承压。\n\n该合约为空头持仓，必须结合自身 IV 日变才能确定方向，如今 IV 日变未知，且缺失数据不能补零或用其他合约替代。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 16875,
+      "usage": {
+        "input_tokens": 2357,
+        "output_tokens": 150,
+        "reasoning_tokens": null,
+        "total_tokens": 4344,
+        "latency_ms": 16832,
+        "qa": {
+          "items": 2,
+          "kept": 2,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    }
+  ],
+  "checks": {
+    "history_read_only": true,
+    "original_qa_unchanged": true,
+    "original_task_unchanged": true,
+    "files_equal": true,
+    "answers_equal": true
+  },
+  "finished": "2026-12-17T08:55:10.186155+00:00"
+}

@@ -1,0 +1,159 @@
+{
+  "case": "D",
+  "date": "2025-11-03",
+  "portfolio": "P01",
+  "model": "gemini-4-neon",
+  "reasoning_effort": "medium",
+  "version": "1.4.1",
+  "report_sha256": "a68f0a4dd98ef878e91403b6679c455f9a14b131c5e87bf4421b95f6f7e50b01",
+  "questions_sha256": "73eadefab52a92dbaf7c794b1fc6e0c4fe61c032ec572baabc42f983aa687532",
+  "started": "2026-12-17T08:51:30.166611+00:00",
+  "rows": [
+    {
+      "id": "D1",
+      "question": "今天没有预警，是因为缺数据没评出来，还是各项指标都没过线？请用一句话回答。",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 8903,
+      "segments": [
+        "A"
+      ],
+      "http": 200,
+      "answer": "不是缺数据，今天 5 项指标全部参评、无缺项，只是各项均未达到 90% 的预警起点，综合等级为 0 级。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 9015,
+      "usage": {
+        "input_tokens": 1771,
+        "output_tokens": 52,
+        "reasoning_tokens": null,
+        "total_tokens": 2621,
+        "latency_ms": 8903,
+        "qa": {
+          "items": 1,
+          "kept": 1,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "D2",
+      "question": "截面集中度的 32.19% 是我自己组合的仓位占比吗？主要集中在哪个区域？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 17369,
+      "segments": [
+        "Conc",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "不是，32.19% 是市场标准合约的 Vega 截面集中占比，并非你组合的仓位占比，主要集中在 >90D / K/S>1.03 区域。\n\n截面集中度刻画的是市场标准合约的敏感度集中程度，与模拟持仓自身的敞口分布属于不同口径。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 17532,
+      "usage": {
+        "input_tokens": 4136,
+        "output_tokens": 130,
+        "reasoning_tokens": null,
+        "total_tokens": 5904,
+        "latency_ms": 17369,
+        "qa": {
+          "items": 2,
+          "kept": 2,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "D3",
+      "question": "那它的历史分位又是多少？请列出算式，解释这两个百分比各自代表什么。",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 18349,
+      "segments": [
+        "Conc",
+        "Conc",
+        "Conc",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "截面集中度的历史分位是 45.8%，低于 90% 的 1 级门槛，评定为 0 级。\n\n算式为 229 ÷ 500 = 45.8%。计算以此前 500 个交易日为观察窗口，有效样本共 500 个，其中有 229 个交易日的集中度严格小于当日。\n\n这两个百分比口径不同：32.19% 是当日市场标准合约 Vega 的截面集中占比，刻画的是当天的集中程度；45.8% 是该占比在历史有效样本中的排名位置，说明当前集中程度处于历史中等水平。\n\n历史分位只衡量罕见程度，不能换算成未来发生的概率。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 18391,
+      "usage": {
+        "input_tokens": 2022,
+        "output_tokens": 280,
+        "reasoning_tokens": null,
+        "total_tokens": 4177,
+        "latency_ms": 18349,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "D4",
+      "question": "既然市场没有预警，明年 3 月两笔多头今天就都没承压吧？请逐笔核对，给出合约代码和依据。",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 27573,
+      "segments": [
+        "M1",
+        "L2",
+        "L1",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "不对，单看 IV 影响，明年 3 月这两笔持仓今日表现分化，并非都没承压。\n\n认购合约 10009729 为多头，当日 IV 从 17.70% 下降了 0.3 个百分点至 17.40%，因此承压。\n\n认沽合约 10009649 为多头，当日 IV 与前日均为 19.00%，表现持平。\n\n市场无预警只表示未触发整体异常门槛，不代表单份合约 IV 不变动；另因 Vega 冲击单位尚未核准，这里无法估算实际人民币盈亏。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 27625,
+      "usage": {
+        "input_tokens": 2606,
+        "output_tokens": 206,
+        "reasoning_tokens": null,
+        "total_tokens": 6013,
+        "latency_ms": 27573,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "D5",
+      "question": "假设 12 月持仓的 IV 都上升，明年 3 月持仓的 IV 都下降，这两组会同时承压吗？今天真的出现了吗？",
+      "quote": "",
+      "calls": 1,
+      "error_type": "ModelAccessError",
+      "provider_status": null,
+      "error_class": "连接中断",
+      "http": 200,
+      "answer": "",
+      "status": "failed",
+      "detail": "原模型暂时无法回答，请稍后重试。未改用其他模型。",
+      "elapsed_ms": 5047,
+      "usage": null
+    }
+  ],
+  "checks": {
+    "history_read_only": true,
+    "original_qa_unchanged": true,
+    "original_task_unchanged": true,
+    "files_equal": true,
+    "answers_equal": true
+  },
+  "finished": "2026-12-17T08:52:48.095150+00:00"
+}

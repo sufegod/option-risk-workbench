@@ -5,26 +5,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#12383e">
   <title>50ETF 期权风险工作台</title>
-  <link rel="stylesheet" href="/static/style.css?v=0.13.0">
-  <link rel="stylesheet" href="/static/management.css?v=0.13.0">
-  <script defer src="/static/simulation.js?v=0.13.0"></script>
-  <script defer src="/static/app.js?v=0.13.0"></script>
-  <script defer src="/static/management.js?v=0.13.0"></script>
-  <link rel="stylesheet" href="/static/formulas.css?v=0.13.0">
-  <script defer src="/static/formulas.js?v=0.13.0"></script>
+  <link rel="stylesheet" href="/static/core/style.css?v=0.23.0">
+  <link rel="stylesheet" href="/static/management/management.css?v=0.23.0">
+  <script defer src="/static/analysis/simulation.js?v=0.23.0"></script>
+  <script defer src="/static/core/connection.js?v=0.23.0"></script>
+  <script defer src="/static/core/app.js?v=0.23.0"></script>
+  <script defer src="/static/management/models.js?v=0.23.0"></script>
+  <script defer src="/static/management/gateway.js?v=0.23.0"></script>
+  <link rel="stylesheet" href="/static/analysis/formulas.css?v=0.23.0">
+  <script defer src="/static/analysis/formulas.js?v=0.23.0"></script>
+  <link rel="stylesheet" href="/static/qa/report_qa.css?v=0.23.0">
+  <script defer src="/static/qa/display.js?v=0.23.0"></script>
+  <script defer src="/static/qa/report_qa.js?v=0.23.0"></script>
+  <link rel="stylesheet" href="/static/core/connection.css?v=0.23.0">
+  <link rel="stylesheet" href="/static/records/records.css?v=0.23.0">
+  <script defer src="/static/records/records.js?v=0.23.0"></script>
 </head>
 <body>
   <header class="top"><div class="shell top-inner">
     <h1 class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 12h5L10 3l4 18 3-9h5"/></svg></span>50ETF 期权风险工作台</h1>
+    <span id="connection-state" role="status">检查连接中</span>
     <nav aria-label="辅助功能">
-      <a href="#execution">执行记录</a><a href="#archive">历史任务</a><a href="#directory">技能与工具</a>
+      <button type="button" id="open-records" aria-haspopup="dialog" aria-controls="records">任务记录</button><a href="#directory">技能与工具</a>
       <button type="button" id="open-model-admin" aria-haspopup="dialog" aria-controls="model-admin">模型管理</button>
       <button type="button" id="open-gateway-admin" aria-haspopup="dialog" aria-controls="gateway-admin">MCP 网关管理</button>
     </nav>
   </div></header>
   <main id="workspace" class="shell">
+    <div id="connection-warning" role="status" hidden>
+      <span id="connection-reason"></span>
+      <button type="button" id="reconnect" class="subtle">重新连接</button>
+    </div>
     <form id="task-form" class="setup" aria-label="风险分析条件">
-      <fieldset id="main-controls">
+      <fieldset id="main-controls" disabled>
         <legend class="sr">交易日与模拟输入</legend>
         <div class="input-bar">
           <fieldset id="market-source">
@@ -34,8 +47,13 @@
               <label><input id="source-simulated" type="radio" name="market" value="simulated"><span>模拟市场</span></label>
             </div>
           </fieldset>
-          <fieldset id="market-controls">
-            <legend>交易日</legend>
+          <fieldset id="market-controls" aria-labelledby="trade-label">
+            <legend><span id="trade-label">交易日</span>
+              <span id="market-sync" data-state="loading">
+                <span id="sync-status" role="status">正在加载交易日…</span>
+                <button type="button" id="sync-retry" hidden>重试</button>
+              </span>
+            </legend>
             <div class="date-controls">
               <select id="trade-year" aria-label="交易年" required></select>
               <select id="trade-month" aria-label="交易月" required></select>
@@ -79,7 +97,7 @@
               <textarea id="goal" rows="1" maxlength="2000" placeholder="留空全面评估，或指定重点"></textarea></div>
           </div>
         </details>
-        <div id="input-state" role="status"><span id="date-message" hidden></span><span id="desk-state">加载交易日…</span></div>
+        <div id="input-state" role="status"><span id="date-message" hidden></span><span id="desk-state"></span></div>
       </div>
       <p id="draft-message" role="status" hidden></p>
       <p id="model-message" class="notice" role="status" hidden></p>
@@ -90,11 +108,18 @@
     <div class="replay-bar" id="replay" hidden>
       <strong id="replay-state"></strong><button class="subtle" type="button" id="back-desk">返回工作台</button>
     </div>
+    <div id="qa-layout">
+    <div id="qa-main">
     <section id="report-block" class="panel" aria-labelledby="reading-title" hidden>
       <div class="section-head"><h2 id="reading-title">核心风险研判 <span id="risk-level" class="grade"></span></h2>
         <div class="downloads">
+          <button type="button" id="report-log" class="manage-link" hidden>执行记录</button>
           <a id="result-snapshot" hidden target="_blank" rel="noopener">查看任务快照 ↗</a>
           <a id="report-json" hidden download>下载 JSON</a><a id="report-md" hidden download>下载 Markdown</a>
+          <button type="button" id="qa-toggle" aria-controls="qa-panel" aria-expanded="false" hidden>
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M6 18H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-7l-6 4Z M7 8h10M7 13h6"/></svg>
+            <span id="qa-label">报告问答</span>
+          </button>
         </div>
       </div>
       <p id="result-meta" class="muted"></p>
@@ -103,6 +128,7 @@
         <p class="narrative" id="narrative"></p>
         <aside id="watch-reading" hidden></aside>
       </div>
+      <section id="supplemental" aria-label="补充分析" hidden></section>
       <details class="fold" id="focus" hidden><summary>查看分项解读</summary><div id="highlights"></div></details>
       <aside id="report-limitations" hidden></aside>
     </section>
@@ -110,15 +136,15 @@
       <div id="business-tabs" role="group" aria-label="切换业务详情">
         <button type="button" id="tab-market" aria-controls="market-panel" aria-pressed="true">
           <span class="tab-heading"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 4v16h18M6 15l5-5 4 3 6-8"/></svg>市场风险分析</span>
-          <strong id="market-answer">读取中…</strong><span class="tab-sub" id="market-sub"></span>
+          <strong id="market-answer">待分析</strong><span class="tab-sub" id="market-sub">运行后查看五项风险指标</span>
         </button>
         <button type="button" id="tab-position" aria-controls="position-panel" aria-pressed="false">
           <span class="tab-heading"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>持仓风险分析</span>
-          <strong id="position-answer">读取中…</strong><span class="tab-sub" id="position-sub"></span>
+          <strong id="position-answer">未导入持仓</strong><span class="tab-sub" id="position-sub">可选择模拟组合</span>
         </button>
-        <button type="button" id="tab-cases" aria-controls="cases-panel" aria-pressed="false">
+        <button type="button" id="tab-cases" aria-controls="cases-panel" aria-pressed="false" disabled>
           <span class="tab-heading"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 3v6h6M3.7 9a9 9 0 1 1-.4 5M12 7v5l4 2"/></svg>历史案例检索</span>
-          <strong id="cases-answer">读取中…</strong><span class="tab-sub" id="cases-sub"></span>
+          <strong id="cases-answer">可浏览</strong><span class="tab-sub" id="cases-sub">查看真实历史预警</span>
         </button>
       </div>
       <section id="market-panel" aria-labelledby="tab-market" class="panel business">
@@ -171,20 +197,44 @@
           <button class="subtle" id="case-prev" disabled>上一页</button><button class="subtle" id="case-next" disabled>下一页</button></div>
       </section>
     </div>
-    <div class="extras">
-      <details id="execution"><summary>执行记录 <span class="tag" role="status" id="task-status">等待任务</span></summary>
-        <div class="panel task-panel">
-      <div class="task-meta"><span>任务编号</span> <code id="trace-id">—</code><span id="task-metrics"></span></div>
-      <dl id="task-details" class="kv" hidden></dl>
-      <div id="skills" class="skills"></div>
-      <div class="execution-grid"><div><h3>执行计划</h3><ol id="plan" class="plan"><li class="empty">运行后显示经校验的工具步骤。</li></ol></div>
-        <div><h3>调用时间线</h3><ol id="events" class="events"><li class="empty">等待工具调用。</li></ol></div></div>
+    </div>
+    <div id="qa-shade" hidden></div>
+    <aside id="qa-panel" aria-labelledby="qa-title" hidden>
+      <div class="qa-head">
+        <div class="qa-line">
+          <h2 id="qa-title">报告问答</h2>
+          <button type="button" id="qa-clear" hidden>清理记录</button>
+          <button type="button" id="qa-close" aria-label="收起问答" title="收起问答">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+          </button>
         </div>
-      </details>
-      <details id="archive"><summary>报告与历史任务</summary>
-        <div class="panel"><div class="section-head"><h2>历史任务</h2><button id="refresh-history" class="subtle">刷新历史</button></div>
-          <div id="history" class="list"></div></div>
-      </details>
+        <p id="qa-source"></p>
+        <p id="qa-model"></p>
+        <p id="qa-stale" hidden>条件已修改，问答仍依据当前显示的报告。</p>
+      </div>
+      <div id="qa-turns" role="log" aria-label="问答内容" tabindex="0"></div>
+      <div id="qa-notice" hidden>
+        <span id="qa-status" role="status"></span>
+        <button type="button" id="qa-refresh" hidden>重新读取</button>
+        <button type="button" id="qa-recover" hidden>重试保存</button>
+      </div>
+      <form id="qa-composer" autocomplete="off" hidden>
+        <div id="qa-excerpt" hidden>
+          <blockquote id="qa-quote"></blockquote>
+          <button type="button" id="qa-unquote" aria-label="移除引用" title="移除引用">×</button>
+        </div>
+        <textarea id="qa-input" rows="3" aria-label="输入问题" placeholder="针对这份报告提问…" autocomplete="off"></textarea>
+        <div class="qa-line">
+          <span>Ctrl + Enter 发送</span>
+          <button class="primary" type="submit" id="qa-send" disabled>发送
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+          </button>
+        </div>
+      </form>
+    </aside>
+    </div>
+    <button type="button" id="qa-quote-action" hidden>引用提问</button>
+    <div class="extras">
       <details id="directory"><summary>Skill 与 MCP 目录</summary>
     <div class="secondary-grid">
       <section class="panel directory" id="skill-directory">
@@ -199,6 +249,61 @@
       </details>
     </div>
   </main>
+  <dialog id="records" class="management" aria-labelledby="record-heading">
+    <header class="management-heading">
+      <h2 id="record-heading" tabindex="-1" autofocus>任务记录</h2>
+      <div id="record-active"></div>
+      <button id="refresh-history" class="manage-link" type="button">刷新</button>
+      <button id="record-close" class="management-close" type="button" aria-label="关闭任务记录">×</button>
+    </header>
+    <p id="history-error" role="alert" hidden></p>
+    <section id="archive" aria-label="记录列表">
+      <div id="record-tabs" role="group" aria-label="任务类型"></div>
+      <form id="record-filter" autocomplete="off">
+        <input id="record-query" type="search" maxlength="2000" placeholder="搜索问题、分析目标或任务编号" aria-label="搜索问题、分析目标或任务编号">
+        <label class="record-date-field"><span>交易日</span><input id="record-day" type="date" aria-label="交易日期" title="交易日期仅适用于真实市场"></label>
+        <select id="record-market" aria-label="市场来源">
+          <option value="all">全部市场</option><option value="real">真实市场</option><option value="simulated">模拟市场</option>
+        </select>
+        <select id="record-state" aria-label="执行状态">
+          <option value="all">全部状态</option><option value="running">进行中</option>
+          <option value="completed">已完成 / 已答复</option><option value="partial">部分完成及降级</option>
+          <option value="fallback">已降级</option><option value="failed">失败 / 中断</option>
+          <option value="clarification">需澄清</option><option value="rule">已拒绝</option>
+        </select>
+        <label><input id="record-current" type="checkbox">仅当前报告</label>
+        <button type="reset" class="manage-link">重置</button>
+      </form>
+      <div id="record-related" hidden></div>
+      <p id="record-notice" hidden></p>
+      <div id="record-grid">
+        <div class="record-row record-header"><span>类型</span><span>任务内容 / 所属行情</span><span>发起时间（北京）</span><span>耗时</span><span>执行状态</span></div>
+        <div id="history" aria-live="polite"></div>
+      </div>
+      <footer id="record-pages">
+        <span id="record-total"></span>
+        <button type="button" id="record-prev" class="subtle">上一页</button>
+        <span id="record-page"></span>
+        <button type="button" id="record-next" class="subtle">下一页</button>
+      </footer>
+    </section>
+    <section id="record-execution" aria-label="记录详情" hidden>
+      <div id="record-actions"></div>
+      <div id="record-scroll">
+        <div id="record-summary" aria-live="polite"></div>
+        <div id="execution" hidden>
+          <div class="task-meta"><span>任务编号</span> <code id="trace-id">—</code><button class="manage-link" id="record-copy" type="button">复制</button>
+            <span id="task-metrics" hidden></span><span id="task-status" hidden></span></div>
+          <dl id="task-details" class="kv" hidden></dl>
+          <div id="skills" class="skills"></div>
+          <div class="execution-grid record-columns"><section><h3>执行计划</h3><ol id="plan" class="plan"></ol>
+              <div id="analysis-checks" hidden></div></section>
+            <section><h3>调用时间线 <span class="record-clock">北京时间 · 累计耗时</span></h3><ol id="events" class="events"></ol></section></div>
+        </div>
+        <div id="record-qa" hidden></div>
+      </div>
+    </section>
+  </dialog>
   <dialog id="metric-dialog" aria-labelledby="metric-title">
     <header class="metric-header">
       <h2 id="metric-title">指标计算与分级</h2>
@@ -342,22 +447,82 @@
           <code id="gateway-url"></code></div>
         <div class="gateway-check">
           <span class="hint" id="checked-at"></span>
-          <button id="check-gateway" type="button" class="subtle">检查连接</button>
+          <button id="check-gateway" type="button" class="subtle">全部检查</button>
         </div>
       </div>
       <form id="gateway-config" hidden>
-        <div class="service-grid service-labels" aria-hidden="true">
-          <span>本机服务</span><span>状态</span><span>工具与白名单</span><span>超时（秒）</span>
-        </div>
-        <div id="gateway-services"></div>
-        <div class="management-actions">
-          <p class="hint">超时须大于 0 秒且不超过 120 秒，保存后对新调用生效。</p>
-          <button class="subtle" type="reset" id="reset-gateway" disabled>撤销修改</button>
-          <button class="primary" type="submit" id="save-gateway" disabled>保存配置</button>
+        <div id="gateway-totals" aria-label="当前生效的网关配置"></div>
+        <div id="gateway-services">
+          <div class="gateway-group">
+            <h3>内置服务</h3>
+            <span class="hint">停用只断开网关接入，保留授权记录和服务进程。</span>
+          </div>
+          <div id="gateway-internal"></div>
+          <div class="gateway-group">
+            <h3>外部服务</h3>
+            <span class="hint">本机 Streamable HTTP · 暂未接入分析流程</span>
+            <button id="gateway-add" type="button" class="subtle">＋ 新增服务</button>
+          </div>
+          <div id="gateway-external"></div>
         </div>
       </form>
-      <p id="gateway-feedback" role="status" hidden></p>
     </div>
+    <footer class="gateway-footer">
+      <p id="gateway-feedback" role="status" hidden></p>
+      <div class="management-actions" id="gateway-actions" hidden>
+        <p class="hint" id="gateway-impact" aria-live="polite"></p>
+        <button class="subtle" type="reset" form="gateway-config" id="reset-gateway" disabled>撤销修改</button>
+        <button class="primary" type="submit" form="gateway-config" id="save-gateway" disabled>保存配置</button>
+      </div>
+    </footer>
+  </dialog>
+  <dialog id="gateway-editor" class="management" aria-labelledby="external-title">
+    <header class="management-heading">
+      <h2 id="external-title">新增外部服务</h2>
+      <button id="external-close" type="button" aria-label="关闭外部服务设置" class="management-close">×</button>
+    </header>
+    <form id="external-form" autocomplete="off">
+      <div class="management-body">
+        <div class="connection-fields">
+          <label>服务名称<input type="text" id="external-label" maxlength="48" required placeholder="例如，本机研究资料库"></label>
+          <label>工具前缀<input type="text" id="external-name" maxlength="28" required placeholder="ext_ 开头，自动填写"></label>
+          <label class="external-location">服务地址<input type="url" id="external-url" required placeholder="http://127.0.0.1:9000/mcp" spellcheck="false"></label>
+          <label>认证方式<select id="external-auth"><option value="none">免认证</option><option value="bearer">独立 Bearer Token</option></select></label>
+          <label>超时（秒）<input type="number" id="external-timeout" step="any" min="0" max="120" required value="10"></label>
+          <label class="external-location" id="external-credential" hidden>Bearer Token
+            <input type="password" id="external-token" maxlength="4096" spellcheck="false" autocomplete="new-password">
+            <span class="hint" id="external-token-note"></span>
+          </label>
+        </div>
+        <div class="gateway-group">
+          <p class="hint">仅连接本机 Streamable HTTP 服务，检查时只读取工具目录。</p>
+          <button id="external-probe" type="button" class="subtle">检查并发现工具</button>
+        </div>
+        <div id="external-discovery" hidden>
+          <h3 id="external-discovery-title"></h3>
+          <p class="hint">新发现的工具默认未授权。勾选并保存后允许通过网关调用，暂未接入分析流程。</p>
+          <div id="external-tools"></div>
+        </div>
+      </div>
+      <footer class="gateway-footer">
+        <p id="external-feedback" role="status" hidden></p>
+        <div class="management-actions">
+          <span id="external-impact" class="hint" aria-live="polite"></span>
+          <button class="subtle" type="button" id="external-cancel">取消</button>
+          <button class="primary" type="submit" id="external-save" disabled>确认保存</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="gateway-confirm" class="management" aria-labelledby="gateway-confirm-title">
+    <form method="dialog" class="management-body">
+      <h2 id="gateway-confirm-title"></h2>
+      <p id="gateway-confirm-note"></p>
+      <div class="action-buttons">
+        <button class="subtle" value="back" autofocus>取消</button>
+        <button class="primary" value="confirm" id="gateway-confirm-yes">确认</button>
+      </div>
+    </form>
   </dialog>
 </body>
 </html>

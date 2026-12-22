@@ -1,0 +1,54 @@
+{
+  "case": "B",
+  "date": "2024-01-23",
+  "portfolio": "P01",
+  "model": "gemini-4-neon",
+  "reasoning_effort": "medium",
+  "version": "1.3.2",
+  "report_sha256": "91a9d32f59b498051e0db85907d122bde05b226fd582c2d456ec579eae513156",
+  "questions_sha256": "aeb402e4490f1289bfb337419996f5f397a0d324ca7b6d864f13989436768332",
+  "started": "2026-12-17T07:53:31.357206+00:00",
+  "rows": [
+    {
+      "id": "B5",
+      "question": "只看 2 月持仓，哪份合约直接命中了预警位置？命中就意味着它当天承压吗？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 19519,
+      "segments": [
+        "L2核对不符",
+        "L2",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "2 月认购 10006507，方向 空头，IV日变 下降 0.3 个百分点，直接命中 RR25 偏斜变化，交易日 2024-01-23，受益。\n\n2 月认购 10006507 为空头持仓，直接命中 RR25 偏斜变化的 30 天 25Δ 认购翼，当天自身 IV 下降了 0.3 个百分点，空头因此受益。\n\n命中只表示合约落在预警对应的节点位置，实际是否承压要结合多空方向和合约自身 IV 变动来判断。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 19610,
+      "usage": {
+        "input_tokens": 2496,
+        "output_tokens": 210,
+        "reasoning_tokens": null,
+        "total_tokens": 4910,
+        "latency_ms": 19519,
+        "qa": {
+          "items": 3,
+          "kept": 2,
+          "replaced": 1,
+          "fallback": false
+        }
+      }
+    }
+  ],
+  "retry_of": "问答实测_20240123_v5.json",
+  "checks": {
+    "history_read_only": true,
+    "original_qa_unchanged": true,
+    "original_task_unchanged": true,
+    "files_equal": true,
+    "answers_equal": true
+  },
+  "finished": "2026-12-17T07:53:51.164762+00:00",
+  "retry_scope": "复原原会话至该题失败为止，保留此次失败并另行提交原问题。"
+}

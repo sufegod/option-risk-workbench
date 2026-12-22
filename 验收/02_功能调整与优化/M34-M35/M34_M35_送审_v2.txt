@@ -1,0 +1,152 @@
+M34、M35 工作台0.18.0 整改复审。请依据前轮结论、终版关键代码和实测分别给出通过／须整改／待补证，引用证据；请聚焦两处阻断是否解决，可选意见单列。中文400字内。审查的是本次启动和行情流程，正式8765须待审查后切换。不得访问任何外部信息。
+A 前轮同档 Gemini 验收原意见全文
+M34：通过
+据E1–E4：首屏三卡默认文案与1366宽高度107前后一致、四视口0溢出，单处进度且右侧空（E2/E3）；慢目录时日期与运行禁用、联调双页一致（E3/E4）；500单测及检查通过（E1）。
+
+M35：须整改
+后端去重、30s冷却、北京昨日上限、按序补齐、异常整批不发与脱敏日志经E1（36单测）和E4（双页1次POST、刷新0写入、原清单不变）证实，交互保护及M32/M33经E3通过。但app.js有2处前端竞态阻断项：
+1. catalog通知丢失：reading为真时check()忽略"catalog"。因await reconcile()必让微任务，同步先返终态且目录仍在loading时，若目录于finally前或loadSamples期间就绪，通知被丢，致状态卡死且漏更日期。
+2. 双失败覆盖状态：catch直接display(last)绕过reconcile守卫，POST前切checking亦未避error。目录先503且同步后503/超时，界面覆为failed而失unavailable重载提示。
+
+整改与复测：
+reading中!pending时暂存"catalog"（不覆他触发），catch与POST前按catalog守卫。M35脚本补测：①目录先503、同步后503/超时仍显unavailable；②同步终态过reconcile窗时目录就绪可刷新并跟21日。复跑脚本语法与M32/M33/M35用例并核对哈希。
+
+可选改进（非阻断）：
+补E3未列pageshow、历史按钮禁用与目录异常独立模拟断言；切8765后补人工视觉核验。
+
+
+B 改动与边界
+对比 M34_M35_自测快照_v1 和 v2，只有 riskapp/static/app.js 和 tools/check_m35_ui.py 更新，后端、静态页面结构、样式、其他流程均未变化。当前13文件合并哈希 57afb549d12a2c3375ade746a604bc911aa30f2c80eede3a9e659b054aaa0e4a，app.js 为 bc00536ce2f3c6c4ac39a05096277d39b13e4f487b735a51cc9267e3505769aa。所有界面、行情联调的记录哈希与终版对应文件逐个核过。
+保留原判据。页面首开并行加载本地日期与 GET 只读检查。由服务端按北京时间昨天及交易日历控制，缺口按顺序补、不含当天、单任务、失败冷却30秒。打开/刷新、重试、重连、跨日切回先查服务器，确认需要才POST专用行情接口，标志不依赖日期目录响应头。不重放任何其他写操作。同步前未操作则选最新，已编辑或选过则只补选项。加载时三卡直接用默认文字、仅交易日一处状态。首屏日期和运行、案例依赖数据就绪。不可用优先显示“交易日目录暂不可用”和重新加载按钮。simulation.js 在启动时调用 directory("loading")，成功传 ready、失败传 error。核心修正摘录如下，所有同步状态显示共用 display。catalog 仅做本地对账；有待处理网络请求时以网络请求为先，同样会执行 reconcile。
+  function display(data) {
+    // 目录不可用时只能重新加载目录，不能让后到的同步提示替换正确的操作入口。
+    if (catalog === "error") data = {state:"unavailable"};
+    else if (catalog === "loading") data = {state:"loading"};
+    clearTimeout(countdown);
+
+    // labels含 loading 正在加载交易日…，unavailable 交易日目录暂不可用。状态输出摘录
+    area.dataset.state = state;
+    area.title = [blocked_day, reason || data.message].filter(Boolean).join(" · ");
+    status.textContent = labels[state] || labels.idle;
+    retry.hidden = !["failed", "pending", "idle"].includes(state);
+    if (retry.hidden) return;
+
+    // 倒计时省略
+  }
+  async function reconcile() {
+    if (catalog !== "ready" || !last) return display({state:"checking"});
+    if (!running.has(last.state) && last.latest && last.latest > (dates.at(-1) || "")) {
+      display({state:"publishing"});
+      await loadSamples(last.latest);
+    }
+    display(last);
+  }
+
+  async function check(trigger) {
+    if (reading) {
+      // 目录可能恰好在 await 返回至 finally 之前就绪。保留一次本地核对，网络核对优先。
+      if (!pending || trigger !== "catalog") pending = trigger;
+      return;
+    }
+    reading = true;
+    clearTimeout(poll);
+    try {
+      if (trigger !== "catalog") {
+        if (linkState.offline) throw new Error();
+        if (!last && catalog === "ready") display({state:"checking"});
+        // 重连及回执丢失时先读状态。只有服务端确认有缺口或尚未检查才提交。
+        last = await api(url, {cache:"no-store", signal:AbortSignal.timeout(15000)});
+        if (last.state !== "disabled" && !running.has(last.state) && !last.retry_after &&
+            (last.needs_check ?? last.state === "idle")) {
+          display({state:"checking"});
+          last = await api(url, {
+            method:"POST", cache:"no-store", signal:AbortSignal.timeout(15000), body:"{}",
+            headers:{"Content-Type":"application/json", "X-Workbench-Action":"sync",
+                     "X-Sync-Trigger": trigger === "poll" ? "recover" : trigger}
+          });
+        }
+      }
+      await reconcile();
+    } catch {
+      last = {state:"failed", reason:linkState.offline ? "工作台连接中断" : "行情状态核对失败"};
+      display(last);
+    } finally {
+      reading = false;
+      if (pending) {
+        const next = pending;
+        pending = null;
+        check(next);
+      } else if (running.has(last?.state)) {
+        poll = setTimeout(() => check("poll"), 1500);
+      }
+    }
+  }
+
+  retry.addEventListener("click", () => check("retry"));
+  function visible() {
+    if (!document.hidden) check("visible");
+  }
+  document.addEventListener("visibilitychange", visible);
+  window.addEventListener("pageshow", event => { if (event.persisted) visible(); });
+  return {
+    check,
+    directory(state) {
+      catalog = state;
+      if (state !== "ready" || reading) display({state:"checking"});
+      if (state === "ready") check("catalog");
+    },
+
+C 真实静态文件隔离 Edge 直接调用页面函数、合成响应，无模拟键鼠。前轮版本两例均复现，var/checks/M34_M35_审查复现_v1.json：强制微任务窗口就绪后期望21实际17；先目录503且状态查询悬置时，期望unavailable实际loading。终版测试命令 python -B -X utf8 tools/check_m35_ui.py 的测试代码如下：
+            if mode == "目录就绪竞态":
+                expect(loc("#trade-day")).to_have_value("17")
+                expect(loc("#market-sync")).to_have_attribute("data-state", "current")
+                status.update(state="updated", latest=NEW, target=NEW, through=NEW, checked_through=NEW)
+                # 控制一个已完成状态响应，让目录 ready 恰好在 await reconcile 和 finally 之间到达。
+                evaluate("""async data => {
+                    const realApi = api;
+                    marketSync.directory("loading");
+                    try {
+                        api = () => Promise.resolve(data);
+                        const job = marketSync.check("visible");
+                        await Promise.resolve();
+                        marketSync.directory("ready");
+                        await job;
+                    } finally { api = realApi; }
+                }""", status)
+                expect(loc("#trade-day")).to_have_value("21")
+                result["收尾后"] = snapshot()
+                assert calls == ["GET"] and reads == [OLD, NEW], result
+                page.close()
+                continue
+            if mode == "目录先失败":
+                expect(loc("#retry-snapshot")).to_be_visible()
+                expect(loc("#market-sync")).to_have_attribute("data-state", "unavailable")
+                held.pop("查询").fulfill(json=status)
+                await_post()
+                result["提交中"] = snapshot()
+                with page.expect_request_finished(predicate=lambda req: req.method == "POST"):
+                    held.pop("同步").fulfill(status=503, json={"detail": "同步服务失败"})
+                evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+                expect(loc("#market-sync")).to_have_attribute("data-state", "unavailable")
+                expect(loc("#sync-retry")).to_be_hidden()
+                expect(loc("#retry-snapshot")).to_be_enabled()
+                result["双失败后"] = snapshot()
+                assert result["双失败后"]["status"] == result["提交中"]["status"] == "交易日目录暂不可用"
+                evaluate("""() => { $('source-simulated').checked=true;
+                  $('source-simulated').dispatchEvent(new Event('change',{bubbles:true})); }""")
+                expect(loc("#start-task")).to_be_enabled()
+                result["独立模拟可用"] = snapshot()["market"]["market"] == "simulated"
+                assert result["独立模拟可用"]
+                page.close()
+                continue
+
+目录就绪竞态中，原列表为17。用已兑现的 Promise 在应用 API 层回送 updated 21，控制 ready 发生在 await reconcile 与 finally 间；因此额外状态查询未计入网络请求计数。目录先失败中，初次 /api/samples 人工回503，状态 GET 悬置到显示目录错误后放行，随后行情 POST 也回503。16场景复测均通过，M34_M35_界面_v3.json 节选：
+目录就绪竞态 {"同步请求": ["GET"], "目录读取": ["2026-12-17", "2026-12-21"], "触发来源": [], "收尾后": {"selected": "21", "options": ["16", "17", "18", "21"], "status": "已同步至 2026-12-21", "desk": "选择条件后，点击“运行分析”", "market": {"portfolio": null, "quantities": null, "market": "real", "data_id": "2026-12-21"}, "caseEnd": "2026-12-21", "report": ""}}
+目录先失败 {"同步请求": ["GET", "POST"], "目录读取": ["2026-12-17"], "触发来源": ["open"], "提交中": {"selected": "", "options": [], "status": "交易日目录暂不可用", "desk": "选择条件后，点击“运行分析”", "market": {"portfolio": null, "quantities": null, "market": "real", "data_id": null}, "caseEnd": "", "report": ""}, "双失败后": {"selected": "", "options": [], "status": "交易日目录暂不可用", "desk": "选择条件后，点击“运行分析”", "market": {"portfolio": null, "quantities": null, "market": "real", "data_id": null}, "caseEnd": "", "report": ""}, "独立模拟可用": true}
+页面缓存恢复 {"同步请求": ["GET", "GET", "POST"], "目录读取": ["2026-12-17", "2026-12-21"], "触发来源": ["visible"], "更新前": {"selected": "17", "options": ["16", "17"], "status": "正在检查最新行情…", "desk": "选择条件后，点击“运行分析”", "market": {"portfolio": null, "quantities": null, "market": "real", "data_id": "2026-12-17"}, "caseEnd": "2026-12-17", "report": ""}, "更新后": {"selected": "21", "options": ["16", "17", "18", "21"], "status": "已同步至 2026-12-21", "desk": "选择条件后，点击“运行分析”", "market": {"portfolio": null, "quantities": null, "market": "real", "data_id": "2026-12-21"}, "caseEnd": "2026-12-21", "report": ""}}
+首屏慢目录 {"同步请求": ["GET", "POST"], "目录读取": ["2026-12-17", "2026-12-21"], "触发来源": ["open"], "首屏": [{"label": "待分析", "hint": "运行后查看五项风险指标", "height": 107}, {"label": "未导入持仓", "hint": "可选择模拟组合", "height": 107}, {"label": "可浏览", "hint": "查看真实历史预警", "height": 107}], "首次提示": {"selected": "", "options": [], "status": "正在加载交易日…", "desk": "", "market": {"portfolio": null, "quantities": null, "market": "real", "data_id": null}, "caseEnd": "", "report": ""}, "更新前": {"selected": "", "options": [], "status": "正在加载交易日…", "desk": "", "market": {"portfolio": null, "quantities": null, "market": "real", "data_id": null}, "caseEnd": "", "report": ""}, "就绪后": [{"label": "待分析", "hint": "运行后查看五项风险指标", "height": 107}, {"label": "未导入持仓", "hint": "可选择模拟组合", "height": 107}, {"label": "可浏览", "hint": "查看真实历史预警", "height": 107}], "更新后": {"selected": "21", "options": ["16", "17", "18", "21"], "status": "已同步至 2026-12-21", "desk": "选择条件后，点击“运行分析”", "market": {"portfolio": null, "quantities": null, "market": "real", "data_id": "2026-12-21"}, "caseEnd": "2026-12-21", "report": ""}}
+
+D 其余终版回归，证据均在 var/checks。M34_M35_界面_v3.json 错误[]。历史案例按钮、日期及运行在慢首屏禁用，加载结束可用，三卡文案、说明及107px高度前后一致。正常轮询能见1/2。初次同步查询断线 GET GET POST，回执丢失 GET POST GET，重新加载目录 GET GET POST，跨日可见、实例重启和缓存返回各补一次，离线只 GET。用户手选16日、模拟、原报告回放保持原条件和正文，日期选项均补18及21。上游缺日可见‘12-18 期权行情未齐 · 本地 2026-12-17’及重试，4宽度零溢出。拦截所有其他写请求，0异常。
+重新运行 tools/check_m32_ui.py、check_m33_ui.py，m32-ui-v6/界面.json 和 m33-ui-v9/界面.json 错误均 []。M34_M35_专项_v2.json 所有静态 JS node --check、Python Ruff、uv lock 均通过，36项同步专项复跑通过。前轮全量500项通过，Python及其单测均未改。
+var/checks/M34_M35_行情联调_v1.py 重新实测，独立临时清单从17日起步、Uvicorn真实服务、两页 Edge 真实 HTTP、本机真实采集公开行情，只有模型和网关目录为合成响应。M34_M35_行情联调_v2.json 节选：
+{"初始": {"state": "idle", "latest": "2026-12-17", "completed": 0, "total": 0, "added": 0, "message": "", "through": "2026-12-21", "checked_through": null, "target": null, "needs_check": true, "blocked_day": null, "reason": "", "retry_after": 0}, "版本": "0.18.0", "终态": {"state": "updated", "latest": "2026-12-21", "completed": 2, "total": 2, "added": 2, "message": "市场数据已更新。", "through": "2026-12-21", "checked_through": "2026-12-21", "target": "2026-12-21", "needs_check": false, "blocked_day": null, "reason": "", "retry_after": 0}, "页面": [{"day": "21", "latest": "已同步至 2026-12-21", "cards": ["待分析", "未导入持仓", "可浏览"]}, {"day": "21", "latest": "已同步至 2026-12-21", "cards": ["待分析", "未导入持仓", "可浏览"]}], "写入请求": [["POST", "/api/market-sync"]], "刷新额外写入": 0, "错误": [], "任务数": 0, "合约数": {"2026-12-18": 176, "2026-12-21": 176}, "日志": ["2026-12-22 09:11:55  trigger=open through=2026-12-21 state=checking target=- latest=2026-12-17 added=0 days=- blocked=- phase=行情清单 reason=- error=-", "2026-12-22 09:12:08  trigger=open through=2026-12-21 state=updated target=2026-12-21 latest=2026-12-21 added=2 days=2026-12-18,2026-12-21 blocked=- phase=行情发布 reason=- error=-"], "原清单不变": true}

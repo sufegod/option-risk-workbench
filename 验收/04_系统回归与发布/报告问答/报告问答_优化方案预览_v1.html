@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>报告问答 · 五题侧栏预览</title>
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.75 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;margin:0;background:#f4f7f5;color:#18322f;overflow-wrap:anywhere}
+main{max-width:924px;margin:0 auto;padding:38px 24px}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.small,small{font-size:13px;color:#536962}
+.over{color:#136954;font-size:13px;font-weight:600;letter-spacing:1px}
+h1{font-size:26px;line-height:1.4;margin:6px 0}h2{font-size:18px;margin:4px 0 9px;line-height:1.55}p{margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+button{font:inherit;cursor:pointer;background:#fff;border:1px solid #c2d4cb;border-radius:8px;padding:8px 15px;color:#274b41;flex:1 auto;font-size:14px;white-space:nowrap}
+button[aria-pressed=true]{background:#175e51;border-color:#175e51;color:white}
+button:hover{border-color:#267265}
+button span{font-size:12px;margin-right:8px;opacity:.8}
+section{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:34px;align-items:start}
+article{border:1px solid #d1dfd7;border-radius:11px;border-top:3px solid #2f7968;background:white;font-size:14px;overflow:hidden;box-shadow:0 4px 15px #194b3710}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:12px 17px;border-bottom:1px solid #e1e9e4}
+.bar b{font-size:15px}
+.turn{padding:16px 17px 22px}#q{max-width:94%;width:fit-content;margin:0 0 16px auto;padding:9px 13px;border-radius:12px 12px 3px 12px;background:#e7f3ec;color:#133f36}
+#answer{font-variant-numeric:tabular-nums;white-space:pre-wrap}
+#answer p+p{margin-top:12px}#answer p:first-child{font-weight:600;color:#123f36}
+#answer p.calc{font-size:18px;font-variant-numeric:tabular-nums}
+aside{padding:11px 0 0}aside p{font-size:14px;color:#354d46}
+.test{border-left:3px solid #558779;padding:0 0 0 14px;margin:20px 0}.test b{font-size:13px;color:#275f52}
+details{border-top:1px solid #c9dad2;margin-top:21px;padding-top:12px}
+summary{font-size:14px;cursor:pointer;color:#195f52}summary:focus-visible,button:focus-visible{outline:2px solid #388b77;outline-offset:3px}
+#old{margin-top:12px;white-space:pre-wrap}#old.err{color:#8d4b1b}
+footer{font-size:12px;color:#536962;margin-top:22px}
+@media(max-width:730px){main{max-width:436px;padding:22px 14px}section{grid-template-columns:1fr;gap:12px}h1{font-size:22px}header{gap:6px}nav{margin:16px 0;gap:5px}button{padding:6px 8px;font-size:13px}button span{margin-right:4px}.turn{padding:14px}.bar{padding:10px 14px}}
+</style>
+<main>
+<header><div><div class="over">第一阶段　 /　 方案预览</div><h1>同一份报告，五种问法</h1></div><div class="small">50ETF 期权　 · 　2024-11-01　 · 　P01</div></header>
+<nav aria-label="切换问题"></nav>
+<section><article><div class="bar"><b>报告问答</b><small id="count"></small></div>
+<div class="turn" aria-live="polite"><p id="q"></p><div id="answer"></div></div></article>
+<aside><div class="over" id="topic"></div><h2 id="title"></h2><p id="why"></p>
+<div class="test"><b>复测时看什么</b><p id="test"></p></div>
+<details><summary id="toggle"></summary><p id="old"></p></details>
+</aside></section><footer>问题和原记录来自本次实测。回答示例依据同一份报告编写，未调用报告模型重新作答。说明区仅供对照。</footer>
+</main>
+<script>
+const data=[{"label": "预警主因", "q": "今天的市场风险主要来自哪里？为什么是这个预警等级？", "old": "IV 历史偏离幅度的历史分位为 96%，达到 2 级门槛 95%，低于 3 级门槛 99%。报告记录为 2 级。\n\n这表明当前真实行情的风险主要来自波动率曲面局部节点的隐含波动率明显高于自身历史常态，而综合研判取有效项中的最高异常状态，因而由这一偏离主导了整体预警。需注意，该指标仅刻画局部定价的历史罕见程度，不能直接外推为整张曲面的同向变动，也不等同于未来风险的发生概率。", "failed": false, "parts": ["今天是 2 级预警，主因是 60 天期 25Δ 认购期权的隐含波动率（IV）明显偏高。", "这个位置的 IV 为 33.01%，此前 60 个交易日的中位数为 13.43%。", "这次偏离的历史分位为 96%，超过 2 级线 95%，还没到 3 级线 99%。综合预警取 5 项有效指标中的最高等级。"], "rationale": ["先交代位置和等级", "先指出哪一类期权出了异常，再用当前位置、历史常态和分级线说明原因。", "换成 RR25 主导的报告，回答也要跟着换。遇到并列主因，应同时列出。"], "size": 144}, {"label": "追问算法", "q": "这个指标的历史分位是怎么算出来的？", "old": "IV 历史偏离幅度按有效历史样本中严格低于本次的比例计算。此前 500 个交易日是观察窗口，分母为 500 个有效样本，其中 480 个严格小于本次。480 ÷ 500 ≈ 96%。\n\n这一口径以真实行情自身的历史常态为标尺，且对缺失记录不补零、不向窗外补取，用于衡量当前局部隐含波动率偏离在历史上的罕见程度。需注意，历史分位仅刻画事后的相对位置，不能直接换算为未来风险的发生概率。", "failed": false, "parts": ["480 ÷ 500 = 96%", "此前 500 个交易日有 500 个有效样本，其中 480 天的最大偏离幅度比今天小。和今天相等的样本不计入分子。", "每天都用各个位置此前 60 个交易日的数据，把 IV 偏离自身常态的程度换算到同一尺度，再取绝对值最大的那一项。"], "rationale": ["算式放在第一行", "“这个指标”承接上一题的 IV 历史偏离。把衡量常态的 60 日和计算排名的 500 日分开说。", "如果 500 日窗口只有 410 个有效样本，分母必须用 410。"], "size": 128}, {"label": "纠正判断", "q": "我认为这次二级预警主要是 RR25 偏斜变化触发的，你觉得呢？", "old": "RR25 日变化幅度的历史分位为 92.44%，达到 1 级门槛 90%，低于 2 级门槛 95%。报告记录为 1 级。\n\n本次综合预警并非由偏斜变化主导，真正的主因是隐含波动率相对自身历史常态的偏离，偏斜变动仅作为次要异常并存。业务上，此次偏斜回落源于认沽端隐含波动率上行与认购端小幅走低，反映认沽相对走强、购沽隐含波动率差距收窄，不过认购端定价仍高于认沽端。", "failed": false, "parts": ["这次触发 2 级预警的是 IV 历史偏离，RR25 偏斜变化只达到 1 级。", "IV 历史偏离的分位是 96%，超过 2 级线 95%。RR25 日变化幅度的分位是 92.44%，还没达到这条线。", "你注意到的变化确实存在。30 天期认购与认沽的 IV 差距比前一天缩小了约 1.48 个百分点。"], "rationale": ["先核对用户的判断", "同时给出两个指标的分位，对照同一条 2 级线。承认偏斜确实有变化，再解释为何它不是主因。", "互换两个分位，即使每个数字都能在报告中找到，也要纠正。"], "size": 144}, {"label": "指标区别", "q": "IV 历史偏离和 RR25 偏斜变化有什么区别？", "old": "回复中的数字无法从当前报告核实，请指定需要核对的指标或合约。", "failed": true, "parts": ["一个看波动率水平有多异常，另一个看认购与认沽的波动率差距一天内变了多少。", "IV 历史偏离把同一位置今天的隐含波动率（IV）和它自己的历史常态相比。", "RR25 是同期限 25Δ 认购与认沽的 IV 之差。偏斜变化比较的是今天和上个交易日的 RR25。", "这次，前者在 60 天期达到 2 级，后者在 30 天期达到 1 级。"], "rationale": ["概念解释可以独立成立", "先讲比较对象和时间跨度。即使报告中的某个数字无法确认，也能保留准确的定义。", "单独的 96% 和 96.00% 数值相同。若报告数字与指标不匹配，整段对照应重新生成或省略。"], "size": 157}, {"label": "持仓影响", "q": "这次市场风险对我的持仓有什么实际影响？哪部分持仓最值得关注？", "old": "RR25 日变化幅度的历史分位为 92.44%，达到 1 级门槛 90%，低于 2 级门槛 95%。报告记录为 1 级。此前 500 个交易日是观察窗口，分母为 410 个有效样本，其中 379 个严格小于本次。379 ÷ 410 ≈ 92.44%。\n\n11 月合约的 IV 没有一致上升或下降。12 月两份合约的 IV 均上升，按 Vega 方向判断，这组持仓承压。3 月两份合约的 IV 均上升。\n\n尽管当前模拟持仓未与市场预警位置直接重合，但最值得关注的正是上述承压的空头头寸，该部分集中了组合主要的负 Vega 与负 Gamma 敞口，且与远端多头存在跨期错配，不能仅凭全仓净敞口判断风险。由于真实行情下 Vega 对应的波动率变动单位尚未核准，目前只能按敞口方向与相对集中度说明影响，无法折算实际人民币损益。", "failed": false, "parts": ["重点看 12 月空头。今天隐含波动率（IV）上涨，让这组持仓承压，却让次年 3 月多头受益。", "12 月空头占全仓绝对 Vega 的 46.59%，两份合约的 IV 分别上涨 1.5 和 0.9 个百分点。\n次年 3 月多头的 IV 分别上涨 0.4 和 0.3 个百分点。\n11 月两份合约的 IV 一升一降。", "6 份持仓均未直接命中预警位置。仅凭 IV 的变化，无法确定实际盈亏。"], "rationale": ["先指出最值得关注的持仓", "“这次”指当前报告。按每笔持仓的波动率敏感度（Vega）和 IV 变化判断影响，再按月份归纳。", "上一问无论成功或失败，都不应带入 RR25 算式。若同月合约影响相反或数据不全，就分别说明。"], "size": 189}],by=id=>document.getElementById(id),nav=document.querySelector('nav');
+function show(i){
+ const x=data[i];Array.from(nav.children).forEach((n,k)=>n.setAttribute('aria-pressed',String(i===k)));
+ by('q').textContent=x.q; by('answer').replaceChildren(...x.parts.map((txt,k)=>{
+  const p=document.createElement('p');p.textContent=txt;if(i===1&&k===0)p.className='calc';return p;}));
+ by('count').textContent='示例 · '+x.size+' 字符';by('topic').textContent='第 '+(i+1)+' 问　 /　 '+x.label;
+ ['title','why','test'].forEach((id,k)=>by(id).textContent=x.rationale[k]);
+ by('toggle').textContent=x.failed?'查看当时的失败提示':'查看当时的原回答';
+ by('old').className=x.failed?'err':'';by('old').textContent=x.old;
+ document.querySelector('details').open=false;
+}
+data.forEach((item,k)=>{const button=document.createElement('button'),no=document.createElement('span');
+ no.textContent='0'+(k+1);button.append(no,item.label);button.onclick=()=>show(k);nav.append(button);});show(4);
+</script></html>

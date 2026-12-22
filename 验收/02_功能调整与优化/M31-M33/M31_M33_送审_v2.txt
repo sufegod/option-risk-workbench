@@ -1,0 +1,137 @@
+本次为修订和补证后的第二轮独立复审，请优先审查 E5–E9 并分别裁决三项，逐项引用证据。上轮关注终版回归、真实联调、Tk 关窗、断线保护和回放边界。均在终版补测。用户规定不模拟键鼠，验收以真实界面控件注册函数、表单提交、实际 HTTP/DOM 及任务状态为准，未要求人手点按或视觉验收。请只依据这份材料，限定在本次修改范围内。请简明回复（每项最多200字），可选建议单列。
+50ETF 期权工作台 0.17.0 交付核验 M31、M32、M33（第2版）
+请独立审查本次软件改动，按 M31、M32、M33 各自判定通过／须整改／待补证，逐项引用材料编号，若有阻断列可复现的问题、原因、修复和复测步骤。可选优化另列。只读以下文字，禁用工具和文件访问。请勿把未实施的扩展功能当作验收条件。不要求评价金融模型、还原过去一次停服的唯一原因或批准发布到公网。中文，控制在1100字内。
+
+E0 范围、版本与方法
+本机日期 2026-12-18。交付前在隔离环境复现，正式端口 8765 等审查之后启用。34 个相对本轮开始变化的源码/依赖/测试文件的路径和内容合并 SHA256 为 a69f7360679b8e442f936c700111d0130ac6c4d6a7678542ecdfc6f615bcb9cc，逐文件清单在 var/checks/M31_M33_自测快照_v2.json。针对浏览器、启动验证记录的源文件摘要均逐一核对。既有用户变动没有恢复或提交。
+.venv/Scripts/python.exe -B -X utf8 -m unittest discover -s tests -v 的 var/checks/M31_M33_单元测试_v2.txt 末行 Ran 493 tests in 269.784s  OK。此为终版第二次全量，已包含第一版全部专项及新增的两项边界测试。此前运行过的专项命令为 -m unittest -v tests.test_m29_sync tests.test_m22_launcher tests.test_m32_launcher tests.test_m32_connection tests.test_m33_qa_records tests.test_web_tasks tests.test_qa_concurrency，M31_M33_专项测试_v1.txt 末行 Ran 54 tests in 60.150s  OK。Ruff 本批 Python、node --check 全部网页脚本、uv lock --offline --check 均通过。对比改前文件摘要，正式库 tasks 与 trace_events 行内容（共 60 任务）、372 份存档目录文件、问答及审计库、研究数据、行情索引和标的收盘、增量清单、配置及 Skill 均未变。下述证据文件相对 var/checks/。没有使用真实业务模型或持仓。下方 E3/E4 的界面夹具用无头 Edge 159.0.4402.55 加载实际静态资源，拦截所有 HTTP，合成响应、直接调用页面函数和读取 DOM，无模拟键鼠。另有真实 HTTP 和真实 Tk 联调，见本版 E5–E9。
+
+E1 M31 只同步到北京时间严格早于当天的最近交易日，开页自动增量、手动重试同规则，不按收盘放开。未改变原有发布、有效性和日期选择规则，不删除已有数据。riskapp/market_sync.py 关键代码
+def closed_through(now=None):
+    local = (now or datetime.now(_SHANGHAI)).astimezone(_SHANGHAI)
+    # 每次检查只补到北京时间昨天，实际日期由 trading_days 过滤周末和休市日。
+    return local.date() - timedelta(days=1)
+start = date.fromisoformat(latest) + timedelta(days=1)
+        end = closed_through()
+        if start > end:
+            return "current"
+        days = await asyncio.to_thread(sync_source.trading_days, start.isoformat(), end.isoformat())
+        if not days:
+            return "current"
+        if list(days) != sorted(set(days)) or days[0] < start.isoformat() or days[-1] > end.isoformat():
+            raise ValueError("交易日范围异常")
+tests/test_m29_sync.py 断言全通过。UTC 12/18 06:59、07:00、15:59 对应北京时间14:59、15:00、23:59 均截至17日，16:00跨日后截至18日。隔离日历 12/19周六、12/21周一均选18日，10/09开市日选9/30。已到截止日连续两次检查日历、收盘、期权源调用均0；日历越界不请求收盘；上日未齐不跳过缺口，异常不覆盖旧清单。
+
+E2 M32 启动独立与诊断。让桌面入口关闭、上级命令退出时后台尽可能独立，保留唯一管理器、原有子服务回收、忙时保护。无守护进程、无自动拉起。Windows 创建新进程组，关闭标准流继承并请求 CREATE_BREAKAWAY_FROM_JOB，若系统拒绝则按正常子进程回退并记限制，不能许诺所有嵌套 Job 均脱离。运行标记只含随机编号和 PID，轮转日志记来源/父作业状态/健康及退出。上次突然停服原因仍未知。生产心跳300秒，单测虚拟时间覆盖1小时。
+-m tools.check_m32_launcher，M32_启动验证_v3.json，临时 VBS 指向原解释器，入口调用正式 desktop。以匿名管道替代 Tk、HTTP 核实就绪。心跳缩短至 2 秒。未模拟键鼠，未连接正式服务或模型，未验证 45 分钟持续运行。 受控 Windows 六个真实服务测试结果摘录
+{'父命令和上级作业': {'父命令已退出': True, '关闭上级作业后普通对照退出': True, '管理进程': 19604, '六端口监听进程保持不变': [12196, 34156, 41000, 42120, 18712, 5824]}, '持续任务': {'受控异步任务秒数': 30.14, '忙时拦截停止和重启': True, '主动断开和异常断开不影响监听': True, '忙时心跳条数': 14, '后续恢复空闲': True}, '恢复后主动重启': {'管理进程保持': True, '重启后六端口监听进程': [36580, 24408, 2252, 33036, 35064, 3304], '原窗口断开时网页实例不变': True, '重启后网页实例更新': True, '健康检查禁止缓存': True}, '管理强杀': {'退出码注入': 37, '六口可重绑': True, '再次启动识别上轮未正常结束': True}, '子服务退出与主动停止': {'案例服务退出码': 41, '其余五服务继续运行': True, '无自动重启': True, '主动停止后六口可重绑': True, '运行标记已清理': True}}
+另测写日志路径被占用不影响启停、父 Job 不允许时的受控回退、启动失败不盲目重试。
+
+E3 M32 连接和无重复写恢复。网页只用 /api/health 校验身份和实例（不查模型、网关或行情，busy 不等于离线）。可见页约20秒一次、3秒检查超时，切回立即检查；连续2次失败判中断，重连间隔5/10/20/30秒上限，保留已有页面与输入；独立读取内置网关已有状态，降级、HTTP 错误与网络失败分开，提供中文状态及重连按钮。断线时拒绝新写入，重连只恢复读取，绝不自动重发分析、提问、清空、保存或同步。SSE 按 event_id 去重续读。服务重启失效会话转只读，可复制草稿。完整问答提问回执丢失时 GET 对账，沿用原 request_id 去重。新分析提交 X-Submission-ID UUID，单个配置锁内核对哈希，SQLite 同事务落任务和唯一编号，仅由原 POST 返回问答凭据。丢回执只按编号 GET，查不到再次核对并提示查历史，不自动重做，不补发敏感票据。启动仅收尾有映射且能证明进程已退出的排队/运行任务。
+def queue_task(self, trace_id, inputs, model, *, submission=None):
+        stamp = now()
+        with self.connect() as db:
+            if submission:
+                db.execute("BEGIN IMMEDIATE")
+                old = db.execute("SELECT trace_id,fingerprint FROM web_submissions WHERE request_id=?",
+                                 (submission[0],)).fetchone()
+                if old:
+                    return dict(old)
+            db.execute("""INSERT INTO tasks(trace_id,inputs,model,status,created_at,updated_at)
+                          VALUES(?,?,?,'queued',?,?)""", (trace_id, encode(inputs), model, stamp, stamp))
+            if submission:
+                db.execute("INSERT INTO web_submissions VALUES(?,?,?,?,?)",
+                           (submission[0], trace_id, submission[1], os.getpid(), _birth_ms()))
+tests/test_m32_connection.py 核对忙时身份不变、GET仅返回任务号、相同请求复用且只启动一次、同号异条件409、跨源查回执403，重复收尾旧任务/死亡/存活/已完成分别仍为 queued/failed/queued/completed 且死亡事件1条。
+-m tools.check_m32_ui，m32-ui-v4/界面.json。状态顺序 [('部分服务异常', False), ('部分服务异常', False), ('服务正常', False), ('正在复查连接', False), ('连接中断', True), ('服务正常', False), ('服务正常', False), ('服务正常', False)]（布尔为禁止运行），离线提交被拦截，网关与案例不可用可区分。{'保留条件与上次结果': True, '界面日期': '27', '报告快照': 'fixture', '问答仍可继续': True}，{'报告和未发送草稿保留': True, '输入只读且不能发送': True, '自动读取和主动刷新携带旧会话标识': [False, False]}，丢回执 {'创建请求': 1, '按原提交号查询': 1, '按原任务编号读取': 2, '时间线': '从事件 1 后恢复，收到完成通知并显示原任务报告'}，无报错或额外 POST。
+
+E4 M33 合并入口“任务记录”，区分“执行记录”和“历史任务”，正式风险分析与逐轮报告问答分区，保留正式计划、时间线、版本和单独用量。历史行有“执行记录”，有报告才有“回放报告”。前者只查看，不切换报告和可写会话；后者先校验归档结果和快照，显式切换结束旧问答。运行或留有未保存内容时做拦截或确认。按 trace_id 与 request_id 定位，抽屉有“查看本轮调用”，同报告定位原问答、跨报告只读展开。旧报表不重算，保持原有清理/只读权限；清空后问答与记录联动，独立审计继续保留。无全量日志中心、额外模型推理或重新调用工具。每轮保留提问摘要、状态、时间、Tokens、真实加载的技能版本、模型规划和解读、请求和返回型号、请求档位、分项耗时、校验、MCP 请求与本地计算、进度累计用时。成功请求与文案是否采用分开。未记录不猜测，确认未调用才计0。只从问答持久化事实按字段白名单投影；不展示提示词、原始请求、会话和审计密钥等。
+def execution(row, usage):
+    """单向公开投影。缺项保留为 null，不回填当前模型或根据答案文本猜测执行过程。"""
+    calls = _items(usage.get("calls"), _call)
+    events = _items(usage.get("events"), _event)
+    if calls is None:
+        total = _count(usage.get("total_tokens"))
+    elif all(c["total_tokens"] is not None for c in calls):
+        total = _count(sum(c["total_tokens"] for c in calls))
+    else:
+        total = None
+    created = row.get("created_at")
+    try:
+        datetime.fromisoformat(created)
+    except (ValueError, TypeError):
+        created = None
+    return {
+        "kind": _choice(usage.get("kind"), _KINDS),
+        "outcome": _outcome(row, usage, events),
+        "created_at": created, "elapsed_ms": _count(row.get("elapsed_ms")),
+        "total_tokens": total, "skills": _skills(usage.get("skills")), "calls": calls, "events": events,
+    }
+tests/test_m33_qa_records.py 9项均通过。规则拒绝/澄清可明确0次，正式追踪摘要不变。解读成功/部分替换/拒绝/回退各一次，区分接口和校验。受控持仓补算规划17 tokens、解读缺用量，整轮 null，进度单调累计；重复同一请求模型总次数仍2。另覆盖真实代码下模拟历史工具成功但生成文本拒绝、工具失败与本地成功、超时中断、未保存补存去重、清理隔离、旧行缺字段和诱饵敏感字段不回传。
+-m tools.check_m33_ui，m33-ui-v7/界面.json。正式任务703 tokens与问答分隔，正式时间线不含问答工具。问答 DOM 转录
+第 1 轮
+当前报告中，如何复核近 30 日的预警与持仓？
+问答计算
+采用程序结果
+耗时 338 ms
+Tokens 82
+模型调用 2 次
+MCP 请求 1 次
+提问时间（北京时间） 2026/12/15 12:05:06
+查看对应问答
+当前报告原文，仅供隔离验证。
+
+当前报告中，如何复核近 30 日的预警与持仓？
+
+Skill
+报告问答 · report_qa v1.0.2
+历史统计分析 · historical_statistics v1.0.3
+模型调用
+规划 · 成功 · 120 ms校验通过
+
+请求 qa-model · 返回 qa-model-v1 · 请求档位 High
+
+Tokens 41 · 输入 33 · 输出 8 · 推理 2
+
+解读 · 成功 · 120 ms校验未通过
+
+请求 qa-model · 返回 qa-model-v1 · 请求档位 High
+
+Tokens 41 · 输入 33 · 输出 8 · 推理 2
+
+MCP 请求与本地计算
+MCP · 历史统计分析 · 成功 · 64 ms
+case__history_stats
+本地持仓补算 · 成功 · 3 ms
+执行进度 · 累计耗时
+0 ms
+核对报告与快照
+4 ms
+原模型确认计算范围
+130 ms
+正在核算历史统计
+194 ms
+历史统计已完成
+195 ms
+正在核算持仓补算
+198 ms
+持仓补算已完成
+207 ms
+原模型解读核算结果
+338 ms
+答复完成
+{'当前问答定位': '可写会话中定位第一轮，随后定位第二轮执行记录', '跨报告同请求号': '对应问答 · 只读\n\n历史问答正文，仅展示可核实的结果。', '进度与未保存': '历史列表不受当前轮次的进度刷新影响，返回当前后显示累计耗时和未保存标识', '迟到响应': '切换至无报告任务，迟到的历史问答没有覆盖当前记录', '清空后刷新': '问答抽屉与执行记录同时清空，正式记录与报告保留', '显式历史回放': '原会话结束，回放报告中的问答只读且可定位'}
+真实清空接口另由后端隔离测试覆盖。1366/768/390/320 像素均断言无页面与记录横向溢出。无页面异常。-m tools.check_m30_ui 目录复测通过，-m tools.check_m30_gateway 临时真实环回网关 M30_网关复演_v2.json 初始9技能6工具，撤权、停用、恢复均符合预期，新增任务与外部业务调用均为0。
+
+E5 终版补证
+34 份文件的合并 SHA256 在启动第二次全量前（M31_M33_回归前_v2.json）和整套回归后（M31_M33_自测快照_v2.json）均为 a69f7360679b8e442f936c700111d0130ac6c4d6a7678542ecdfc6f615bcb9cc，全部文件摘要逐项一致。第一次 491 项 + Windows PID复用 + 日历覆盖不足 = Ran 493 tests in 269.784s  OK，无失败跳过。运行前已有 48 完成、8 部分、4 失败，无运行中和排队存量。正式配置、数据库行和报告与实施前仍相同。
+启动时收尾增加 PID + Windows 进程创建毫秒双重确认，创建时间不可读时保守保留。真实当前 PID、相同创建时刻判活，伪造同 PID 早1秒身份时只将该遗留任务标失败。原日历覆盖不足会清缓存并抛 PendingData，新增测试过，不会按无交易日处理。提问和任务时间按 Asia/Shanghai 展示，数据库使用带偏移 UTC。累计进度标题明确，首个检查失败改“正在复查连接”，第二次才禁写。接口校验和模型耗时时间的两段在实际屏幕有12px CSS间隔，纯文字转录会拼接。使用前 public_row 已把非字典usage转换成空字典。
+E6 M32 真实 Tk 8.6.12 关闭与退避补测
+python var/checks/M32_Tk验证_v1.py，M32_Tk验证_v1.json。临时 VBS + 真实管理进程、Tk控件、主循环和六服务，Tk隐藏。运行中直接调注册给 WM_DELETE_WINDOW 的回调，窗口进程真实退出；立即、7秒后及重新打开窗口再关闭等 7 个观测点管理 PID 37240、六监听 PID 与网页实例摘要不变，网关四服务均在线，busy 由真转假；第三次打开后显式停止成功，三个窗口进程退出码 [0, 0, 0]，端口均可重绑，临时目录已清理。
+node var/checks/M32_虚拟时钟_v1.cjs 执行真实 connection.js 配虚拟时间，记录 [时间ms, 状态, 下次延时ms] [[20000, '正在复查连接', 1500], [21500, '连接中断', 5000], [26500, '连接中断', 10000], [36500, '连接中断', 20000], [56500, '连接中断', 30000], [86500, '连接中断', 30000]]。正常间隔20000，超时3000，隐藏90000ms无新增探测，回前台立即探测、恢复通知1次，恢复正常间隔。
+E7 M32/M33 实连补证
+python var/checks/M33_环回联调_v1.py，M33_环回联调_v1.json。与前述合成HTTP不同，Edge 经真实 Uvicorn+FastAPI 连临时端口 52251，同批启动本机环回网关和4个独立服务。真实静态 HTML/JS、健康、提交、排队、SQLite、SSE、快照、问答 API、持仓补算、校验、存储及 DOM。替身范围为隔离账户和模型、受控1.2秒正式分析产物、两日合成历史与问答MCP返回（网关状态实连，业务权限另有 E4 网关测试）。直接对真实分析、提问表单调用 requestSubmit，执行真实 submit 监听器。GET health 200，POST tasks 202，GET timeline、events SSE、任务及冻结快照均 200，浏览器收到终态展示报告。前端问答请求发出后在浏览器 fetch 层只丢弃首次问答成功回执，服务端 POST ask 200，前端恢复后 GET 重新读取、同一轮出现在记录，断言 UI 写入清单严格为 ['tasks', 'ask']。然后由测试端单独按原 request_id 和原问题再投一次（非自动重试），HTTP 200，仍只有1轮，规划和解读桩总共2次、MCP桩总共1次，记录 events=[['case__history_stats', 'ok'], ['local', 'ok']]。真实 DOM 片段 ['模型调用 2 次', 'MCP 请求 1 次', '规划 · 成功 · 280 ms校验通过', '请求 m33-offline · 返回 m33-offline-v1 · 请求档位 Medium', '解读 · 成功 · 280 ms校验通过', '请求 m33-offline · 返回 m33-offline-v1 · 请求档位 Medium', 'MCP 请求与本地计算', 'MCP · 历史统计分析 · 成功 · 0 ms', '本地持仓补算 · 成功 · 0 ms', '执行进度 · 累计耗时']。问答边栏定位记录、记录返回对应问答、历史切换使用已注册回调直接核验，正式任务703 tokens和事件数前后一致，无页面错误。未发起真实收费分析。
+E8 M32 失败路径
+python var/checks/M32_M33_边界验证_v1.py，M32_M33_边界验证_v1.json。隔离 Edge 故障注入，直接调用各真实绑定回调与原生表单。HTTP 422 / 503 显示服务原错误、没有误报离线，HTTP 500 及网络丢回执两种均只有1次创建、两次 GET 未找到后提示核对历史，再恢复手动提交。断线时提问/清空/恢复/保存偏好/模型同步等7类写入在发出前拦截，手动重连只探活一次、仅GET、保留草稿，没有自动补发。页面异常数0。
+E9 M33 守护切换
+同一故障测试，实际“回放报告”注册回调及模拟服务响应。逐分支断言结果 {'归档不可用': {'提示': '回放报告失败。缺少可用的归档结果。', '保留原报告和原会话': True}, '快照错配': {'提示': '回放报告失败。快照与任务不匹配。', '保留原报告和原会话': True}, '问答忙': {'提示': '请等当前问答操作完成后再切换报告。', '保留原报告和原会话': True}, '取消回放': {'确认': ['切换报告会关闭当前问答，未保存内容和草稿将丢失。确定继续吗？', False], '未保存答复与原会话保留': True}, '接受回放': {'确认': ['切换报告会关闭当前问答，未保存内容和草稿将丢失。确定继续吗？', True], '原会话结束次数': 1, '回放问答只读': True, '未携带原会话标识': True}}。验证保护的对象是工作台展示所用数据库任务及冻结输入，不额外重新下载报告附件。失败和取消分支均用原问答令牌读取成功。未生成模拟键鼠事件。

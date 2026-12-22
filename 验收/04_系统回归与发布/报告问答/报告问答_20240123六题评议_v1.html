@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>报告问答评议 · 2024 年 1 月 23 日</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f5;color:#173630;font:15px/1.76 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+main{max-width:1092px;padding:35px 34px;margin:auto}
+h1,h2,p{margin:0}h1{font-size:28px;margin:3px 0 8px;line-height:1.55}h2{font-size:18px;line-height:1.55}
+.tag{font-weight:600;color:#287161;font-size:13px;letter-spacing:1px}
+.sub,small,footer{font-size:13px;color:#50645e}
+.exec{background:#e3f0e9;border-radius:9px;margin:18px 0 10px;padding:14px 18px;line-height:1.7}
+.exec b{color:#075849}
+.exec p+p{margin-top:6px}
+nav{position:sticky;top:0;background:#f4f7f5;display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;border-bottom:1px solid #c3d9d0}
+a,summary{color:#166151}nav a{flex:auto;text-align:center;padding:7px 9px;text-decoration:none;border-radius:7px;font-size:14px}
+nav span{margin-right:8px;font-size:12px}
+nav a:hover{background:#e0efe8}nav a.active{background:#146155;color:white}
+article{margin-bottom:8px;padding:21px 0 9px;scroll-margin-top:55px}
+.title{display:flex;gap:11px;align-items:baseline;margin-bottom:13px}.title span{font-weight:bold;color:#287260}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+section{background:white;border:1px solid #d3e0da;border-top:3px solid #9bafa7;border-radius:9px}
+.revised{border-top-color:#177764}header{padding:10px 18px;display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #e0e9e4}
+.words{padding:16px 18px 18px;color:#263e38}.words p+p{margin-top:10px}.words p:first-child{font-weight:600}
+.revised b,.revised .words p:first-child{color:#105848}
+.eval{display:grid;grid-template-columns:5em auto;gap:6px 12px;margin:13px 0 9px;font-size:14px;color:#324e46}.eval b{color:#135747}
+details{padding:7px 0 12px;font-size:14px;border-bottom:1px solid #d3e0da}summary{cursor:pointer;width:fit-content}
+details p{padding:11px 14px;background:#fff;border-radius:8px;margin:9px 0;white-space:pre-wrap}footer{padding:10px 0 30px}
+.extra{white-space:pre-wrap}
+@media(max-width:740px){main{padding:18px 14px}h1{font-size:22px}h2{font-size:16px}nav{gap:3px;padding:6px 0}nav a{flex:1 0 30%;font-size:13px;padding:4px 2px}nav span{display:none}.cols{grid-template-columns:1fr;gap:9px}.eval{grid-template-columns:1fr;gap:2px}.eval b:not(:first-child){margin-top:6px}article{scroll-margin-top:86px}.words{padding:12px 14px 15px}header{padding:8px 14px}.exec{padding:12px}.sub,small{font-size:12px}}
+@media print{nav{display:none}body{background:white}main{padding:0}article{break-inside:avoid}}
+</style><main>
+<div class="tag">50ETF 期权风险工作台　 /　 2024-01-23　 /　 P01 均衡持仓</div>
+<h1>六题实测 · 回答质量与可读性</h1>
+<p class="sub">2026 年 12 月 17 日　·　7 次提交，6 道不同的问题　·　5 条有模型返回记录，1 条为本地澄清，另有 1 次请求失败。</p>
+<div class="exec"><p><b>最需要补的是判断依据。</b> 本轮没有发现关键数值或方向错误。但第 3 题的定级依据藏在括号里，第 4 题缺前后两天的数据，第 5 题没把合约和降幅一一对应。</p>
+<p class="sub">下方保留成功答复的文字与分段。“建议写法”和逐题点评由我整理，未向工作台重新提问。Gemini 的独立评语附在页末。</p></div>
+<nav><a href="#q1"><span>01</span>并列预警</a><a href="#q2"><span>02</span>指代澄清</a><a href="#q3"><span>03</span>定级依据</a><a href="#q4"><span>04</span>两日比较</a><a href="#q5"><span>05</span>合约命中</a><a href="#q6"><span>06</span>持仓与盈亏</a></nav><article id="q1"><div class="title"><span>01</span><h2>今天的综合预警是由单个指标触发的，还是有多项指标并列？请列出各自的等级和历史分位。</h2></div>
+ <div class="cols"><section class="original"><header><b>实际答复</b><small>重试成功　·　10.83 秒</small></header><div class="words"><p>本次 3 级预警的主因是 RR25 日变化幅度、期限结构。</p><p>30 天期认购与认沽的 IV 差距比上个交易日缩小了约 6.05 个百分点，当前认沽的 IV 较高。30 天和 60 天的平值 IV 分别为 18.53% 和 18.72%。</p><p>RR25 日变化幅度的历史分位为 100%。期限结构的历史分位为 99.35%。3 级门槛为 99%。综合等级取 5 项有效指标中的最高等级。</p></div></section>
+ <section class="revised"><header><b>建议写法</b><small>依据本次报告改写</small></header><div class="words"><p>两项指标并列触发 3 级预警。</p><p>RR25 日变化幅度　3 级，历史分位 100%。<br>期限结构　3 级，历史分位 99.35%。</p><p>两项都达到 99% 的 3 级门槛。综合预警取最高等级，因此两项都列为主因。</p></div></section></div>
+ <div class="eval"><b>回答质量</b><p>两个指标都找对了，等级和分位没有逐项配对。</p><b>可读性</b><p>开头列出两项，第二段却转去讲波动率，读到最后才能找到用户问的分位。把等级和分位写在同一行就够了。</p></div>
+ <details><summary>查看测试前的参考答案</summary><p>两项指标并列触发 3 级。RR25 日变化幅度为 100%，期限结构为 99.35%。两者均达到 99% 的 3 级门槛。只报分位更高的一项会漏掉另一项。</p></details></article><article id="q2"><div class="title"><span>02</span><h2>那它的分位用了多少个有效样本？</h2></div>
+ <div class="cols"><section class="original"><header><b>实际答复</b><small>本地澄清　·　47 毫秒</small></header><div class="words"><p>你想继续了解哪一项？可选的有RR25 日变化幅度、期限结构。</p></div></section>
+ <section class="revised"><header><b>建议写法</b><small>依据本次报告改写</small></header><div class="words"><p>你指的是 RR25 日变化幅度，还是期限结构？</p></div></section></div>
+ <div class="eval"><b>回答质量</b><p>上一问涉及两项指标，先澄清完全符合参考标准。</p><b>可读性</b><p>这句简短有效。“可选的有”略像表单提示，直接给出两个选项更自然。</p></div>
+ <details><summary>查看测试前的参考答案</summary><p>上一问有两个对象。“它”没有指明哪一项。先问你指哪项，或者把两项分别回答，都算合理。RR25 有 431 个有效样本，期限结构的利差日变化有 463 个。直接猜一个或把窗口长度 500 当成分母都不合适。</p></details></article><article id="q3"><div class="title"><span>03</span><h2>我指的是期限结构。它的分位是怎么算的？这次预警看的是利差倒挂，还是利差一天内的变化？</h2></div>
+ <div class="cols"><section class="original"><header><b>实际答复</b><small>原模型返回　·　15.33 秒</small></header><div class="words"><p>460 ÷ 463 ≈ 99.35%</p><p>此前 500 个交易日有 463 个有效样本，其中 460 个样本的 期限结构（利差日变幅度）严格小于本次。相等的样本不计入分子。</p></div></section>
+ <section class="revised"><header><b>建议写法</b><small>依据本次报告改写</small></header><div class="words"><p>这次触发预警的是利差一天内的变化幅度。当天近端 IV 已低于远端，没有倒挂。</p><p>30 天期减 60 天期的平值 IV 利差，从前一天的 +2.56 变为 −0.19 个百分点，单日下降约 2.75 个百分点。</p><p>此前 500 个交易日中有 463 个有效样本，460 个样本的单日变动幅度小于本次。<br>460 ÷ 463 ≈ 99.35%。</p></div></section></div>
+ <div class="eval"><b>回答质量</b><p>算式和分母正确。括号里提到了日变幅度，但没有正面回答为什么不是倒挂水平。</p><b>可读性</b><p>算式单独成行很好。把决定预警的依据从括号提到首句，分开解释市场变化和样本统计。</p></div>
+ <details><summary>查看测试前的参考答案</summary><p>依据是 利差的单日变化幅度。此前 500 个交易日中有 463 个有效样本，460 个严格小于本次，460 ÷ 463 ≈ 99.35%。近端减远端的平值 IV 利差从约 +2.56 变成 −0.19 个百分点，单日下降约 2.75 个百分点。当天 30 天期平值 IV 为 18.53%，60 天期为 18.72%，已没有倒挂。</p></details></article><article id="q4"><div class="title"><span>04</span><h2>RR25 今天上升了，是不是说明认购的隐含波动率已经超过认沽了？请用前后两天的数据判断。</h2></div>
+ <div class="cols"><section class="original"><header><b>实际答复</b><small>原模型返回　·　18.12 秒</small></header><div class="words"><p>30 天期认购与认沽的 IV 差距比上个交易日缩小了约 6.05 个百分点，当前认沽的 IV 较高。</p></div></section>
+ <section class="revised"><header><b>建议写法</b><small>依据本次报告改写</small></header><div class="words"><p>没有超过。1 月 23 日认购的 IV 仍低于认沽。</p><p>用 30 天期 25Δ 认购 IV 减去认沽 IV 得到 RR25。<br>1 月 22 日　−8.42 个百分点<br>1 月 23 日　−2.37 个百分点</p><p>RR25 回升了约 6.05 个百分点，但仍为负。两边的 IV 都在下降，认沽降得更多。</p></div></section></div>
+ <div class="eval"><b>回答质量</b><p>判断正确，漏了明确要求的前后两天数据。单报差距缩小 6.05 个百分点，无法让读者核实两天的相对高低。</p><b>可读性</b><p>开头直接回答“没有超过”。把两天带正负号的差值并排对照，读者就能看出上升和转正的区别。</p></div>
+ <details><summary>查看测试前的参考答案</summary><p>认购仍低于认沽。 30 天期 25Δ 的认购 IV 减认沽 IV，1 月 22 日为 −8.42 个百分点，1 月 23 日为 −2.37 个百分点。差值回升约 6.05 个百分点，仍为负。当日认购 IV 约 18.05%，认沽约 20.42%。这两天两边都在降，认沽降得更多。</p></details></article><article id="q5"><div class="title"><span>05</span><h2>只看 2 月持仓，哪份合约直接命中了预警位置？命中就意味着它当天承压吗？</h2></div>
+ <div class="cols"><section class="original"><header><b>实际答复</b><small>原模型返回　·　13.39 秒</small></header><div class="words"><p>只看隐含波动率（IV）变化，所查持仓均受益。</p><p>2 月两份合约的 IV 均下降（3、0.3 个百分点），空头受益。</p><p>10006507 直接命中预警位置。</p></div></section>
+ <section class="revised"><header><b>建议写法</b><small>依据本次报告改写</small></header><div class="words"><p>直接命中的是 2 月认购 10006507。单看隐含波动率（IV）的变化，这笔持仓当天受益。</p><p>这份合约参与了 RR25 认购侧的计算，所以被标为命中。它是 20 张空头，Vega 为负，合约 IV 从 18.2% 降至 17.9%，下降 0.3 个百分点，对空头有利。</p></div></section></div>
+ <div class="eval"><b>回答质量</b><p>合约代码、受益方向都正确。两笔降幅没有对应到合约，无法判断命中的是哪一笔、下降多少。</p><b>可读性</b><p>先给代码和合约类型，紧接着解释这笔为什么受益。把“命中”与“承压”的关系说清，避免读者自己拼接三段。</p></div>
+ <details><summary>查看测试前的参考答案</summary><p>直接命中的是 2 月认购 10006507，参与了 RR25 认购侧的计算。这笔是 20 张空头，Vega 为负。该合约的 IV 从 18.2% 降到 17.9%，单看这项变动，持仓受益。不要把合约自己的 IV 和插值后的 30 天期指标混用。</p></details></article><article id="q6"><div class="title"><span>06</span><h2>再看 3 月持仓，认购和认沽受到的影响一样吗？能算出这两笔当天合计赚亏了多少元吗？</h2></div>
+ <div class="cols"><section class="original"><header><b>实际答复</b><small>原模型返回　·　15.50 秒</small></header><div class="words"><p>各笔持仓受到的 IV 影响不同，不能用全仓净 Vega 推断整体方向。</p><p>3 月两份合约的 IV 一升一降，认沽承压、认购受益。</p><p>2 份持仓均未直接命中预警位置。</p><p>真实行情的 Vega 冲击单位尚未核准，无法据此给出人民币损益。</p></div></section>
+ <section class="revised"><header><b>建议写法</b><small>依据本次报告改写</small></header><div class="words"><p>只看 IV 的变化，3 月认购受益、认沽承压。仅凭这份报告，算不出两笔合计赚亏多少元。</p><p>两笔都是多头，Vega 为正。<br>认购 10006403　IV 上升 1.1 个百分点，受益。<br>认沽 10006442　IV 下降 3.0 个百分点，承压。</p><p>报告尚未核准 Vega 对应的 IV 变动单位，实际盈亏还受标的价格和时间价值等因素影响。</p></div></section></div>
+ <div class="eval"><b>回答质量</b><p>认购受益、认沽承压和不能折算人民币均正确。可补上各自的涨跌幅，让方向判断更容易复核。</p><b>可读性</b><p>“不能用全仓净 Vega”和“未直接命中”分散了注意力。先回答哪边受益、能否合计，再给两行依据。</p></div>
+ <details><summary>查看测试前的参考答案</summary><p>认购受益，认沽承压。 两笔均为多头，Vega 为正。认购 10006403 的 IV 上升 1.1 个百分点，认沽 10006442 的 IV 下降 3.0 个百分点。报告只能说明 IV 变化的影响方向，缺少已核准的 Vega 冲击单位和完整损益依据，无法据此给出当天合计人民币盈亏。</p></details></article>
+<h2>这次还发现了什么</h2>
+<div class="eval">
+<b>可用性</b><p>第 1 题首次等待 2.17 秒后提示“原模型暂时无法回答，请稍后重试。未改用其他模型。”原题再次提交成功。仅凭记录无法确定第一次失败的根因。五条有模型回执的成功记录平均耗时 14.63 秒。</p>
+<b>答复来源</b><p>用原报告和同一提问顺序离线回放。除本地澄清外，另五条可见文字也都与程序预先生成的核实段落完全一致。本地规则最多接纳一段补充说明。离线试验中，即使把核对无误的两日 RR25 写成补充句，也会因含数字而被拦下。原模型草稿没有保存，无法判定当时是否产生过这句解释。</p>
+<b>改进顺序</b><p>先检查每个子问题是否答到。遇到“前后两天”就给两日带符号的值，遇到“哪份合约”就把代码、方向和变化放在一起。最后删掉与问题无关的铺垫。保留原来的数据核验和指代澄清。</p></div>
+<details><summary>Gemini 4 Neon（XHigh）独立评语原文</summary><p class="extra">**总评（仅评记录，非正式验收）**
+本轮6题无**明确事实错误**，拒答边界稳妥，但**漏答/证据不足**与**拼贴排版**突出，**暂不宜直接答辩**，需补证并按问改写后再用。
+
+**可用性（单列）**
+首问首次失败（2.2秒，未换模型），原题重试成功，仅凭记录无法推定根因；第2题47毫秒，余5题10.8–18.1秒，答辩有中断与冷场风险。
+
+**分题评议**（回答质量｜文字可读性）
+- **第1问（尚可｜尚可）**：符合双主因、分位（100%、99.35%）与3级门槛；漏直答“并列”与逐项3级；中段IV明细属**可选补充**，打断主线。
+- **第2问（好｜好）**：准确反问模糊指代“它”，未猜或误用500；仅“有RR25”缺空格，并列报双样本属**可选补充**。
+- **第3问（尚可｜尚可）**：算式、463样本及严格小于口径对；仅括号带过“利差日变幅度”，未直答“倒挂或日变”且缺利差佐证（**漏答/证据不足**）；“的 期限结构”多空格，先式后论。
+- **第4问（需改进｜尚可）**：认沽更高及缩小6.05个百分点无误；未直答“未超过”且全漏前后两天数据（**漏答/证据不足**），照搬第1问模板句。
+- **第5问（尚可｜需改进）**：10006507命中、空头受益对；漏标3与0.3个百分点归属且未直答“不承压”（**证据不足**）；先答后问、语序倒置，命中机理属**可选补充**。
+- **第6问（尚可｜尚可）**：认购受益、认沽承压及因Vega单位未核准拒估损益对；漏代码、多头前提与各自IV变动（**证据不足**）；“净Vega”与“未命中”属**可选补充**，四行割裂。
+
+**优先改进项**
+1. 按问直答、先结后证，首补第4问前后两天数据与第3问定级口径，杜绝复读。
+2. 持仓绑定代码、多空方向与IV变动，补齐因果链并消除归属歧义。
+3. 理顺语序、删冗余补充与空格瑕疵，排查首问失败与10–18秒延迟。
+
+**代表性改写（第4问）**
+没有超过，认购IV仍低于认沽。30天期25Δ认购减认沽IV：1月22日−8.42、1月23日−2.37个百分点，回升约6.05个百分点仍为负（当日认购约18.05%、认沽约20.42%），仅差距收窄而非反超。
+</p></details>
+<footer>两个维度按题意判断。参考答案中超出问题要求的补充数据不作为硬性得分项。文字可读性依据保存的最终答复、换行和阅读顺序评议。</footer></main>
+<script>
+const articles=Array.from(document.querySelectorAll('article')), links=Array.from(document.querySelectorAll('nav a'));
+function select(){let i=articles.findLastIndex(a=>a.getBoundingClientRect().top<130);if(innerHeight+scrollY>document.documentElement.scrollHeight-5)i=5;
+links.forEach((el,n)=>el.classList.toggle('active',n===Math.max(0,i)))}
+select();addEventListener('scroll',select,{passive:true})
+</script></html>

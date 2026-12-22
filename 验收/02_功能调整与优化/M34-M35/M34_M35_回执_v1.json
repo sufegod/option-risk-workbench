@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "b37966ee-866e-46c6-846d-a2c6640905b7",
+  "status": "SUCCESS",
+  "response": "M34：通过\n据E1–E4：首屏三卡默认文案与1366宽高度107前后一致、四视口0溢出，单处进度且右侧空（E2/E3）；慢目录时日期与运行禁用、联调双页一致（E3/E4）；500单测及检查通过（E1）。\n\nM35：须整改\n后端去重、30s冷却、北京昨日上限、按序补齐、异常整批不发与脱敏日志经E1（36单测）和E4（双页1次POST、刷新0写入、原清单不变）证实，交互保护及M32/M33经E3通过。但app.js有2处前端竞态阻断项：\n1. catalog通知丢失：reading为真时check()忽略\"catalog\"。因await reconcile()必让微任务，同步先返终态且目录仍在loading时，若目录于finally前或loadSamples期间就绪，通知被丢，致状态卡死且漏更日期。\n2. 双失败覆盖状态：catch直接display(last)绕过reconcile守卫，POST前切checking亦未避error。目录先503且同步后503/超时，界面覆为failed而失unavailable重载提示。\n\n整改与复测：\nreading中!pending时暂存\"catalog\"（不覆他触发），catch与POST前按catalog守卫。M35脚本补测：①目录先503、同步后503/超时仍显unavailable；②同步终态过reconcile窗时目录就绪可刷新并跟21日。复跑脚本语法与M32/M33/M35用例并核对哈希。\n\n可选改进（非阻断）：\n补E3未列pageshow、历史按钮禁用与目录异常独立模拟断言；切8765后补人工视觉核验。\n",
+  "usage": {
+    "input_tokens": 25071,
+    "output_tokens": 57723,
+    "thinking_tokens": 57291,
+    "cache_read_tokens": 0,
+    "total_tokens": 82794
+  },
+  "duration_seconds": 376.0764016,
+  "num_turns": 1,
+  "input_sha256": "9bc9cc392b403f72b5bdbe3ae2d8eb867a7c4d428a0ce45c2126880eab3a76a2",
+  "received_at": "2026-12-22T01:10:01.807505+00:00"
+}

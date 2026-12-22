@@ -1,0 +1,49 @@
+{
+  "时间": "2026-12-22T16:08:45+08:00",
+  "版本": "0.23.0",
+  "源码摘要": "881954fe0829792caf60971bbbe9fff339b1582ade02cfaa9b65c345519e2a17",
+  "页面及静态一致": 16,
+  "服务": [
+    "online",
+    "online",
+    "online",
+    "online"
+  ],
+  "可用工具数": 6,
+  "记录总览": {
+    "all": 93,
+    "analysis": 64,
+    "qa": 29
+  },
+  "页数": 5,
+  "原问答逐一对应": 29,
+  "有旧步骤": 15,
+  "有新时间线": 0,
+  "RR25问答搜索命中": 8,
+  "记录读取总毫秒": 343,
+  "行情": {
+    "state": "current",
+    "latest": "2026-12-21",
+    "through": "2026-12-21",
+    "needs_check": false
+  },
+  "发布前后一致": {
+    "tasks": true,
+    "trace_events": true,
+    "web_submissions": true,
+    "qa_seen": true,
+    "qa_messages": true,
+    "qa_tool_events": true,
+    "var/reports": true,
+    "config": true
+  },
+  "正式Skill": 6,
+  "总Skill": 9,
+  "主责": {
+    "curvature_daily_split": "surface",
+    "regional_gamma_top2": "portfolio"
+  },
+  "正式切换前冷备文件数": 6054,
+  "交付源码与材料逐一匹配": 834,
+  "本次实测范围": "仅执行目录切换后的服务、网页、目录及历史记录只读复核，未提交新的分析或问答。"
+}

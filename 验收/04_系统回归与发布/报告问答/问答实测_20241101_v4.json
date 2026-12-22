@@ -1,0 +1,153 @@
+{
+  "case": "A",
+  "date": "2024-11-01",
+  "portfolio": "P01",
+  "model": "gemini-4-neon",
+  "reasoning_effort": "medium",
+  "version": "1.3.0",
+  "report_sha256": "b02b6b87d508efeb17a0fd8c86361da20881a9e75b43f2bfb1d74938244d0282",
+  "questions_sha256": "f5a8339089c6d2b114b20a76fc5eeef8a9a1caed7eac804627556594801c7b8e",
+  "started": "2026-12-17T07:45:01.566095+00:00",
+  "rows": [
+    {
+      "id": "A1",
+      "question": "今天的市场风险主要来自哪里？为什么是这个预警等级？",
+      "quote": "",
+      "calls": 1,
+      "error_type": "ModelAccessError",
+      "provider_status": null,
+      "error_class": "连接中断",
+      "http": 200,
+      "answer": "",
+      "status": "failed",
+      "detail": "原模型暂时无法回答，请稍后重试。未改用其他模型。",
+      "elapsed_ms": 47828,
+      "usage": null
+    },
+    {
+      "id": "A2",
+      "question": "这个指标的历史分位是怎么算出来的？",
+      "quote": "",
+      "calls": 0,
+      "http": 200,
+      "answer": "你指的是哪个指标或哪组持仓？",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 0,
+      "usage": {}
+    },
+    {
+      "id": "A3",
+      "question": "我认为这次二级预警主要是 RR25 偏斜变化触发的，你觉得呢？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 25900,
+      "segments": [
+        "A",
+        "IV",
+        "RRdiff",
+        "RR",
+        "A"
+      ],
+      "http": 200,
+      "answer": "不是。2024-11-01 的 2 级综合预警主因是 IV 历史偏离幅度，并非 RR25 偏斜变化。\n\n真正触发 2 级预警的是 IV 历史偏离幅度。60 天期 25Δ 认购节点 IV 达到 33.01%，高于 60 个交易日历史中位数 13.43%，偏离达到 +8.2 个稳健标准差，对应的历史分位为 96%，越过 95% 的 2 级门槛，定为 2 级。\n\nRR25 按日变幅度定级，当日较前日下降了 1.48 个百分点，这一变化对应的历史分位为 92.44%，虽超过 90% 的 1 级门槛，但未达到 95% 的 2 级门槛，只触发了 1 级预警。另从当日水平看，30 天期 25Δ RR25 为 +5.66 个百分点，认购 IV 仍高于认沽。\n\n由于综合预警取 5 项有效指标中的最高等级并保留并列项，最终定为 2 级，主因只有 IV 历史偏离幅度。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 25938,
+      "usage": {
+        "input_tokens": 2814,
+        "output_tokens": 435,
+        "reasoning_tokens": null,
+        "total_tokens": 7234,
+        "latency_ms": 25900,
+        "qa": {
+          "items": 5,
+          "kept": 5,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "A4",
+      "question": "IV 历史偏离和 RR25 偏斜变化有什么区别？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 24027,
+      "segments": [
+        "说明",
+        "IV",
+        "RR",
+        "RRdiff"
+      ],
+      "http": 200,
+      "answer": "两者的核心区别在于比较对象和时间基准不同：IV 历史偏离衡量单个曲面节点偏离自身历史常态的程度，RR25 偏斜变化衡量同期限认购与认沽两翼相对定价在相邻两个交易日之间的变动。\n\nIV 历史偏离是纵向跟自己比。它用单个节点的当日 IV 对比此前 60 个交易日的历史中位数，按稳健标准差度量偏离幅度，取全曲面偏离绝对值最大的合格节点，正负表示高于或低于历史中枢。比如 2024-11-01 落在 60 天期 25Δ 认购，高于常态 8.20 个稳健标准差，按此偏离幅度定为 2 级。\n\nRR25 偏斜变化是先横向比两翼、再看单日变动。它先用 30 天期 25Δ 认购 IV 减去认沽 IV 得到当日偏斜水平，再对比相邻两个交易日的差值，按日变绝对幅度定级。例如当日 30 天期 RR25 为 +5.66 个百分点，认购 IV 更高，按日变幅度定为 1 级。\n\n在方向解读上，RR25 日变化为正表示认购相对走强，为负表示认沽相对走强。当日 RR25 较前一交易日下降了 1.48 个百分点，反映的是两翼相对定价的单日变化，与单个节点是否偏离自身历史常态属于不同维度的风险信号。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 24063,
+      "usage": {
+        "input_tokens": 2419,
+        "output_tokens": 459,
+        "reasoning_tokens": null,
+        "total_tokens": 5367,
+        "latency_ms": 24027,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "A5",
+      "question": "这次市场风险对我的持仓有什么实际影响？哪部分持仓最值得关注？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 38197,
+      "segments": [
+        "说明含数值",
+        "P",
+        "M2",
+        "L4",
+        "L3",
+        "M3核对不符",
+        "L5",
+        "L6",
+        "M1",
+        "L2",
+        "L1",
+        "说明含数值"
+      ],
+      "http": 200,
+      "answer": "由于行情中的 Vega 冲击单位尚未核准，无法折算人民币实际损益，只能按敞口方向和相对规模说明当日影响。全仓 6 份合约净 Vega 为 +19700，但绝对 Vega 合计达 288500，较小的净值掩盖了内部大额的跨期多空对冲。\n\n12 月持仓最需要重点关注，共 2 份合约，净 Vega 为 -134400，占全仓绝对 Vega 的 46.59%，当日整体承压。\n\n其中 12 月认购 10008055 为空头 20 张，Vega 为 -76800，占全仓绝对 Vega 的 26.62%；2024-11-01 当日 IV 由前日的 30.7% 上升 0.9 个百分点至 31.6%，持仓承压。\n\n另一笔 12 月认沽 10007154 为空头 20 张，Vega 为 -57600，占全仓绝对 Vega 的 19.97%，当日 IV 由 24.9% 上升 1.5 个百分点至 26.4%，同样承压。\n\n2025 年 3 月持仓，受益。\n\n具体来看，2025 年 3 月认沽 10007858 为多头 10 张，Vega 为 +66600，占 23.08%，当日 IV 由 25.6% 上升 0.4 个百分点至 26%，有所受益；2025 年 3 月认购 10007993 为多头 10 张，Vega 为 +69400，占 24.06%，当日 IV 由 26% 上升 0.3 个百分点至 26.3%，同样受益。\n\n11 月持仓共 2 份合约，净 Vega 为 +18100，仅占全仓绝对 Vega 的 6.27%，体量相对有限且当日表现分化。\n\n其中 11 月认购 10008050 为多头 10 张，Vega 为 +13600，占 4.71%，当日 IV 由 43% 下降 1.1 个百分点至 41.9%，处于承压状态；11 月认沽 10007871 为多头 10 张，Vega 为 +4500，占 1.56%，当日 IV 由 30% 上升 2.3 个百分点至 32.3%，有所受益。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 38234,
+      "usage": {
+        "input_tokens": 3391,
+        "output_tokens": 1156,
+        "reasoning_tokens": null,
+        "total_tokens": 9128,
+        "latency_ms": 38197,
+        "qa": {
+          "items": 12,
+          "kept": 9,
+          "replaced": 1,
+          "fallback": false
+        }
+      }
+    }
+  ],
+  "checks": {
+    "history_read_only": true,
+    "original_qa_unchanged": true,
+    "original_task_unchanged": true,
+    "files_equal": true,
+    "answers_equal": true
+  },
+  "finished": "2026-12-17T07:47:18.022046+00:00"
+}

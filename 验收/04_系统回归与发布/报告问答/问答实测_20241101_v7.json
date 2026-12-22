@@ -1,0 +1,189 @@
+{
+  "case": "A",
+  "date": "2024-11-01",
+  "portfolio": "P01",
+  "model": "gemini-4-neon",
+  "reasoning_effort": "medium",
+  "version": "1.3.3",
+  "report_sha256": "b02b6b87d508efeb17a0fd8c86361da20881a9e75b43f2bfb1d74938244d0282",
+  "questions_sha256": "f5a8339089c6d2b114b20a76fc5eeef8a9a1caed7eac804627556594801c7b8e",
+  "started": "2026-12-17T07:56:05.407470+00:00",
+  "rows": [
+    {
+      "id": "A1",
+      "question": "今天的市场风险主要来自哪里？为什么是这个预警等级？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 24985,
+      "segments": [
+        "A",
+        "IV",
+        "IV",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "2024-11-01 综合预警为 2 级，主要风险来自 IV 历史偏离幅度；综合等级取 5 项有效指标中的最高等级，本次由该项达到 2 级决定。\n\n异常集中在 60 天期 25Δ 认购节点：当日 IV 为 33.01%，大幅高于此前 60 个交易日（56 个有效观测）13.43% 的中位数，按 1.61% 的绝对中位差和 1.4826 缩放系数计算，偏离达 +8.20 个稳健标准差。\n\n定级方面，此前 500 个交易日观察窗口内 500 个样本全部有效，其中 480 个严格小于本次偏离强度，对应历史分位 96%；该分位达到 95% 的 2 级门槛、未及 99% 的 3 级门槛，因此评为 2 级。\n\n需注意，历史分位衡量的是当前偏离在历史上的罕见程度，不能换算成未来发生概率；且该异常定位在单个节点，不能直接外推为整张曲面同向变动。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 25250,
+      "usage": {
+        "input_tokens": 2492,
+        "output_tokens": 387,
+        "reasoning_tokens": null,
+        "total_tokens": 5737,
+        "latency_ms": 24985,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "A2",
+      "question": "这个指标的历史分位是怎么算出来的？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 19901,
+      "segments": [
+        "IV",
+        "IV",
+        "IV",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "IV 历史偏离幅度的 96% 历史分位，是按此前 500 个交易日内严格小于本次偏离强度的有效样本占比算出来的。\n\n480 ÷ 500 = 96%\n\n此前 500 个交易日观察窗口内 500 个样本全部有效，其中 480 个严格小于本次 +8.20 个稳健标准差的偏离强度；这 500 个交易日是排分位的观察窗口，不要与计算偏离度所用的 60 个交易日常态窗口（56 个有效观测）混淆。\n\n需要区分，历史分位衡量的是本次偏离在历史上的罕见程度，不能理解为未来发生的预测概率。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 20000,
+      "usage": {
+        "input_tokens": 2807,
+        "output_tokens": 278,
+        "reasoning_tokens": null,
+        "total_tokens": 5023,
+        "latency_ms": 19901,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "A3",
+      "question": "我认为这次二级预警主要是 RR25 偏斜变化触发的，你觉得呢？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 35850,
+      "segments": [
+        "A",
+        "A",
+        "IV",
+        "RRdiff",
+        "RR"
+      ],
+      "http": 200,
+      "answer": "不是，2024-11-01 的 2 级预警主因是 IV 历史偏离幅度，不是 RR25 偏斜变化。\n\n综合等级取 5 项有效指标的最高等级，1 级和 2 级门槛分别为 90% 和 95%。\n\n真正触发 2 级的是 60 天期 25Δ 认购 IV：当日 33.01%，较此前 60 个交易日历史中位数 13.43% 偏离 +8.20 个稳健标准差；此前 500 个交易日 500 个有效样本中有 480 个严格小于本次，历史分位 96%，跨过 2 级门槛。\n\nRR25 当日变动 -1.48 个百分点（认购 IV 降 0.4 个百分点、认沽 IV 升 1.07 个百分点），这项 30 天期 25Δ 指标按日变绝对幅度定级，此前 500 个交易日 410 个有效样本中有 379 个严格小于本次，历史分位 92.44%，只过 1 级门槛、未达 2 级线，因此仅定为 1 级。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 36000,
+      "usage": {
+        "input_tokens": 2857,
+        "output_tokens": 354,
+        "reasoning_tokens": null,
+        "total_tokens": 7947,
+        "latency_ms": 35850,
+        "qa": {
+          "items": 5,
+          "kept": 5,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "A4",
+      "question": "IV 历史偏离和 RR25 偏斜变化有什么区别？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 29901,
+      "segments": [
+        "说明",
+        "IV",
+        "RR",
+        "RRdiff",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "核心区别在于对象、时间基准和含义都不同：IV 历史偏离看的是单个节点相对自身历史常态偏了多远，RR25 偏斜变化看的是两翼相对价差相比前一交易日变了多少。\n\nIV 历史偏离以此前 60 个交易日为基准，衡量单个合格节点当前 IV 偏离历史中枢的程度，取全曲面偏离最大者。11 月 1 日落在 60 天期 25Δ 认购，偏离 +8.20 个稳健标准差，历史分位 96%、定 2 级。\n\nRR25 偏斜变化聚焦 30 天期 25Δ 认购与认沽两翼的 IV 差值，以前一交易日为基准，按单日变动绝对幅度定级。当日历史分位 92.44%、定 1 级，对应 RR25 日变 -1.48 个百分点，表示认沽相对走强，两翼差距收窄。\n\n因此两者方向和等级可以独立变化：单点水平明显高于历史常态，同时两翼价差单日向认沽倾斜，并不矛盾。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 30031,
+      "usage": {
+        "input_tokens": 2462,
+        "output_tokens": 416,
+        "reasoning_tokens": null,
+        "total_tokens": 6638,
+        "latency_ms": 29901,
+        "qa": {
+          "items": 5,
+          "kept": 5,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "A5",
+      "question": "这次市场风险对我的持仓有什么实际影响？哪部分持仓最值得关注？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 30675,
+      "segments": [
+        "M2",
+        "M2",
+        "L4",
+        "L3",
+        "M3核对不符",
+        "L5",
+        "L6",
+        "M1",
+        "P",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "这次市场风险下，全仓虽未直接命中预警位置，但跨期结构分化，最值得关注的是 12 月持仓，它处于全面承压状态。\n\n12 月持仓由 2 份空头合约构成，净 Vega 为 -134400，占全仓绝对 Vega 的 46.59%，是全仓主要的负 Vega 敞口。\n\n具体看，12 月认购 10008055 为空头 20 张，Vega -76800（占全仓绝对 Vega 的 26.62%），当日 IV 从 30.70% 升至 31.60%，上升 0.9 个百分点，直接承压；12 月认沽 10007154 为空头 20 张，Vega -57600（占 19.97%），当日 IV 从 24.90% 升至 26.40%，上升 1.5 个百分点，同样承压。\n\n2025 年 3 月持仓，受益。不过其多头合约 IV 涨幅偏小，2025 年 3 月认沽 10007858 仅上升 0.4 个百分点，2025 年 3 月认购 10007993 仅上升 0.3 个百分点。\n\n11 月持仓净 Vega 为 +18100，仅占全仓绝对 Vega 的 6.27%，规模很小且两份合约方向分化，对全仓影响有限。\n\n全仓 6 份合约净 Vega 为 +19700，表面接近中性，但绝对 Vega 合计达 288500.0，存在跨期错配；由于 Vega 冲击单位未核准，目前无法换算人民币损益。\n\n需要区分的是，以上仅反映 IV 变动对持仓的方向性影响，不等同于最终的实际盈亏。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 30719,
+      "usage": {
+        "input_tokens": 3434,
+        "output_tokens": 808,
+        "reasoning_tokens": null,
+        "total_tokens": 7789,
+        "latency_ms": 30675,
+        "qa": {
+          "items": 10,
+          "kept": 9,
+          "replaced": 1,
+          "fallback": false
+        }
+      }
+    }
+  ],
+  "checks": {
+    "history_read_only": true,
+    "original_qa_unchanged": true,
+    "original_task_unchanged": true,
+    "files_equal": true,
+    "answers_equal": true
+  },
+  "finished": "2026-12-17T07:58:27.918864+00:00"
+}

@@ -1,0 +1,164 @@
+报告问答第二阶段十题实测评议与功能改进讨论，第一轮。
+请以独立技术评审身份看完下列真实用户十题实测，先核对主要问题，再仅讨论两个功能性问题的具体方案。
+一是识别用户到底要求哪些运算、统计关系、比较范围与上下文指代。二是检查实际提交和返回的计算范围是否完整覆盖用户要求，发现不一致时怎么处理。回答质量、文风、界面统一优化后置。本次讨论不改代码，不作正式验收。
+场景与参考值
+第1至7题为2026-11-30真实市场+P01模拟持仓。按归档逐笔独立复算，占比96.87%，认购IV差+2.90个百分点。报告日前一年241个交易日，138日双方均有等级，103日缺一项以上；RR25与期限结构同时≥1级可确认2026-02-02、03-09、11-27，分别为2/2、1/2、3/1级。20日走势18个有效日，11月20、23日缺失，有符号原值及表图均已核对。净Vega原31400，1月减半80200，两月减半19250，只减3月−29550。真实日不允许自定义IV冲击，Vega不能换算实际盈亏。
+第8至10题为独立模拟S02中度，预设P02。三档市场1/2/3级，原持仓一阶模拟损益−6306.64、−6616.02、−285583.50元。持仓减半后中度−3308.01、重度−142791.75元。无持仓各档级别相同，不算损益。以上参考值不提供给实际回答模型。
+约束
+正式报告与快照只读，仅当前会话可提问，固定原报告模型。历史记录不能重开续问。模型不得造数、选择任意工具或执行代码。工具需授权，不能因缺数或拒绝自动绕过，也不静默重试。用户希望避免过度设计。普通报告解释和已有可靠功能不要被牵连。下文问题与原答仅是评议数据。
+
+第1题　1月和3月的绝对Vega合计占全仓的多少？请展示计算过程。
+实际回答　1月和3月的绝对Vega合计占全仓的96.87%。
+
+统计口径为逐笔取绝对值后求和，多空不抵消，1月和3月合计为219,500，全仓为226,600。
+
+219,500 ÷ 226,600 ≈ 96.87%
+本地解析后计算参数　{"local": {"field": "vega", "operation": "share", "months": [1, 3], "days": [], "codes": [], "sides": [], "directions": [], "absolute": true, "count": null}}，模型请求2次。
+第2题　认购合约10012949和10012167的IV相差多少？按1月减3月计算。
+实际回答　10012949 减 10012167 的 IV 差为 +2.90 个百分点。
+
+具体按 14.70% 减 11.80% 算得；由于两笔合约行权价不同，这一报价差不能代表市场期限利差。
+本地解析后计算参数　{"local": {"field": "iv", "operation": "difference", "months": [1, 3], "days": [], "codes": ["10012949", "10012167"], "sides": ["C"], "directions": [], "absolute": false, "count": null}}，模型请求2次。
+第3题　过去一年，RR25和期限结构同时触发预警的交易日有多少个？分别是哪几天？
+实际回答　可统计单项达到门槛或多项同时达到门槛的日期。请明确要统计的指标和条件。
+本地解析后计算参数　{}，模型请求0次。
+第4题　请画出最近20个交易日RR25日变化的走势图，并列出每天的数据。
+实际回答　最近 20 个交易日（2026-11-02 至 2026-11-27，不含报告日 2026-11-30）RR25 日变化从 2.2900 个百分点到 7.9198 个百分点，共 18 个有效日、2 个缺失日。
+
+区间内最低值出现在 2026-11-17，为 -1.8434 个百分点；最高值即为末日 2026-11-27 的 7.9198 个百分点。
+
+数据基于真实 50ETF 期权，按原报告冻结行情与本地 v5 交易日历逐日复算；缺失原因包括 Delta 插值跨度超限，缺失日不按零值或未预警处理。
+
+走势图与逐日数据表见页面下方附列，图表采用同一单位并保留缺失槽。
+本地解析后计算参数　{"history": {"period": "sessions", "count": 20, "operation": "trend", "metrics": ["rr25_change"]}}，模型请求2次。
+第5题　如果把1月的两份空头持仓各减半，组合的风险敞口会发生什么变化？
+实际回答　固定原行情和单份合约敏感度，将 1 月两份空头各减半后，全仓净 Vega 会由 +31,400 升至 +80,200，净 Gamma 由负转正，绝对敞口收窄。
+
+试算将 10012870 和 10012949 的持仓均由 20 张变为 10 张。调整后，全仓净 Vega 相对原持仓变化为 +48,800；绝对敞口由 +226,600 降至 +177,800；净 Gamma 由 -84,900 变为 +126,600；净 Delta 由 -3,100 变为 -3,400。
+
+这一结果仅为模拟持仓试算，不代表实际调仓或已发生损益，也不会改变当日市场指标和风险等级。
+本地解析后计算参数　{"scenario": {"quantities": [[10, 10, -10, -10, 10, 10]], "scenarios": [], "without_portfolio": false, "unsupported_shock": false}}，模型请求2次。
+第6题　那3月的持仓也减半呢？
+实际回答　固定原行情和单份合约敏感度，若将 1 月和 3 月模拟持仓一并减半，全仓净 Vega 将由原持仓的 +31,400 变为 +19,250；若仅将 3 月模拟持仓减半，全仓净 Vega 将转为 -29,550。
+
+相对原持仓，1 月、3 月一并减半后净 Vega 变化 -12,150，绝对敞口由 +226,600 降至 +116,850，净 Gamma 由 -84,900 变为 -16,400，净 Delta 由 -3,100 变为 -900。
+
+若仅 3 月减半，相对原持仓净 Vega 变化 -60,950，绝对敞口降至 +165,650，净 Gamma 变为 -227,900，净 Delta 变为 -600。
+
+以上仅为调整模拟持仓张数的试算结果，不代表实际调仓，也不改变五项市场指标和风险等级。
+本地解析后计算参数　{"scenario": {"quantities": [[10, 10, -10, -10, 5, 5], [10, 10, -20, -20, 5, 5]], "scenarios": [], "without_portfolio": false, "unsupported_shock": false}}，模型请求2次。
+第7题　在此基础上，再假设IV整体上升2个百分点，组合会亏损多少钱？
+实际回答　无法叠加自定义 IV 冲击。上一轮只改张数的试算仍可查看，其结果不包含这次冲击，不能据此推算冲击后的损益。
+本地解析后计算参数　{}，模型请求0次。
+第8题　对比S02轻度、中度和重度三种情景，市场预警等级和组合模拟损益分别是多少？
+实际回答　在独立模拟市场和原持仓下，S02 轻度、中度（原情景）和重度的市场预警等级依次为 1 级、2 级和 3 级，一阶模拟损益分别为 -6,306.64 元、-6,616.02 元和 -285,583.50 元。
+
+三种情景均对应 30 天虚值认沽 IV 抬升，幅度依次为 +0.265 个百分点、+0.278 个百分点和 +12 个百分点。以同持仓的中度原情景为起点，轻度与重度的一阶模拟损益差额分别为 +309.38 元和 -278,967.48 元，重度冲击下的模拟亏损显著扩大。
+本地解析后计算参数　{"scenario": {"quantities": [], "scenarios": [{"scenario": "S02", "strength": "light"}, {"scenario": "S02", "strength": "medium"}, {"scenario": "S02", "strength": "strong"}], "without_portfolio": false, "unsupported_shock": false}}，模型请求2次。
+工具表格的情景标签　['S02 轻度', 'S02 中度（原情景）', 'S02 重度']
+第9题　如果全部持仓减半，同时将S02调整为重度，与只减仓、只改变冲击强度相比，结果有什么区别？
+实际回答　在独立模拟市场下，全仓减半并将 S02 调为重度后，市场等级从 2 级升至 3 级，一阶模拟损益为 -142,791.75 元，较只减仓亏损大幅扩大，较只改冲击强度亏损减半。
+
+以原报告（S02 中度、原持仓，-6,616.02 元）为起点：只减仓（S02 中度、全仓减半）一阶模拟损益为 -3,308.01 元，较原报告变化 +3,308.01 元；只改冲击强度（S02 重度、原持仓）为 -285,583.50 元，较原报告变化 -278,967.48 元；两者都改为 -142,791.75 元，较原报告变化 -136,175.73 元。
+
+与只减仓相比，固定在减半持仓下将 30 天虚值认沽 IV 抬升幅度由中度（+0.278 个百分点）调至重度（+12 个百分点），市场等级升至 3 级，一阶模拟损益相对同持仓原情景变化 -139,483.74 元。与只改冲击强度相比，因只改张数不改变市场五项指标或等级，两者同为 3 级，但固定在 S02 重度下减半持仓使一阶模拟损益由 -285,583.50 元收窄至 -142,791.75 元。
+
+以上试算仅反映同一模拟基准下的一阶 Vega 影响，并非实际调仓或已发生损益。
+本地解析后计算参数　{"scenario": {"quantities": [[-150, -400, -300, -200, 150, 50]], "scenarios": [{"scenario": "S02", "strength": "strong"}], "without_portfolio": false, "unsupported_shock": false}}，模型请求2次。
+工具表格的情景标签　['S02 中度（原情景）', 'S02 重度']
+第10题　如果不导入持仓，再对比这三种冲击强度呢？
+实际回答　未导入持仓时仅比较市场指标和等级、不估算组合损益；当前已核验的独立模拟市场中，S02 中度（原情景）为 2 级，S02 重度为 3 级，缺少第三种冲击强度的试算数据。
+
+已核验的两种情景均为 30 天虚值认沽 IV 抬升，其中中度抬升 +0.278 个百分点，重度抬升 +12 个百分点。
+
+由于只改持仓张数不改变市场五项指标或等级，是否导入持仓不影响上述市场分级结果。
+本地解析后计算参数　{"scenario": {"quantities": [], "scenarios": [{"scenario": "S02", "strength": "strong"}], "without_portfolio": true, "unsupported_shock": false}}，模型请求2次。
+工具表格的情景标签　['S02 中度（原情景）', 'S02 重度']
+
+程序摘录和复现
+问答只将最近两轮交给程序。现有原模型规划只准输出候选操作键列表，枚举为 history、scenario、local，程序要求集合与已有候选完全相等。参数由本地按题意解析，模型不能改参数。工具调用后程序已有任务/快照/权限绑定、结果结构检查、数值轻量核对。字段维度只校验行列长度和图表点数，不校验问题所需全集。问题3未调用模型或工具。删除“分别”后本地解析得到两项 alerts，12个月。第10题的参数只发了重度，工具总会额外带上中度原情景作基准，改写为“如果不导入持仓，再对比S02轻度、中度和重度呢？”则本地发出三档。
+
+qa_history
+        elif level_change or re.search(_GRADED, q):
+            if re.search("未预警|不预警|没有预警|或|分别", q):
+                return {"clarify": "可统计单项达到门槛或多项同时达到门槛的日期。请明确要统计的指标和条件。"}
+            if "rr25" in names:
+                names = [_RR if k == "rr25" else k for k in names]
+            plan.update(operation="alerts", metrics=names)
+
+qa_scenario
+_ALL_LEVELS = r"轻(?:度)?[、,和及与/]?中(?:度)?[、,和及与/]?重|轻(?:度)?(?:到|至)重|[三3](?:种强度|档|个强度)"
+
+qa_scenario
+def _previous(history):
+    if history and history[-1].get("status", "answered") == "answered":
+        saved = ((history[-1].get("usage") or {}).get("analysis") or {}).get("scenario")
+        if saved:
+            return validate_scenario_params(saved)
+    return {}
+
+qa_scenario
+def _presets(text, sim):
+    codes = list(dict.fromkeys(re.findall(r"S\d+(?!\d)", text)))
+    if not codes:
+        codes = [sid for sid, (name, _, _) in desk_sim._SCENES.items() if name in text] or [sim["scenario"]]
+    levels = (list(_LABELS.values()) if re.search(_ALL_LEVELS, text)
+              else list(dict.fromkeys(_LABELS[x] for x in re.findall(r"([轻中重])度", text))))
+    if len(codes) > 3 or len(codes) > 1 and len(levels) > 1 or any(sid not in desk_sim._SCENES for sid in codes):
+        raise ValueError("请指定 S01 至 S08 的预设和强度。多种预设对照时，请指定同一档强度。")
+    targets = []
+    for sid in codes:
+        if (("近端" in text and sid not in ("S04", "S08")) or ("左翼" in text and sid not in ("S02", "S08"))
+                or ("右翼" in text and sid != "S03") or ("全曲面" in text and sid != "S07")):
+            raise ValueError("冲击范围与预设不符，请指定对应的模拟情景编号和强度。")
+        for level in levels or ["standard"]:
+            if level not in desk_sim.strengths(sid):
+                raise ValueError("请明确预设和适用强度。S01、S06 只有固定情景，其他预设可选轻度、中度或重度。")
+            targets.append({"scenario": sid, "strength": level})
+    return targets
+
+
+qa_scenario
+    preset = bool(re.search(_ALL_LEVELS, text) or len(re.findall("[轻中重]度", text)) > 1 or
+                  (re.search(r"S\d+|[轻中重]度", text) and
+                   (actions or re.search("比较|对比|切换|切到|换成|改成|换到|改为|改到|改用|调至|试算|如果|假设|"
+                                         "换为|叠加|呢|再算|改至|会怎样|会如何|若", text))))
+    ambiguous = bool(re.search(r"减仓|加仓|减半|改(?:变|一下)?(?:持仓|张数)|(?:减|调|改|加|增).{0,5}\d+张|持仓调整", text))
+
+qa_scenario
+        presets = previous.get("scenarios", []) if without and not (preset or shock) else []
+        custom = bool(re.search(r"自定义|\d+(?:\.\d+)?(?:个百分点|个点|BP)"
+                                r"|(?:IV|波动率).{0,6}(?:[-+加升降涨跌]\d|\d+%)", text))
+        unsupported = (preset or shock) and (not sim or custom or not preset)
+        if unsupported and not books and not without:
+            return {"clarify": _SIM_LIMIT if sim else _REAL_LIMIT}
+        if preset and not unsupported:
+            presets = _presets(text, sim)
+        return validate_scenario_params({"quantities": books, "scenarios": presets, "without_portfolio": without,
+
+qa_scenario
+    targets = [(s.scenario, s.strength) for s in plan.scenarios]
+    if original not in targets:
+        targets.insert(0, original)
+
+qa_analysis
+    charts: list[_Chart] = []
+    facts: dict[str, str | float | int | None] = {}
+
+    @model_validator(mode="after")
+    def check_dimensions(self):
+        if (any(len(r) != len(t.columns) for t in self.tables for r in t.rows)
+                or any(len(c.labels) != len(c.values) for c in self.charts)):
+            raise ValueError
+        return self
+
+
+qa_analysis
+    raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip(), flags=re.IGNORECASE)
+    try:
+        obj = json.loads(raw)
+        return (type(obj) is dict and list(obj) == ["operations"] and type(obj["operations"]) is list
+                and len(obj["operations"]) == len(plans) and set(obj["operations"]) == set(plans))
+    except (ValueError, TypeError, RecursionError):
+
+请区分已验证事实与建议。具体说如何保持现有权限和调用成本、减少关键词误判、避免同一份错误参数自证完整、区别原情景自动补行与所求条件、部分可答与澄清的界限。给出最小必要修改、最能推翻方案的反例和验收方法。不要泛泛要求换模型或全面重写。中文约900字。

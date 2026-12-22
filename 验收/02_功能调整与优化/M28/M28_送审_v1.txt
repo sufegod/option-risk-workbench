@@ -1,0 +1,500 @@
+请作为独立验收方仅复核 M28《MCP 网关管理功能扩充》最终 7 项。与已通过的 M26/27 独立。只读本文，逐项引用关键测试或代码证据并判通过、须整改或待补证。区分阻断与可选建议，缺陷给出修复复测方法。请用中文简明反馈。无本地桌面/磁盘访问，实证为自动化实测日志和 DOM 转录，截图像素审美与现场演示不在本轮功能判据内。
+用户最终采用的验收范围
+1 顶部同一网关管理弹窗显示地址、连接、检查时间、接入/在线服务数、已发现/已授权和可用工具数，内置与外部分组。没有独立权限页签。
+2 服务行展开修改超时(0,120]秒和权限、接入开关、检查；内置四个服务不能删除或改址。停用保留授权、停止网关发现转发，不停进程。恢复按原权重新发现。
+3 全部或单个检查，重新发现、结果计数、脱敏错误，仅连接和列工具，不触发业务或模型。
+4 每工具单一授权，展示名称说明、授权与可用性及原因、是否接入分析流程。外部新工具默认无权，有独立前缀。管理可查看未授权，网关工具目录、调用、Agent 均限制。外部工具即使授权也不自动加入金融分析。
+5 接入、编辑、移除本机已运行的 Streamable HTTP 服务。可免认证或独立 Bearer Token，本机 DPAPI 保护，发现后勾选、确认保存。移除有影响确认，清注册、路由、权限及专属凭据，保留原记录，不动外部进程。明确取消用户试调用入口、表单、结果、配套接口及此类前端验收。允许隔离后台协议测试验证授权。无远程服务、进程操作、任意外部工具自动规划等要求。
+6 保存前提示影响。综合任务 Market/Risk/Report 必需工具阻断，Case 例外。真实正式预警时停用/未授权/离线须保留原评级和可追溯报告并区分具体原因，与已检索无匹配、无预警不同，恢复后再自动检索。手动本地浏览可用，模拟市场不自动查真实案例。
+7 撤销未保存、冲突、持久化、运行时保护，保存更新路由和目录，重启后内置按启用授权计算预期工具，停用、撤权、外部离线均不误判为工作台启动失败。
+版本 0.14.0，Windows 本机，git 8939ecc 基线加本批修改。测试期间用临时目录、独立端口和临时凭据，模型请求受控。正式环境仅启动与只读复核，未接入外部账号。
+验收版本清单 var/checks/M28_版本_v1.json 共102项，源汇总 SHA256 2a91d6cbaa15233ddaa1e84b884cc234e914c12078bc477119bed3d0c6b694c4。已比对 m28-ui-v2/版本.json 与 M28_启动与接入_v2.json 在项目中的对应源文件。主要证据摘要 {"M28_单元测试_v2.txt": "4057e08bb007846210aacd098b28b31e269e38c9a3bf8ac63df7062381b7fd71", "M28_网关路由_v1.json": "f7899c6bae66f99c1c74bb2b52059484d501f6af38461b11d31a8369f16e936c", "M28_启动与接入_v2.json": "c0ed4c6a0b6ab9d8bd0d9346c910bdf78abb9c6eaf7a8966f45cd80daffaca88", "m28-ui-v2/界面.json": "310356a336695a404628327f8265e25e54f6e4ed8cdccf97d69b3ee700b9abc3", "m28-ui-v2/外部服务.json": "86040ab0dcaf8d3142e4d9fbec17b0e89fbb82fb57c210dca9beb50cd73299ee", "m28-flow-v3/实测.json": "9f0b146b9eabab4d1c13b5a53b769499d210244df44cb0ccbb909ec9a1330920", "management-v10/网关实测.json": "f4ce03dbb2d669990d116956095f6d311aa68d9aae9ab0de8bc5586c2d99f638", "M28_发布后_v1.json": "a022bcaba093fdf1de96d19635f9ed6cdb7671d8c2f927bc4c26ddac23f34dfd", "M28_历史任务抽查_v1.json": "a7f339dad5c2af2237ede419d4e0354423fa435ef0d9552d958988179de2beeb"}
+复现命令（项目根目录，Python 为 .venv/Scripts/python.exe -X utf8 -B -m，Edge 与 Playwright 使用独立 QA 解释器）
+unittest discover -s tests -v
+unittest tests.test_m28_gateway tests.test_gateway_admin -v  （设置 M28_GATEWAY_EVIDENCE 为新证据路径，可额外导出脱敏路由证据）
+tools.check_m28_ui / tools.check_management / tools.check_m28_flow / tools.check_m28_stack （各自单独作为模块运行）
+全套单测实际尾部及关键条目如下。node --check 对全部静态 JS 通过，uv lock --check --offline 通过，ruff check --no-cache --select E9,F riskapp tests tools run_stack.py --exclude riskapp/scenarios.py 通过。
+-----------------------------------------------------------
+Ran 273 tests in 172.529s
+
+OK
+
+test_no_match_outage_and_unrequested_report (test_cases_report.CasesAndReportsTests.test_no_match_outage_and_unrequested_report) ... ok
+test_busy_gateway_rejects_config (test_gateway_admin.GatewayAdminTests.test_busy_gateway_rejects_config) ... ok
+test_conflicts_bad_yaml_and_failed_replace_preserve_running_state (test_gateway_admin.GatewayAdminTests.test_conflicts_bad_yaml_and_failed_replace_preserve_running_state) ... ok
+test_discovery_rejects_business_arguments_and_remote_addresses (test_gateway_admin.GatewayAdminTests.test_discovery_rejects_business_arguments_and_remote_addresses) ... ok
+test_gateway_auth_and_public_error_filter (test_gateway_admin.GatewayAdminTests.test_gateway_auth_and_public_error_filter) ... ok
+test_persist_timeout_and_use_it_for_the_next_mcp_call (test_gateway_admin.GatewayAdminTests.test_persist_timeout_and_use_it_for_the_next_mcp_call) ... ok
+test_reject_address_secret_and_invalid_updates_without_echo_or_request (test_gateway_admin.GatewayAdminTests.test_reject_address_secret_and_invalid_updates_without_echo_or_request) ... ok
+test_status_and_check_distinguish_enabled_allowed_and_available (test_gateway_admin.GatewayAdminTests.test_status_and_check_distinguish_enabled_allowed_and_available) ... ok
+test_update_preserves_format_and_inserts_missing_optional_timeout (test_gateway_admin.GatewayAdminTests.test_update_preserves_format_and_inserts_missing_optional_timeout) ... ok
+test_missing_case_service_and_no_match_are_distinct (test_m10_skills.SkillTests.test_missing_case_service_and_no_match_are_distinct) ... WARNING:asyncio:
+test_busy_workbench_rejects_all_managed_writes (test_m17_management.ManagedAccounts.test_busy_workbench_rejects_all_managed_writes) ... ok
+test_essential_tool_removed_after_preflight (test_m28_flow.OptionalCase.test_essential_tool_removed_after_preflight) ... WARNING:asyncio:
+test_no_market_alert_never_claims_service_failure (test_m28_flow.OptionalCase.test_no_market_alert_never_claims_service_failure) ... WARNING:asyncio:
+test_permissions_changed_between_planning_and_call (test_m28_flow.OptionalCase.test_permissions_changed_between_planning_and_call) ... WARNING:asyncio:
+test_unavailable_or_unapproved_tool_never_sent_to_model (test_m28_flow.OptionalCase.test_unavailable_or_unapproved_tool_never_sent_to_model) ... WARNING:asyncio:
+test_gateway_error_does_not_disclose_error_body (test_m28_flow.WorkbenchEntry.test_gateway_error_does_not_disclose_error_body) ... ok
+test_missing_required_rejected_before_snapshot_or_worker (test_m28_flow.WorkbenchEntry.test_missing_required_rejected_before_snapshot_or_worker) ... ok
+test_addresses_prefixes_and_authority_domains (test_m28_gateway.GatewayRegistryTests.test_addresses_prefixes_and_authority_domains) ... ok
+test_yaml_formats_recovery_and_conflict (test_m28_gateway.GatewayRegistryTests.test_yaml_formats_recovery_and_conflict) ... ok
+test_error_codes_rollback_and_credential_scope (test_m28_gateway.RealMcpTests.test_error_codes_rollback_and_credential_scope) ... ok
+test_permissions_real_protocol_and_removal (test_m28_gateway.RealMcpTests.test_permissions_real_protocol_and_removal) ... WARNING:mcp.server.lowlevel.server:Tool 'ext_docs__history' not listed, no validation will be performed
+1-5 网页与网关证据。tools.check_m28_ui 真实 Edge 与本机隔离服务。m28-ui-v2/概览_1366.png 的人工读图转录，页首 MCP 网关管理、网关已连接、http://127.0.0.1:59042/mcp、最近检查 2026/12/16 13:40:22、全部检查按钮；五个概览值依次为已接入服务、在线服务、已发现工具、已授权工具、可用工具。内置服务分组中市场数据、风险计算、历史案例、报告归档四个可展开行，在线、1/1、开关和检查。外部服务行有新增服务、底部撤销修改和保存配置。禁用时授权可能大于发现数，因为授权保留、发现仅统计当前在线。实测 DOM 数组初始4/4/4/4/4，Case撤权后4/4/4/3/3（业务目录3），授权恢复且停用后3/3/3/4/3，恢复4/4/4/4/4。Market试改停用后撤销开关复原。外部接入授一后5/5/6/5/5，单项检查新增 latest 后5/5/7/5/5，移除后全4。授权详情在四档宽度滚动至目标后验证不被固定底栏遮挡。下列宽度元组为左右边界和横向溢出，包含错误凭据、保存前提示与目录真实原文。
+{"请求": ["GET /api/gateway/tools", "GET /api/gateway/status", "PUT /api/gateway/config", "GET /api/gateway/tools", "PUT /api/gateway/config", "GET /api/gateway/tools", "PUT /api/gateway/config", "GET /api/gateway/tools", "POST /api/gateway/probe", "POST /api/gateway/probe", "PUT /api/gateway/config", "GET /api/gateway/tools", "POST /api/gateway/probe", "PUT /api/gateway/config", "GET /api/gateway/tools", "POST /api/gateway/check", "GET /api/gateway/tools", "PUT /api/gateway/config", "GET /api/gateway/tools"], "错误": [], "宽度": {"概览-1366": [233, 1133, 0], "概览-768": [16, 752, 0], "概览-390": [8, 382, 0], "概览-320": [8, 312, 0], "案例停用-1366": [233, 1133, 0], "案例停用-768": [16, 752, 0], "案例停用-390": [8, 382, 0], "案例停用-320": [8, 312, 0], "发现与勾选-1366": [368, 998, 0], "发现与勾选-768": [69, 699, 0], "发现与勾选-390": [8, 382, 0], "发现与勾选-320": [8, 312, 0], "授权与可用性-1366": [233, 1133, 0], "授权与可用性-768": [16, 752, 0], "授权与可用性-390": [8, 382, 0], "授权与可用性-320": [8, 312, 0]}, "Edge": "159.0.4402.55", "禁权影响": "保存后对新调用生效。案例服务未授权，预警时仍会评级并生成报告，可主动浏览历史案例。", "停用保留授权": "历史案例\ncase\n已停用\n1 / 0\n检查\nhttp://127.0.0.1:59040/mcp\n最近检查 2026/12/16 13:40:27\n超时（秒）\n工具权限\ncase__search_cases\n\n检索历史风险案例\n\n已授权\n不可用 · 服务已停用\n已接入分析流程", "必需工具停用": "保存后对新调用生效。市场数据已停用，新综合分析将无法启动。", "错误凭据": "服务认证未通过，请核对该服务的凭据。", "新服务": "新增外部服务\n×\n服务名称\n工具前缀\n服务地址\n认证方式\n免认证\n独立 Bearer Token\n超时（秒）\nBearer Token\n仅发送至上方本机服务。凭据单独加密保存在本机。\n\n仅连接本机 Streamable HTTP 服务，检查时只读取工具目录。\n\n检查并发现工具\n已发现 2 项工具\n\n新发现的工具默认未授权。勾选并保存后允许通过网关调用，暂未接入分析流程。\n\next_research__search\n\n按日期、主题查询本地研究资料\n\n待授权\next_research__categories\n\n列出已收录的资料分类\n\n未授权\n将授权 1 项工具。保存后对新调用生效。\n取消\n确认保存", "外部授权": "http://127.0.0.1:59044/mcp\n独立 Bearer 认证 · 最近检查 2026/12/16 13:40:29\n超时（秒）\n编辑\n移除\n工具权限\next_research__categories\n\n列出已收录的资料分类\n\n未授权\n不可用 · 工具未授权\n暂未接入分析流程\next_research__search\n\n按日期、主题查询本地研究资料\n\n已授权\n可用\n暂未接入分析流程", "单项重新发现": "http://127.0.0.1:59044/mcp\n独立 Bearer 认证 · 最近检查 2026/12/16 13:40:30\n超时（秒）\n编辑\n移除\n工具权限\next_research__categories\n\n列出已收录的资料分类\n\n未授权\n不可用 · 工具未授权\n暂未接入分析流程\next_research__latest\n\n列出最新收录的资料\n\n未授权\n不可用 · 工具未授权\n暂未接入分析流程\next_research__search\n\n按日期、主题查询本地研究资料\n\n已授权\n可用\n暂未接入分析流程", "移除确认": "移除“本机归档检索”\n\n移除后将清除该服务的网关路由、工具授权和专属凭据。外部进程会继续运行，历史任务和执行记录将保留。\n\n取消\n确认移除", "结果": "通过"}
+{"发现": 4, "业务调用": 0, "移除后独立进程继续运行": true, "外部配置已清空": true}
+tools.check_management 独立网页超时、全检查与脱敏实测 {"端口": [51811, 51813, 51814, 51815, 51816, 51817], "接口": [["GET", "status", 200], ["GET", "tools", 200], ["POST", "check", 403], ["POST", "check", 200], ["GET", "tools", 200], ["PUT", "config", 422], ["PUT", "config", 422], ["PUT", "config", 422], ["PUT", "config", 403], ["PUT", "config", 200], ["GET", "tools", 200], ["PUT", "config", 409], ["GET", "status", 200], ["GET", "tools", 200], ["GET", "status", 200], ["GET", "tools", 200], ["POST", "check", 200], ["GET", "tools", 200]], "说明": "本轮临时网关配置和空任务库。仅停止本轮的 case 子进程。", "在线工具": ["case__search_cases", "market__get_iv_surface", "report__save_report", "risk__assess_market"], "离线工具": ["market__get_iv_surface", "report__save_report", "risk__assess_market"], "超时秒数": {"拒绝": [0, 121], "初始": 10, "接口写入": 17, "浏览器写入": 19}, "脱敏": "已核对所有直接 HTTP 响应正文及响应头均不含两项临时凭据。"}
+发布版本源码 app.openapi() 枚举网关端点完整列表 ['GET /api/gateway/status', 'POST /api/gateway/check', 'POST /api/gateway/probe', 'PUT /api/gateway/config', 'GET /api/gateway/tools', 'POST /api/gateway/refresh']。probe仅列目录，check不接受工具参数。网页没有外部工具业务接口。授权后只能经原有鉴权 MCP 协议调用。
+riskapp/gateway_admin.py 134-178
+    client = GatewayClient()
+    if builtin:
+        return await _response(client, client._admin("GET", "status?builtin=1"))
+    return await _response(client, client.status())
+
+
+async def _body(request, message):
+    if not request.query_params:
+        try:
+            result = json.loads((await request.body()).strip() or b"{}")
+            if isinstance(result, dict):
+                return result
+        except ValueError:
+            pass
+    raise HTTPException(422, message)
+
+
+@router.post("/check")
+async def check_gateway(request: Request):
+    message = "检查连接只接受已登记的服务标识。"
+    data = await _body(request, message)
+    client = GatewayClient()
+    if not data:
+        return await _response(client, client.check())
+    name = data.get("name")
+    if set(data) != {"name"} or not isinstance(name, str) or (
+        name not in SERVICE_NAMES and not re.fullmatch(EXTERNAL_PREFIX, name)
+    ):
+        raise HTTPException(422, message)
+    return await _response(client, client.check(name))
+
+
+@router.post("/probe")
+async def probe_service(request: Request):
+    """仅作连接和工具发现。不得从此路由提交工具调用。"""
+    message = "请核对外部服务标识、名称、本机 HTTP 地址、超时与认证方式。"
+    data = await _body(request, message)
+    try:
+        probe = ExternalProbe.model_validate(data)
+    except ValidationError:
+        raise HTTPException(422, message) from None
+    client = GatewayClient()
+    return await _response(client, client.probe(probe), probe=probe)
+
+
+后台受控协议验证 tests/test_m28_gateway.py，真实本机 Streamable HTTP 服务，前端没有调用入口。内外凭据独立，工具扩展列表从两项变三项。授权 lookup(9) 仅一次转发得到27，无权history及撤权后lookup均未转发，随后的真实SQLite留痕和凭据清理如下。
+{"传输": "本机 Streamable HTTP，随机端口，临时 YAML、凭据与 SQLite", "发现": [{"name": "ext_docs__lookup", "description": "仅按本地样例编号查找"}, {"name": "ext_docs__history", "description": "仅按本地样例编号查找"}], "授权前目录": ["case__search_cases", "market__get_iv_surface", "report__save_report", "risk__assess_market"], "发现时业务调用": 0, "存储": "DPAPI", "授权后目录": ["case__search_cases", "ext_docs__lookup", "market__get_iv_surface", "report__save_report", "risk__assess_market"], "有权结果": {"result": 27}, "无权被拒": true, "新发现默认无权": true, "仅外部独立认证": true, "重启恢复": ["case__search_cases", "ext_docs__lookup", "market__get_iv_surface", "report__save_report", "risk__assess_market"], "外部离线重启": ["case__search_cases", "market__get_iv_surface", "report__save_report", "risk__assess_market"], "撤权及移除后业务调用总数": 1, "移除后外部注册表": {}, "移除后追溯": [["ext_docs__lookup", "ok"], ["ext_docs__history", "denied"], ["ext_docs__lookup", "denied"]], "移除后目录": ["case__search_cases", "market__get_iv_surface", "report__save_report", "risk__assess_market"]}
+riskapp/gateway.py 88-112
+    def _publish(self, cfg, external, revision, scans):
+        self.builtin, self.external, self.revision = cfg, external, revision
+        self.services = {**cfg.services, **external}
+        self.scans = scans
+        self.checked_at = max((item.checked_at for item in scans.values()), default=now())
+        # 外部服务的授权只能来自外部注册表，YAML 中的同名项不能绕过授权。
+        self.allowed = {alias for alias in cfg.allowlist if alias.split("__", 1)[0] in cfg.services}
+        self.allowed.update(alias for item in external.values() for alias in item.allowed)
+        self.routes = {alias: (name, tool) for name, scan in scans.items()
+                       for alias, tool in scan.tools.items() if alias in self.allowed}
+
+    def _token(self, name, service, cfg):
+        if not isinstance(service, ExternalService):
+            return self.service_key
+        ports = {urlsplit(item.url).port for item in cfg.services.values()}
+        ports.add(urlsplit(os.environ.get("GATEWAY_URL", "http://127.0.0.1:8770/mcp")).port)
+        if urlsplit(service.url).port in ports:
+            raise DiscoveryFailed("protocol")
+        token = service.token(name)
+        if token in (self.key, self.service_key):
+            raise DiscoveryFailed("credential")
+        return token
+
+    @staticmethod
+    def _headers(token):
+riskapp/gateway.py 125-145
+    async def _scan(self, name, service, cfg, startup=False):
+        if not service.enabled:
+            return Discovery("disabled")
+        try:
+            token = self._token(name, service, cfg)
+            external = isinstance(service, ExternalService)
+            # 外部离线不能拖住内置服务启动，此后手动检查按用户配置的完整超时执行。
+            timeout = min(2, service.timeout) if external and startup else service.timeout
+            tools = await discover(service.url, headers=self._headers(token), timeout=timeout)
+            if external and len(tools) > 256:
+                return Discovery("unavailable", error="protocol")
+            found = {}
+            for tool in tools:
+                alias = name + "__" + tool.name
+                if not re.fullmatch(TOOL_NAME, tool.name) or alias in found:
+                    return Discovery("unavailable", error="protocol")
+                if external and self._echoes_secret(tool, token):
+                    return Discovery("unavailable", error="credential")
+                found[alias] = tool
+            return Discovery("online", found)
+        except Exception as exc:
+riskapp/gateway.py 259-288
+    @server.list_tools()
+    async def list_tools():
+        result = []
+        for alias, (name, tool) in sorted(directory.routes.items()):
+            meta = {**(tool.meta or {}), "riskapp/timeout": directory.services[name].timeout}
+            result.append(tool.model_copy(update={"name": alias, "meta": meta}))
+        return result
+
+    @server.call_tool(validate_input=False)
+    async def call_tool(name, arguments):
+        service_name = name.split("__", 1)[0]
+        external = service_name.startswith("ext_")
+        raw = arguments.get("request", {})
+        trace_id = trace_for(raw.get("trace_id") if isinstance(raw, dict) and not external else None)
+        if name not in directory.allowed:
+            label = name if re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", name) else None
+            traces.event(trace_id, "tool", "denied", service=service_name if label else None,
+                         tool=label, summary="工具不在白名单")
+            raise GatewayError("工具不在白名单")
+        started = time.monotonic()
+        try:
+            if name not in directory.routes:
+                raise GatewayError("当前目录中没有可用的目标服务")
+            service_name, tool = directory.routes[name]
+            service = directory.services[service_name]
+            directory.active_calls += 1
+            try:
+                if external:
+                    result = await directory.external_call(service_name, service, tool, arguments)
+                else:
+riskapp/gateway_registry.py 96-114
+def external_service(name, item, current):
+    """沿用凭据要求前缀和目标地址都不变，不能借地址编辑转发旧凭据。"""
+    secret = None
+    if item.auth == "bearer":
+        if item.token is not None:
+            from riskapp.models import ModelAccessError, ModelTarget, protect_key
+            try:
+                secret = protect_key("gateway:" + name, ModelTarget("mcp", item.url, item.token))
+            except ModelAccessError:
+                raise DiscoveryFailed("credential") from None
+        elif current and current.url == item.url and current.auth == "bearer":
+            secret = current.secret
+        else:
+            raise DiscoveryFailed("credential")
+    return ExternalService(
+        label=item.label.strip(), url=item.url, enabled=getattr(item, "enabled", True), timeout=item.timeout,
+        auth=item.auth, secret=secret, allowed=sorted(getattr(item, "allowed", ())),
+    )
+
+测试断言节选（变量是临时构造值，未传任何凭据）。
+tests/test_m28_gateway.py 204-254
+            item["allowed"] = [alias]
+            state = await self.configure(client, state)
+            self.assertNotIn(self.token, str(state))
+            self.assertIn(alias, state["tools"])
+            self.assertNotIn("ext_docs", (await client._admin("GET", "status?builtin=1"))["services"])
+            self.ext_names.append("latest")
+            scans = self.scans["builtin"]
+            state = await client.check("ext_docs")
+            self.assertEqual(self.scans["builtin"], scans)
+            self.assertIn("ext_docs__latest", state["services"]["ext_docs"]["discovered"])
+            self.assertNotIn("ext_docs__latest", state["tools"])
+            async with session(client.url, headers=client.headers()) as channel:
+                names = sorted(t.name for t in (await channel.list_tools()).tools)
+                self.assertEqual(names, sorted([*TOOL_DETAILS, alias]))
+                result = await channel.call_tool(alias, {"id": 9})
+                self.assertFalse(result.isError)
+                self.assertEqual(result.structuredContent, {"result": 27})
+                denied = await channel.call_tool("ext_docs__history", {"id": 99})
+                self.assertTrue(denied.isError)
+                self.assertEqual(self.calls, [("lookup", {"id": 9})])
+            self.proof.update(授权后目录=names,有权结果=result.structuredContent,无权被拒=denied.isError,
+                              新发现默认无权="ext_docs__latest" not in state["tools"])
+            self.assertTrue(all(h == ("Bearer "+self.token).encode() for h in self.client_auth))
+            self.proof["仅外部独立认证"] = True
+            self.items["case"]["enabled"] = False
+            item["enabled"] = False
+            count = self.scans["external"]
+            state = await self.configure(client, state)
+            self.assertEqual(state["services"]["case"]["status"], "disabled")
+            self.assertIn(CASE, state["allowlist"])
+            self.assertIn(alias, state["allowlist"])
+            self.assertNotIn(CASE, state["tools"])
+            self.assertNotIn(alias, state["tools"])
+            self.assertEqual(count, self.scans["external"])
+
+        async with self.gateway() as client:
+            state = await client.status()
+            self.assertIn(alias, state["allowlist"])
+            self.assertEqual(state["services"]["ext_docs"]["status"], "disabled")
+            self.items["case"]["enabled"] = item["enabled"] = True
+            state = await self.configure(client, state)
+            self.assertIn(alias, state["tools"])
+            self.assertIn(CASE, state["tools"])
+            self.proof.update(重启恢复=state["tools"])
+            self.offline = True
+        async with self.gateway() as client:
+            state = await client.status()
+            self.assertEqual(state["services"]["ext_docs"]["status"], "unavailable")
+            self.assertEqual(state["tools"], sorted(TOOL_DETAILS))
+            self.proof["外部离线重启"] = state["tools"]
+            self.offline = False
+tests/test_m28_gateway.py 278-309
+    async def test_error_codes_rollback_and_credential_scope(self):
+        async with self.gateway() as client:
+            state = await client.status()
+            probe = ExternalProbe(**self.probe, token=self.token)
+            self.redirected = True
+            pre = self.scans.copy()
+            with self.assertRaises(httpx.HTTPStatusError) as err:
+                await client.probe(probe)
+            self.assertEqual(err.exception.response.status_code, 422)
+            self.assertEqual(self.scans, pre)
+            self.redirected = False
+            self.response_description = self.token
+            with self.assertRaises(httpx.HTTPStatusError) as err:
+                await client.probe(probe)
+            self.assertNotIn(self.token, err.exception.response.text)
+            self.response_description = "文档"
+            item = self.items["ext_docs"] = dict(self.probe, enabled=True, token=self.token,
+                                                 allowed=["ext_docs__invented"])
+            item.pop("name")
+            with self.assertRaises(httpx.HTTPStatusError):
+                await self.configure(client, state)
+            self.assertEqual(await client.status(), state)
+            item["allowed"] = []
+            state = await self.configure(client, state)
+            stored = self.registry.external.read_bytes()
+            item.pop("token")
+            item["url"] = self.url + "2"
+            with self.assertRaises(httpx.HTTPStatusError) as err:
+                await self.configure(client, state)
+            self.assertEqual(err.exception.response.json(), {"error":"credential"})
+            self.assertEqual(self.registry.external.read_bytes(), stored)
+            item["url"] = self.url
+外部URL仅127.0.0.1或localhost，显式端口，禁止重定向与系统代理。注册表外部存放 config/local/gateway.yaml.external.json，与内置 YAML 分离；独立凭据绑定地址和前缀。保存还要求新增授权真实可发现。内置设定严格校验，新增权限与配置写入如下。
+riskapp/gateway_client.py 94-123
+
+    @field_validator("services")
+    @classmethod
+    def check_services(cls, values):
+        if not set(SERVICE_NAMES) <= values.keys():
+            raise ValueError("不能删除内置服务")
+        for name, item in values.items():
+            if name in SERVICE_NAMES:
+                if any(v is not None for v in (item.url, item.auth, item.label, item.token)):
+                    raise ValueError("不能修改内置服务的地址或认证")
+                if not set(item.allowed) <= TOOL_DETAILS.keys():
+                    raise ValueError("内置服务工具未知")
+            elif re.fullmatch(EXTERNAL_PREFIX, name):
+                item.check_external()
+            else:
+                raise ValueError("服务标识不正确")
+            if len(item.allowed) != len(set(item.allowed)) or any(
+                not re.fullmatch(name + "__" + TOOL_NAME, alias) for alias in item.allowed
+            ):
+                raise ValueError("授权列表重复或不属于该服务")
+        return values
+
+
+@asynccontextmanager
+async def session(url, *, headers=None, timeout=30):
+    async with asyncio.timeout(timeout):
+        async with httpx.AsyncClient(headers=headers, timeout=timeout, trust_env=False, follow_redirects=False) as http:
+            async with streamable_http_client(url, http_client=http) as (read, write, _):
+                async with ClientSession(read, write, read_timeout_seconds=timedelta(seconds=timeout)) as client:
+                    await client.initialize()
+riskapp/gateway.py 184-219
+    async def configure(self, update):
+        async with self.lock:
+            if self.revision != update.revision:
+                raise ConfigConflict
+            self.files.unchanged(self.revision)
+            cfg, external = self.files.candidate(self.builtin, self.external, update)
+
+            async def changed(name, item):
+                old = self.services.get(name)
+                # 已启用的内置服务、单独改超时或撤权不需要再连接。
+                if name in external:
+                    replaced = not old or (old.url, old.auth, old.secret) != (item.url, item.auth, item.secret)
+                    granted = set(item.allowed) if replaced else set(item.allowed).difference(old.allowed)
+                    if not replaced and not item.enabled:
+                        if not granted <= self.scans[name].tools.keys():
+                            raise DiscoveryFailed("protocol")
+                        return self.scans[name] if not old.enabled else Discovery("disabled")
+                    if replaced or granted:
+                        scan = await self._scan(name, item.model_copy(update={"enabled": True}), cfg)
+                        if scan.error or not granted <= scan.tools.keys():
+                            raise DiscoveryFailed(scan.error or "protocol")
+                        return scan if item.enabled else Discovery("disabled")
+                if old.enabled != item.enabled:
+                    return await self._scan(name, item, cfg)
+                return self.scans[name]
+
+            pending = {**cfg.services, **external}
+            results = await asyncio.gather(*(changed(k, v) for k, v in pending.items()), return_exceptions=True)
+            for result in results:
+                if isinstance(result, BaseException):
+                    raise result
+            if self.active_calls:
+                raise ConfigConflict
+            revision = self.files.commit(self.revision, self.builtin, cfg, self.external, external)
+            self._publish(cfg, external, revision, dict(zip(pending, results)))
+
+riskapp/gateway_registry.py 258-285
+    def commit(self, revision, cfg, candidate, existing, exts):
+        raw, extra = self._read()
+        if revision != _revision(raw, extra):
+            raise ConfigConflict
+        changed = _edit_yaml(raw, cfg, candidate)
+        ext_data = extra if existing == exts else EXT.dump_json(exts, exclude_none=True, indent=2)
+        if changed == raw and extra == ext_data:
+            return revision
+        # 先准备两个候选文件及回滚副本，提交期间不让出事件循环。第二次替换若失败，
+        # 首次替换恢复原样，运行中的目录始终在文件提交成功后才整体切换。
+        with ExitStack() as pending:
+            yaml_new = pending.enter_context(_stage(self.path, changed)) if changed != raw else None
+            external_new = pending.enter_context(_stage(self.external, ext_data)) if ext_data != extra else None
+            backup = pending.enter_context(_stage(self.path, raw)) if yaml_new and external_new else None
+            self.unchanged(revision)
+            if yaml_new:
+                os.replace(yaml_new, self.path)
+            if external_new:
+                try:
+                    os.replace(external_new, self.external)
+                except OSError:
+                    if backup:
+                        os.replace(backup, self.path)
+                    raise
+        return _revision(changed, ext_data)
+6 业务链路。check_m28_flow 在临时配置/行情副本和实际后端进行 Web ASGI 请求、真实网关、独立4业务服务联调，模型受控响应，未请求真实厂商。包括P02、2024-08-06真实3级、Case撤权、停用、掉线、恢复与必需项缺失。partial 表示案例未完成，已生成可下载完整评级报告，检索状态另记。无权项与未知外部描述均不会进入模型；断开恰在目录可用后则四项规划中案例调用失败，回退生成报告。对已检索无匹配另有独立test_no_match_outage_and_unrequested_report。运行期删已登记外部服务等五操作均409，完成后原样重发200。
+{"条件": "隔离本地网关、四项业务服务，快照副本，规划和解读为受控离线响应", "任务": {"正常": {"来源": "2024-08-06", "任务": "completed", "分级": 3, "目录及规划": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "成功调用": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "案例": "matched", "报告摘录": "| 事件区间 | 代表日 | 预警指标 |", "双格式与任务一致": true, "快照": "mkt-real-20240806-30ab8082594d846b4fd876d06b7c4dabe6687fcd60764105fba1124190d97f96"}, "主动停用": {"来源": "2024-08-06", "任务": "partial", "分级": 3, "目录及规划": ["market__get_iv_surface", "risk__assess_market", "report__save_report"], "成功调用": ["market__get_iv_surface", "risk__assess_market", "report__save_report"], "案例": "disabled", "报告摘录": "案例服务已停用，未自动检索", "双格式与任务一致": true, "快照": "mkt-real-20240806-30ab8082594d846b4fd876d06b7c4dabe6687fcd60764105fba1124190d97f96"}, "停用但无预警": {"来源": "2025-11-28", "任务": "completed", "分级": 0, "目录及规划": ["market__get_iv_surface", "risk__assess_market", "report__save_report"], "成功调用": ["market__get_iv_surface", "risk__assess_market", "report__save_report"], "案例": "no_alert", "报告摘录": "无预警，跳过检索", "双格式与任务一致": true, "快照": "mkt-real-20251128-4e85daae89f64dc7257d5be6fa52a2f2ac38b5a3c755bd96dfff68fc8d8f5b4c"}, "停用且模拟市场": {"来源": "模拟市场S02", "任务": "completed", "分级": 3, "目录及规划": ["market__get_iv_surface", "risk__assess_market", "report__save_report"], "成功调用": ["market__get_iv_surface", "risk__assess_market", "report__save_report"], "案例": "not_requested", "报告摘录": "模拟市场不检索真实历史案例。", "双格式与任务一致": true, "快照": "mkt-simulated-20261113-d6513d8e179ab4b69c9bd4995d5dabe269a756bdef08d8183a31e4cd4b63fc77"}, "恢复服务": {"来源": "2024-08-06", "任务": "completed", "分级": 3, "目录及规划": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "成功调用": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "案例": "matched", "报告摘录": "| 事件区间 | 代表日 | 预警指标 |", "双格式与任务一致": true, "快照": "mkt-real-20240806-30ab8082594d846b4fd876d06b7c4dabe6687fcd60764105fba1124190d97f96"}, "撤销授权": {"来源": "2024-08-06", "任务": "partial", "分级": 3, "目录及规划": ["market__get_iv_surface", "risk__assess_market", "report__save_report"], "成功调用": ["market__get_iv_surface", "risk__assess_market", "report__save_report"], "案例": "unauthorized", "报告摘录": "案例检索工具未授权，未自动检索", "双格式与任务一致": true, "快照": "mkt-real-20240806-30ab8082594d846b4fd876d06b7c4dabe6687fcd60764105fba1124190d97f96"}, "恢复授权": {"来源": "2024-08-06", "任务": "completed", "分级": 3, "目录及规划": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "成功调用": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "案例": "matched", "报告摘录": "| 事件区间 | 代表日 | 预警指标 |", "双格式与任务一致": true, "快照": "mkt-real-20240806-30ab8082594d846b4fd876d06b7c4dabe6687fcd60764105fba1124190d97f96"}, "目录可用后实际掉线": {"来源": "2024-08-06", "任务": "partial", "分级": 3, "目录及规划": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "成功调用": ["market__get_iv_surface", "risk__assess_market", "report__save_report"], "案例": "unavailable", "报告摘录": "案例服务不可用", "双格式与任务一致": true, "快照": "mkt-real-20240806-30ab8082594d846b4fd876d06b7c4dabe6687fcd60764105fba1124190d97f96"}, "已检查离线": {"来源": "2024-08-06", "任务": "partial", "分级": 3, "目录及规划": ["market__get_iv_surface", "risk__assess_market", "report__save_report"], "成功调用": ["market__get_iv_surface", "risk__assess_market", "report__save_report"], "案例": "unavailable", "报告摘录": "案例服务不可用", "双格式与任务一致": true, "快照": "mkt-real-20240806-30ab8082594d846b4fd876d06b7c4dabe6687fcd60764105fba1124190d97f96"}, "重连": {"来源": "2024-08-06", "任务": "completed", "分级": 3, "目录及规划": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "成功调用": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "案例": "matched", "报告摘录": "| 事件区间 | 代表日 | 预警指标 |", "双格式与任务一致": true, "快照": "mkt-real-20240806-30ab8082594d846b4fd876d06b7c4dabe6687fcd60764105fba1124190d97f96"}}, "任务前拦截": {"market": {"状态码": 503, "详情": "无法开始综合分析，请在 MCP 网关管理中检查必需工具 market__get_iv_surface（工具未授权）。", "新增任务及规划": 0}, "risk": {"状态码": 503, "详情": "无法开始综合分析，请在 MCP 网关管理中检查必需工具 risk__assess_market（所属服务已停用）。", "新增任务及规划": 0}, "report": {"状态码": 503, "详情": "无法开始综合分析，请在 MCP 网关管理中检查必需工具 report__save_report（工具未授权）。", "新增任务及规划": 0}}, "任务期间配置保护": {"删除已登记外部服务": 409, "撤权": 409, "发现": 409, "检查": 409, "刷新": 409}, "任务结束后相同删除请求": 200, "停用时本地手动案例数": 1, "原报告未变": true}
+tests/test_m28_flow.py 86-110
+    async def test_unavailable_or_unapproved_tool_never_sent_to_model(self):
+        for state in ("disabled", "unauthorized", "unavailable"):
+            raw = directory(CASE, state)
+            gw = FixedGateway()
+            gw.status = AsyncMock(return_value=raw)
+            gw.list_tools = AsyncMock(return_value=[{"name": name, "description": "untrusted payload"}
+                                                    for name in raw["tools"]])
+
+            async def plan(provider, **payload):
+                self.assertEqual([t["name"] for t in payload["catalog"]], REQUIRED)
+                self.assertEqual(payload["required_tools"], REQUIRED)
+                self.assertNotIn(EXTERNAL, str(payload))
+                self.assertNotIn("untrusted payload", str(payload))
+                return await fixed_planner()(provider, **payload)
+
+            task = await self.run_task("skipped-" + state, gw, plan)
+            self.assertEqual(task["status"], "partial")
+            report = task["result"]["report"]
+            self.assertEqual(report["alert_level"], 2)
+            self.assertEqual(report["case"]["status"], state)
+            self.assertIn(CASE_NAMES[state], report["case"]["reason"])
+            self.assertEqual(report["case"]["matches"], [])
+            self.assertEqual([t["tool"] for t in gw.calls], REQUIRED)
+            self.assertIn("跳过", report["analysis"]["skill_reasons"]["case_review"])
+
+tests/test_cases_report.py 101-116
+    def test_no_match_outage_and_unrequested_report(self):
+        snap = load_snapshot(self.refs["term"])
+        source_request = request(snap, "case-template", "risk__assess_market")
+        risk = assess_market(source_request).payload
+        record = assessment_for(source_request, risk)
+        for status in ("no_match", "unavailable", "not_requested"):
+            with self.subTest(status=status):
+                trace = "case-" + status
+                # 无匹配的对照任务使用空历史事件集；宕机/未请求使用有相似事件的原历史。
+                override = {"history_events": []} if status == "no_match" else {}
+                ref = store_assessment({**record, **override, "trace_id": trace})
+                args = {"risk": {"evidence_ref": ref}, "case": {"status": status, "matches": [{}]},
+                        "model": "test", "narrative": "测试。"}
+                with self.assertRaisesRegex(GatewayError, "案例"):
+                    save_report(request(snap, trace, "report__save_report", args))
+                args["case"]["matches"] = []
+riskapp/business_tools.py 193-212
+    if simulated_desk or (isinstance(supplied.get("analysis"), dict) and "reading" in supplied["analysis"]):
+        _validate_reading(supplied, record)
+    _validate_skill_versions(supplied.get("analysis"))
+    matches = case.get("matches", [])
+    grade = record["alert_level"]
+    if status in ("matched", "no_match"):
+        expected = similar_cases(record, record["history_events"], record["history_days"])
+        if not grade or status != ("matched" if expected else "no_match") or case.get("matches") != expected:
+            raise GatewayError("归档的案例与可核对的事件不一致")
+    else:
+        # 无需回溯与应检索但工具不可用分开记录，只有正式预警才能标注网关阻断。
+        skipped = (("unevaluable",) if grade is None else ("no_alert",) if grade == 0
+                   else ("unavailable", "disabled", "unauthorized"))
+        if status not in ("not_requested", *skipped) or matches != []:
+            raise GatewayError("归档的案例状态与正式预警等级或案例列表不一致")
+    result = {k:v for k,v in record.items() if k not in {"history_days","history_events","history_ids"}}
+    result.update(case=case, narrative=supplied["narrative"], model=supplied["model"],
+                  evidence_ref=supplied["risk"]["evidence_ref"])
+    if "analysis" in supplied:
+        result["analysis"] = dict(supplied["analysis"])
+7 联动。上文为运行中配置保护、编辑与恢复。版本冲突、失败复原及启动实测证据如下。
+tests/test_m28_gateway.py 80-115
+    def test_yaml_formats_recovery_and_conflict(self):
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        path = folder / "gateway.yaml"
+        urls = {k: {"url": f"http://localhost:{8000+i}/mcp"} for i, k in enumerate(builtin_edits())}
+        for flow in (True, False):
+            src = yaml.safe_dump({"services": urls, "allowlist": list(TOOL_DETAILS)},
+                                 default_flow_style=flow, sort_keys=False, width=9999)
+            path.write_bytes(("# 示例注释\n" + src).replace("\n", "\r\n").encode("utf-8-sig"))
+            registry = GatewayFiles(path)
+            cfg, ext, rev = registry.read()
+            items = builtin_edits()
+            for item in items.values():
+                item.update(enabled=False, allowed=[])
+            new_cfg, _ = registry.candidate(cfg, ext, DirectoryUpdate(revision=rev, services=items))
+            registry.commit(rev, cfg, new_cfg, ext, ext)
+            self.assertEqual(read_config(path), new_cfg)
+            self.assertTrue(path.read_bytes().startswith("# 示例注释\r\n".encode("utf-8-sig")))
+            self.assertFalse(new_cfg.allowlist)
+            cfg, ext, rev = registry.read()
+            items = builtin_edits()
+            items["ext_demo"] = {"url": "http://127.0.0.1:18999/mcp", "timeout": 5, "label": "演示", "enabled": True,
+                                     "auth": "none", "allowed": []}
+            candidate, updates = registry.candidate(cfg, ext, DirectoryUpdate(revision=rev, services=items))
+            replace = os.replace
+
+            def failure(before, target, registry=registry, replace=replace):
+                if target == registry.external:
+                    raise PermissionError
+                replace(before, target)
+
+            before = path.read_bytes()
+            with patch("os.replace", side_effect=failure), self.assertRaises(PermissionError):
+                registry.commit(rev, cfg, candidate, ext, updates)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertFalse(registry.external.exists())
+            self.assertFalse(list(folder.rglob(".gateway-*")))
+riskapp/app.py 44-60
+
+async def local_management(request: Request, response: Response):
+    require_local_action(request)
+    host = request.headers.get("host", "").lower()
+    if not re.fullmatch(r"(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?", host):
+        raise HTTPException(403, "请从本机工作台访问管理功能。")
+    if request.method != "GET" and request.headers.get("x-workbench-action") != "manage":
+        raise HTTPException(403, "请从工作台管理窗口发起操作。")
+    response.headers["Cache-Control"] = "no-store"
+    if request.url.path in {"/api/model-admin/sync", "/api/model-admin/manage", "/api/model-admin/import",
+                            "/api/gateway/config", "/api/gateway/check", "/api/gateway/probe"}:
+        async with configuration_change(request):
+            yield
+    else:
+        yield
+
+
+tools.check_m28_stack 独立 Windows DesktopStack，内置各服务由启动器托管，禁接入时仍启动，单独加入始终离线的外部服务。记录6个端口实际进程编号，重启后原设置不丢、再次接入无需重启、全部停用不影响网页健康。
+{"检查": [{"阶段": "首次启动", "监听进程": [4544, 4256, 40364, 34004, 10176, 2856], "服务": {"market": "online", "risk": "online", "case": "online", "report": "online", "ext_offline": "unavailable"}, "业务工具": ["case__search_cases", "market__get_iv_surface", "report__save_report", "risk__assess_market"], "启动器": {"environment": "正常", "market": "正常", "risk": "正常", "case": "正常", "report": "正常", "gateway": "正常", "web": "正常"}}, {"阶段": "停用 Case 并撤销 Risk 授权", "监听进程": [4544, 4256, 40364, 34004, 10176, 2856], "服务": {"market": "online", "risk": "online", "case": "disabled", "report": "online", "ext_offline": "unavailable"}, "业务工具": ["market__get_iv_surface", "report__save_report"], "启动器": {"environment": "正常", "market": "正常", "risk": "未授权", "case": "未接入", "report": "正常", "gateway": "正常", "web": "正常"}}, {"阶段": "重启后保留配置", "监听进程": [29004, 25576, 23780, 39268, 19620, 22620], "服务": {"market": "online", "risk": "online", "case": "disabled", "report": "online", "ext_offline": "unavailable"}, "业务工具": ["market__get_iv_surface", "report__save_report"], "启动器": {"environment": "正常", "market": "正常", "risk": "未授权", "case": "未接入", "report": "正常", "gateway": "正常", "web": "正常"}}, {"阶段": "不重启恢复四项业务", "监听进程": [29004, 25576, 23780, 39268, 19620, 22620], "服务": {"market": "online", "risk": "online", "case": "online", "report": "online", "ext_offline": "unavailable"}, "业务工具": ["case__search_cases", "market__get_iv_surface", "report__save_report", "risk__assess_market"], "启动器": {"environment": "正常", "market": "正常", "risk": "正常", "case": "正常", "report": "正常", "gateway": "正常", "web": "正常"}}, {"阶段": "内置全部停用", "监听进程": [29004, 25576, 23780, 39268, 19620, 22620], "服务": {"market": "disabled", "risk": "disabled", "case": "disabled", "report": "disabled", "ext_offline": "unavailable"}, "业务工具": [], "启动器": {"environment": "正常", "market": "未接入", "risk": "未接入", "case": "未接入", "report": "未接入", "gateway": "正常", "web": "正常"}}, {"阶段": "再次接入", "监听进程": [29004, 25576, 23780, 39268, 19620, 22620], "服务": {"market": "online", "risk": "online", "case": "online", "report": "online", "ext_offline": "unavailable"}, "业务工具": ["case__search_cases", "market__get_iv_surface", "report__save_report", "risk__assess_market"], "启动器": {"environment": "正常", "market": "正常", "risk": "正常", "case": "正常", "report": "正常", "gateway": "正常", "web": "正常"}}], "释放隔离端口": true}
+正式环境由原桌面快捷方式启动。发布前后计算正式任务与追踪逐行、全部报告文件、模型设置、凭据文件及网关配置的 SHA256 汇总完全一致。8765只读检查结果 {"版本": "0.14.0", "网页": {"status": "ok", "service": "option-risk-web", "busy": false}, "各服务": {"market": "online", "risk": "online", "case": "online", "report": "online"}, "技能数": 6, "工具": ["case__search_cases", "market__get_iv_surface", "report__save_report", "risk__assess_market"], "模型数": 7, "默认模型": "gemini-4-neon", "档位": "medium", "真实交易日": 1188, "历史数据与配置校验相同": true, "历史任务": {"completed": 33, "partial": 8}, "报告文件": 342}。另正式工作台 Edge 限 GET 回放，历史文件逐字节一致数 82。请输出7项结论、总体裁决与建议。

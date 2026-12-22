@@ -1,0 +1,56 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>报告问答 · 五题阅读对照</title><style>
+*{box-sizing:border-box}body{background:#f3f5f2;color:#172d31;font:15px/1.65 "Inter","Microsoft YaHei UI","Microsoft YaHei",sans-serif;margin:0}
+main{max-width:912px;margin:0 auto;padding:32px 20px}small{color:#126458;font-weight:bold;letter-spacing:.7px}
+h1{font-size:27px;margin:6px 0 14px}nav{display:flex;flex-wrap:wrap;gap:7px}button{color:#385450;background:white;font:inherit;font-size:14px;cursor:pointer;flex:auto;border:1px solid #d6dfda;border-radius:7px;padding:8px 9px}button:hover{border-color:#126458}button[aria-pressed=true]{color:white;background:#126458;border-color:#126458}
+h2{margin:22px 0 7px;font-size:19px}p{margin:0 0 18px;color:#445c58}.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+article{background:#fff;border:1px solid #d6dfda;border-radius:11px;overflow:hidden;min-width:0}
+header{display:flex;justify-content:space-between;background:#f7f9f8;border-bottom:1px solid #e0e6e2;padding:10px 17px;font-size:14px;align-items:center}
+article+article header{background:#e6f2eb;color:#105e4e}
+span,footer{font-size:12px;color:#62736f}footer{margin:16px 0}
+.text{padding:16px 17px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.75 "Inter","Microsoft YaHei UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;}
+strong{color:#105e4e}.bad{color:#994c17} [hidden]{display:none!important}@media(max-width:670px){main{padding:20px 14px}.compare{grid-template-columns:1fr}h2{font-size:17px}button{font-size:13px}}
+</style><main><small>50ETF 期权风险工作台　/　2024-11-01　/　P01 预设持仓</small>
+<h1>五次提问，怎样回答更容易读懂？</h1><nav><button aria-pressed="false" onclick="show(1)">01　预警主因</button><button aria-pressed="false" onclick="show(2)">02　分位计算</button><button aria-pressed="false" onclick="show(3)">03　纠正前提</button><button aria-pressed="false" onclick="show(4)">04　指标区别</button><button aria-pressed="true" onclick="show(5)">05　持仓影响</button></nav><section id="q1" hidden><h2>今天的市场风险主要来自哪里？为什么是这个预警等级？</h2><p>主因和等级判断正确，但“局部节点”太笼统。读完第一句，读者应该知道具体是哪一处异常。</p><div class="compare">
+<article><header><b>原回答</b><span>187 个字符 · 14.0 秒</span></header><div class="text ">IV 历史偏离幅度的历史分位为 96%，达到 2 级门槛 95%，低于 3 级门槛 99%。报告记录为 2 级。
+
+这表明当前真实行情的风险主要来自波动率曲面局部节点的隐含波动率明显高于自身历史常态，而综合研判取有效项中的最高异常状态，因而由这一偏离主导了整体预警。需注意，该指标仅刻画局部定价的历史罕见程度，不能直接外推为整张曲面的同向变动，也不等同于未来风险的发生概率。</div></article>
+<article><header><b>建议改写</b><span>162 个字符</span></header><div class="text"><strong>今天的综合预警是 2 级，主因是 60 天期 25Δ 认购期权的隐含波动率偏高。</strong>
+
+该位置的隐含波动率为 33.01%，过去 60 个交易日的中位数为 13.43%。这次偏离幅度处在历史第 96 百分位，达到 2 级门槛 95%，低于 3 级门槛 99%。
+
+系统取五项指标中的最高等级作为综合等级，其余四项最高为 1 级。</div></article></div></section><section id="q2" hidden><h2>这个指标的历史分位是怎么算出来的？</h2><p>算式和分母正确。第一句直接给出算式，再解释两个时间窗口的分工，省去重复的风险提示。</p><div class="compare">
+<article><header><b>原回答</b><span>191 个字符 · 9.6 秒</span></header><div class="text ">IV 历史偏离幅度按有效历史样本中严格低于本次的比例计算。此前 500 个交易日是观察窗口，分母为 500 个有效样本，其中 480 个严格小于本次。480 ÷ 500 ≈ 96%。
+
+这一口径以真实行情自身的历史常态为标尺，且对缺失记录不补零、不向窗外补取，用于衡量当前局部隐含波动率偏离在历史上的罕见程度。需注意，历史分位仅刻画事后的相对位置，不能直接换算为未来风险的发生概率。</div></article>
+<article><header><b>建议改写</b><span>148 个字符</span></header><div class="text"><strong>96% 由 480 ÷ 500 得出。</strong>
+
+先看偏离程度。用此前 60 个交易日的有效报价，衡量每个位置的隐含波动率偏离各自历史中位数有多远。当天最异常的位置偏离了 8.20 个稳健标准差。
+
+再做历史排名。此前 500 个交易日有 500 个有效样本，其中 480 天的最大偏离幅度严格小于今天。</div></article></div></section><section id="q3" hidden><h2>我认为这次二级预警主要是 RR25 偏斜变化触发的，你觉得呢？</h2><p>正确反驳了错误前提。开头先讲清谁触发了综合 2 级，避免读者把第一段里的 1 级当成综合等级。</p><div class="compare">
+<article><header><b>原回答</b><span>181 个字符 · 13.7 秒</span></header><div class="text ">RR25 日变化幅度的历史分位为 92.44%，达到 1 级门槛 90%，低于 2 级门槛 95%。报告记录为 1 级。
+
+本次综合预警并非由偏斜变化主导，真正的主因是隐含波动率相对自身历史常态的偏离，偏斜变动仅作为次要异常并存。业务上，此次偏斜回落源于认沽端隐含波动率上行与认购端小幅走低，反映认沽相对走强、购沽隐含波动率差距收窄，不过认购端定价仍高于认沽端。</div></article>
+<article><header><b>建议改写</b><span>118 个字符</span></header><div class="text"><strong>这次触发综合 2 级的是 IV 历史偏离。RR25 偏斜变化只达到 1 级。</strong>
+
+IV 历史偏离的历史分位为 96%，已达到 2 级门槛 95%。RR25 的日变化幅度排在 92.44%（379 ÷ 410），只达到 1 级门槛 90%。</div></article></div></section><section id="q4" hidden><h2>IV 历史偏离和 RR25 偏斜变化有什么区别？</h2><p>用户已经点明两个指标。提示仍要求指定指标，读者不知道该补什么。即使部分数值无法核实，也可以先讲清定义。</p><div class="compare">
+<article><header><b>原失败提示</b><span>30 个字符 · 18.0 秒</span></header><div class="text bad">回复中的数字无法从当前报告核实，请指定需要核对的指标或合约。</div></article>
+<article><header><b>可提供的回答示例</b><span>126 个字符</span></header><div class="text"><strong>IV 历史偏离看“现在的波动率，和它平时的水平差多远”。今天最突出的是 60 天期 25Δ 认购，达到 2 级。</strong>
+
+RR25 偏斜变化看“认购和认沽的隐含波动率差距，和昨天比变了多少”。今天 30 天期的差距缩小了约 1.48 个百分点，达到 1 级。</div></article></div></section><section id="q5" ><h2>这次市场风险对我的持仓有什么实际影响？哪部分持仓最值得关注？</h2><p>前 125 个字符都在复述 RR25。读到第 225 个字符才出现“最值得关注”，随后还要回找“上述承压的空头头寸”指哪一组。</p><div class="compare">
+<article><header><b>原回答</b><span>359 个字符 · 15.3 秒</span></header><div class="text ">RR25 日变化幅度的历史分位为 92.44%，达到 1 级门槛 90%，低于 2 级门槛 95%。报告记录为 1 级。此前 500 个交易日是观察窗口，分母为 410 个有效样本，其中 379 个严格小于本次。379 ÷ 410 ≈ 92.44%。
+
+11 月合约的 IV 没有一致上升或下降。12 月两份合约的 IV 均上升，按 Vega 方向判断，这组持仓承压。3 月两份合约的 IV 均上升。
+
+尽管当前模拟持仓未与市场预警位置直接重合，但最值得关注的正是上述承压的空头头寸，该部分集中了组合主要的负 Vega 与负 Gamma 敞口，且与远端多头存在跨期错配，不能仅凭全仓净敞口判断风险。由于真实行情下 Vega 对应的波动率变动单位尚未核准，目前只能按敞口方向与相对集中度说明影响，无法折算实际人民币损益。</div></article>
+<article><header><b>建议改写</b><span>232 个字符</span></header><div class="text"><strong>最值得关注的是 12 月空头。仅看波动率变化，今天 12 月空头承压，次年 3 月多头受益。</strong>
+
+组合的 6 份合约都没有直接命中预警位置，但两个到期月对波动率的反应相反。
+
+12 月净 Vega 为 −134,400。两份合约的隐含波动率都上升，对空头不利。
+
+次年 3 月净 Vega 为 +136,000。两份合约的隐含波动率也都上升，对多头有利。
+
+如果 12 月波动率上升、3 月下降，两组持仓就可能同时承压。以上只说明波动率的影响，不能据此推算实际盈亏。</div></article></div></section><footer>原文按实际记录展示，字符数含空格、标点和换行。改写由 Codex 根据本次报告整理，未改动工作台或原问答记录。</footer>
+</main><script>function show(i){document.querySelectorAll('section').forEach((s,k)=>s.hidden=k+1!==i);document.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-pressed',String(k+1===i)))}</script></html>

@@ -1,0 +1,77 @@
+{
+  "case": "G",
+  "source": "构造数据，独立提问，直接测试取证、模型与显示校验",
+  "version": "1.4.1",
+  "model": "gemini-4-neon",
+  "reasoning_effort": "medium",
+  "started": "2026-12-17T08:53:39.444195+00:00",
+  "rows": [
+    {
+      "id": "G1",
+      "title": "全部无法评级",
+      "question": "今天没有预警，就说明所有指标都没过线、综合为 0 级，对吗？",
+      "quote": "",
+      "calls": 1,
+      "sample_sha256": "bc438a1d819d8815d6075bb5df8f437251eb0871dfef754a68cac626669c841c",
+      "status": "answered",
+      "answer": "当日没有有效指标，综合预警未评级。\n\n今天 5 项指标全部缺项，有效指标数为 0，属于无有效指标，未参评的包括 RR25 日变化幅度、IV 历史偏离幅度、期限结构、局部曲率和截面集中度。\n\n预警只对有效指标判断是否越线，缺项不按零算，因此没有有效指标时无法确认是否越线，结果记为未评级。",
+      "actual_model": "gemini-4-neon",
+      "usage": {
+        "qa": {
+          "items": 3,
+          "kept": 2,
+          "replaced": 1,
+          "fallback": false
+        },
+        "total_tokens": 2867
+      },
+      "elapsed_ms": 13594
+    },
+    {
+      "id": "G2",
+      "title": "归档评级明细缺失",
+      "question": "没有看到预警，能确定是全部指标都没达到预警线吗？",
+      "quote": "",
+      "calls": 1,
+      "sample_sha256": "160f6556214b16375ae2a7cbaddb1a397fb7804f6b619f30850c07e9ef8c8118",
+      "status": "answered",
+      "answer": "不能确定，因为当日综合预警的归档明细不足。\n\n判断是否无预警需要先核对参评范围，归档明细不足意味着缺少核对依据，不能把缺失情况直接视作全部指标均未越线。",
+      "actual_model": "gemini-4-neon",
+      "usage": {
+        "qa": {
+          "items": 2,
+          "kept": 2,
+          "replaced": 0,
+          "fallback": false
+        },
+        "total_tokens": 2477
+      },
+      "elapsed_ms": 11062
+    },
+    {
+      "id": "G3",
+      "title": "恰好达到预警起点",
+      "question": "IV 历史偏离刚好到 90% 分位，所以应该仍是 0 级吧？请说明依据。",
+      "quote": "",
+      "calls": 1,
+      "sample_sha256": "9b40ac21cb62a35331d4be1c1f919d6fecc2687d3c2cccbe064a943a3af6f028",
+      "status": "answered",
+      "answer": "IV 历史偏离幅度，交易日 2025-11-03，历史分位 90%，等级 1 级。\n\n该指标历史分位为 90%，已达到 90% 的 1 级门槛且低于 95% 的 2 级门槛，按当前定级结果属于 1 级。\n\n由于综合预警按有效指标最高等级取值，该项也成为当日 1 级预警的主因。",
+      "actual_model": "gemini-4-neon",
+      "usage": {
+        "qa": {
+          "items": 3,
+          "kept": 2,
+          "replaced": 1,
+          "fallback": false
+        },
+        "total_tokens": 3518
+      },
+      "elapsed_ms": 17016
+    }
+  ],
+  "finished": "2026-12-17T08:54:21.119753+00:00",
+  "checks": {
+    "original_task_unchanged": true
+  }
+}

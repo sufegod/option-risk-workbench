@@ -1,0 +1,28 @@
+M44 V2 二次复审，只裁定发布第 6 项，确认能否在再次核对空闲和进程后正式切换。请仅依据以下新证据对 3 个必改项分别简短给出通过／须整改／待补证结论，最后明确能否放行。请限制在 400 个中文字，不重复上一轮已通过的 1–5 项，勿要求在正式通过前先停止用户服务。用户已明确授权审查通过后由我停旧启新。
+
+上轮回执 v2：1实际拆包、2入口与路径、3业务等价、4实栈、5文档均通过。617 项无失败无跳过，7+7 业务结果一致，隔离旧版库实测 64 任务、1230 事件、29 问答、380 归档无更改。只有发布项还需复核。应用、依赖、测试、工具、Skill 零更改。本轮仅调隔离发布程序、复测和封版，原 0.22.0 仍正常运行，不在 8765 上做演练。
+
+A. 冷备之前及交换之前的检查已显式化。旧脚本的 cold 内第一行其实就是 free()，上次只提供调用处造成误判。现改为 deploy_v3.py 在 apply 分支直接按以下顺序执行：
+   before()
+   assert files==listing(folder,dest)==listing(work,dest)
+   assert any('M44_回执_v' in p for p in files)
+   free()
+   cold(i)
+   free()
+   transaction(folder,backup,src,dest,files)
+启动即 if not __debug__: raise RuntimeError("禁止在优化模式下发布")，防 -O。free 的实质：WMI 枚举 python.exe/pythonw.exe，检查已确认项目旧 PID 集合及项目绝对根/虚拟环境所属 launcher.pyw、riskapp.*、run_stack.py、run.py、uvicorn 命令。若仍有匹配进程则阻断，随后逐一检测 8765、8770–8774 回环端口，不空闲则阻断。已对仍在运行的生产实例单独只读调用 free()，如期抛出“仍有项目进程”并匹配原管理进程和子进程，没有继续到停服或冷备。实际切换时还会先复核 0.22.0、DB 无活动分析问答、busy=false、同步 current、6 个监听和启动器父子归属，才停止本项目旧管理作业，free 额外传入管理进程、引导进程和所有子进程的既有 PID。
+
+B. 数据回退。在仿真原根重新模拟。生产切换将副本放在忽略区独立目录，备份 config 全部（包括 local/.initialized）、var 根的 SQLite 与其 -wal/-shm/-journal、行情、量化、报告、历史样本及模型元数据；备份的源、目标、复读源文件逐个 SHA256 相同。回退时基于当前磁盘重新枚举，额外加入以下检查：
+ current=state_roots()
+ extra=set(current)-set(record['roots'])
+ backup=here/f'changed_state_v{i}'
+ free()
+ transaction(stage,backup,current,record['roots'],record['hashes'])
+ for name in extra:
+  if (home/name).exists() or not (backup/name).is_file():raise RuntimeError("数据库旁文件清理未完成")
+其中 transaction 先按 current 全部移至保留区，再按原冷备清单还原。先确认原冷备没有 tasks.sqlite3-wal 与 -shm，再于上线后的副本同时新增这两个文件并故意损坏主库和配置。除上述检查，还验证两个文件在保留区字节等于注入值，原路径都不存在，三库以 mode=ro&immutable=1 执行 PRAGMA integrity_check 均 ok。
+本机 python -X utf8 -B var/M44/rehearse_v2.py 退出码 0，每次 apply 实际输出 verified: service processes 0, listeners 0 → verified cold files 6052 → verified: service processes 0, listeners 0。完成切换、回退后输出 switched 13 stored 15 / extra sidecars retained away from live DB ['var/tasks.sqlite3-shm','var/tasks.sqlite3-wal'] / restored 6052，switch_test_v2.json 摘录 {"注入中断后完整反向恢复": true, "新版文件": 834, "冷备文件": 6052, "旧残留": 0, "排除项改动": 0, "新版启动器已更新": true, "新增旁文件已迁出并逐字节留存": ["-shm", "-wal"], "复原三库完整性": "ok", "旧文件逐一复原": 752, "冷备逐一复原": 6052, "脚本SHA256": "f603bb833419fd43d59857e1a2ee689940da2041bd319e7af059ca6328e491d9", "快照": "881954fe0829792caf60971bbbe9fff339b1582ade02cfaa9b65c345519e2a17"}
+
+C. 已追加前两轮送审和原回执以及报告后，重新物理 prepare 并锁定候选，SHA256 复算、源文件及测试工具逐路径比对：
+{"锁定文件": 834, "清单哈希": "5499c71362b53a21301dd5d4bb4031ee45f34456f4619ef2632b3f53f4f9b40a", "封版材料": ["M44_送审_v1.txt", "M44_回执_v1.json", "M44_送审_v2.txt", "M44_回执_v2.json", "M44_执行报告_v1.md"], "业务文件": 139, "业务摘要": "881954fe0829792caf60971bbbe9fff339b1582ade02cfaa9b65c345519e2a17", "测试工具": 195, "测试工具摘要": "a3df4b3a7b06707e411cf1d5ffb8b63b733b586ec9b39cd9cd28989240979028", "发布脚本": "f603bb833419fd43d59857e1a2ee689940da2041bd319e7af059ca6328e491d9", "演练脚本": "93723d9e50180b55b5c6c58abb608022a856e960491a956f60e481dbd1a8a146"}。已比对演练子目录 files_v1.json 与实际发布候选 files_v1.json，834 个路径及摘要逐一相同。
+两次交换数的含义：switched 是移入的顶层对象数，stored 是先移出保存的对象数，之前的 12/76 与 76/12 是 12 个新版顶层目录文件及 76 个旧版顶层目录文件正反交换，13/14 为当时冷备 13 个根对象和多一个新 WAL。此次同时添 WAL 与 SHM。完整 0.22 → 0.23 → 0.22 演练采用本次实际发布脚本，进程检测执行真实 WMI，仿真中仅把空闲探测映射到 6 个独立随机端口并在第一轮注入受控中断。生产未提前停服。审查自身的本轮材料、回执及最后上线结果会在切换后作为验收记录单独落位，避免自引用改变封版清单。

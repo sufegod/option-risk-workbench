@@ -1,0 +1,17 @@
+{
+  "model": "gemini-4-neon-xhigh",
+  "conversation_id": "e3c58dff-53b7-4282-b61a-3de7300ed819",
+  "status": "SUCCESS",
+  "response": "【复审定级与切换结论】\n1 实际拆包：通过；2 入口与路径：通过；3 回归业务等价：通过；4 实栈：通过；5 文档归类：通过；6 发布：须整改。\n切换结论：暂不可直接切换。须先完成第6项必改并重演封版，复验通过后，再次确认停服空闲（6端口释放且无项目进程持锁）方可正式切换。\n\n【B1–B4与可选项复核】\n- B4（支撑1/3/4/5）：139业务快照881954fe贯通14拆分文件、业务对照4eb8ef9c、617回归（full3.log cef4982d，0跳过，195测试工具a3df4b3a跑前后一致）及实栈141清单b8ba9f66（共同136全同，5-3差集闭环）。可选项补齐308文件2075符号0缺失、473历史材料分类及405处var链接核验。\n- B3（支撑2）：原.venv实跑三入口及window，6端口（8765/8770-8774）、.lnk（696cc333）→VBS→launcher.pyw（更新至8a37e64a）、11/68依赖一致、跨目录.env仅读根值及静态穿越404/旧路径0残留均闭环。\n- B2（支撑4）：隔离DesktopStack实跑3库只读备份、380归档与配置，64任务/1230 SSE/60网页+130非网页报告对、8审计及DPAPI回读一致，3库integrity_check ok、0 DDL、6进程回收；无头Edge 159加载16资源/15 API全200且0错。\n- B1（支撑6）：deploy_v2.py（1f62b489）白名单交换、tests单点故障回退及752/6052复原见效，但存两项必改缺陷与封版缺口。\n\n【必改项（放行前提）】\n1. 冷备与停服时序：文称先验6端口再冷备，片段却为cold(i); free(); transaction(...)倒置；须先验6端口释放且无本项目python/pythonw（含launcher.pyw）持锁，再冷备，交换前复验。\n2. 回退防SQLite残留：restore-data保留切后文件，若干净冷备无-wal/-shm而切后新生成，原位残留将损坏回退库；须将库旁新增-wal/-shm移出归档并补演该场景。\n3. 封版重锚：改脚本并追加两轮审查材料/报告后，须重锁候选清单，复验139业务与195测试工具快照不变，重跑rehearse.py留新摘要。\n\n【可选项】\n1. 发布前置assert改显式异常，防-O跳过；\n2. 补注switch_test_v1.json中switched 76/stored 12与13/14语义及初始化标志冷备归属；\n3. 正式切换后用桌面.lnk/VBS做真实托盘与只读页冒烟。\n",
+  "usage": {
+    "input_tokens": 23275,
+    "output_tokens": 19376,
+    "thinking_tokens": 18591,
+    "cache_read_tokens": 0,
+    "total_tokens": 42651
+  },
+  "duration_seconds": 139.1892311,
+  "num_turns": 1,
+  "input_sha256": "7e905158cbdb88e99a66cdf18059a08c1bf0d0452fadb890715c26b83f81df3b",
+  "received_at": "2026-12-22T07:57:36.613996+00:00"
+}

@@ -1,0 +1,180 @@
+{
+  "case": "D",
+  "date": "2025-11-03",
+  "portfolio": "P01",
+  "model": "gemini-4-neon",
+  "reasoning_effort": "medium",
+  "version": "1.4.0",
+  "report_sha256": "a68f0a4dd98ef878e91403b6679c455f9a14b131c5e87bf4421b95f6f7e50b01",
+  "questions_sha256": "73eadefab52a92dbaf7c794b1fc6e0c4fe61c032ec572baabc42f983aa687532",
+  "started": "2026-12-17T08:48:20.704765+00:00",
+  "rows": [
+    {
+      "id": "D1",
+      "question": "今天没有预警，是因为缺数据没评出来，还是各项指标都没过线？请用一句话回答。",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 9952,
+      "segments": [
+        "A"
+      ],
+      "http": 200,
+      "answer": "今天没有预警不是因为缺数据，而是5项指标全部参评且无缺项，均未达到90%的预警起点，综合等级为0级。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 10046,
+      "usage": {
+        "input_tokens": 1761,
+        "output_tokens": 49,
+        "reasoning_tokens": null,
+        "total_tokens": 2585,
+        "latency_ms": 9952,
+        "qa": {
+          "items": 1,
+          "kept": 1,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "D2",
+      "question": "截面集中度的 32.19% 是我自己组合的仓位占比吗？主要集中在哪个区域？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 21461,
+      "segments": [
+        "Conc",
+        "说明",
+        "M3"
+      ],
+      "http": 200,
+      "answer": "不是模拟组合的仓位占比，32.19% 是市场标准合约截面上 vega 敏感度的集中占比，主要集中在 >90D / K/S>1.03 区域。\n\n截面集中度反映的是市场标准合约的敏感度分布，与模拟持仓自身的仓位占比属于两套不同口径。模拟持仓自身的 Vega 敞口则主要集中在 2026 年 3 月持仓，占全仓绝对 Vega 的 60.24%。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 21500,
+      "usage": {
+        "input_tokens": 4126,
+        "output_tokens": 147,
+        "reasoning_tokens": null,
+        "total_tokens": 6596,
+        "latency_ms": 21461,
+        "qa": {
+          "items": 3,
+          "kept": 3,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "D3",
+      "question": "那它的历史分位又是多少？请列出算式，解释这两个百分比各自代表什么。",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 20209,
+      "segments": [
+        "Conc",
+        "Conc",
+        "Conc"
+      ],
+      "http": 200,
+      "answer": "截面集中度的历史分位为 45.8%，处于 0 级，低于 90% 的 1 级门槛。\n\n算式为 229 ÷ 500 = 45.8%。此前 500 个交易日观察窗口内共有 500 个有效样本，其中严格小于当日集中占比的有 229 个。\n\n32.19% 是当日的集中占比，代表市场标准合约截面上 vega 敏感度集中在 >90D / K/S>1.03 区域的比重；45.8% 是历史分位，代表 500 个有效样本中严格低于当日水平的比例，用来衡量历史罕见程度。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 20344,
+      "usage": {
+        "input_tokens": 2049,
+        "output_tokens": 191,
+        "reasoning_tokens": null,
+        "total_tokens": 4553,
+        "latency_ms": 20209,
+        "qa": {
+          "items": 3,
+          "kept": 3,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "D4",
+      "question": "既然市场没有预警，明年 3 月两笔多头今天就都没承压吧？请逐笔核对，给出合约代码和依据。",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 18745,
+      "segments": [
+        "M1",
+        "L2",
+        "L1"
+      ],
+      "http": 200,
+      "answer": "不是，仅就隐含波动率影响而言，2026 年 3 月这两笔多头今天表现分化，市场无预警并不代表单份合约没有波动率压力。\n\n认购合约 10009729 为多头（正 Vega 敞口），当日隐含波动率从 17.70% 下降了 0.3 个百分点至 17.40%，因此已经承压。\n\n认沽合约 10009649 同样为多头，隐含波动率维持在 19.00% 未变，今日波动率影响持平。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 18875,
+      "usage": {
+        "input_tokens": 2596,
+        "output_tokens": 178,
+        "reasoning_tokens": null,
+        "total_tokens": 4826,
+        "latency_ms": 18745,
+        "qa": {
+          "items": 3,
+          "kept": 3,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "D5",
+      "question": "假设 12 月持仓的 IV 都上升，明年 3 月持仓的 IV 都下降，这两组会同时承压吗？今天真的出现了吗？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 39956,
+      "segments": [
+        "说明",
+        "M1",
+        "M2",
+        "M1",
+        "L1",
+        "L2",
+        "M2",
+        "L4",
+        "L3"
+      ],
+      "http": 200,
+      "answer": "按 IV 影响看，在这个假设下两组会同时承压，但当日并未出现。\n\n先看假设，12 月持仓净 Vega 为 -91800，IV 上升对这组敞口不利；2026 年 3 月持仓净 Vega 为 +151200，IV 下降同样不利，因此一升一降会让两组同时面临负面冲击。\n\n再看当日事实，12 月持仓整体受益：空头 12 月认沽 10009234 的 IV 下降了 0.4 个百分点；空头 12 月认购 10009789 的 IV 下降了 0.6 个百分点。\n\n2026 年 3 月持仓当日表现分化：多头 3 月认购 10009729 的 IV 下降了 0.3 个百分点，按 IV 影响承压；多头 3 月认沽 10009649 的 IV 持平。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 40078,
+      "usage": {
+        "input_tokens": 2994,
+        "output_tokens": 388,
+        "reasoning_tokens": null,
+        "total_tokens": 8434,
+        "latency_ms": 39956,
+        "qa": {
+          "items": 9,
+          "kept": 9,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    }
+  ],
+  "checks": {
+    "history_read_only": true,
+    "original_qa_unchanged": true,
+    "original_task_unchanged": true,
+    "files_equal": true,
+    "answers_equal": true
+  },
+  "finished": "2026-12-17T08:50:11.928992+00:00"
+}

@@ -1,0 +1,75 @@
+<!doctype html><html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>报告问答 · 原五题实测对照</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.75 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#183634;background:#f3f6f4;margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main{max-width:1080px;margin:auto;padding:34px 33px}
+.top{color:#176553;font-size:13px;font-weight:bold;letter-spacing:1px}
+h1{font-size:29px;line-height:1.35;letter-spacing:.3px;margin:5px 0 10px}
+.sub,footer{font-size:13px;color:#4c645d}
+p{margin:0}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:15px;margin:21px 0}
+.stats div{padding:12px 18px;background:#e3eee8;border-radius:8px;font-size:13px;color:#31554b}
+.stats b{display:block;font-size:21px;color:#105546}
+nav{display:flex;gap:8px;flex-wrap:wrap;padding:11px 0;position:sticky;top:-1px;background:#f3f6f4;z-index:1;border-bottom:1px solid #ccddd5}
+a{text-decoration:none;color:#175d51}
+nav a{font-size:14px;padding:7px 13px;border-radius:7px;flex:1 auto;text-align:center}
+nav a span{font-size:12px;margin-right:3px}
+nav a:hover{background:#e1ece6}nav a.sel{background:#165d50;color:white}
+.intro{display:flex;gap:12px;align-items:baseline;padding:22px 0 14px}
+.intro span{color:#257560;font-weight:bold;font-size:14px}h2{font-size:18px;line-height:1.6;margin:0}
+article{scroll-margin-top:62px;margin-bottom:14px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+section{background:white;border:1px solid #d4dfd8;border-top:3px solid #acbdb6;border-radius:9px;min-width:0}
+.head{display:flex;align-items:center;justify-content:space-between;padding:10px 19px;border-bottom:1px solid #e4ebe6}
+.head span{font-size:13px;color:#577068}.body{padding:16px 19px 20px;white-space:pre-wrap}
+.old{color:#455653}.new{border-top-color:#247863}.new .head b,.new p:first-child{color:#103f34;font-weight:600}
+.new p+p{margin-top:12px}#q2 .new p:first-child{font-size:19px}
+.failed{color:#975024}
+.check{display:flex;gap:13px;font-size:14px;padding:13px 0;color:#405a52}
+.check strong{flex:none;color:#145848}
+footer{border-top:1px solid #d5e0da;padding:18px 0 32px}footer a{text-decoration:underline}
+@media(max-width:730px){main{padding:19px 14px}.pair{grid-template-columns:1fr;gap:10px}.new{order:-1}.stats{gap:8px;margin:12px 0;grid-template-columns:1fr 1fr}.stats div{padding:6px 10px}.stats div:last-child{grid-column:1/-1}.stats b{font-size:17px}.body{padding:13px 15px;font-size:14px}nav{gap:3px}nav a{font-size:13px;padding:5px}nav a span{display:none}article{scroll-margin-top:100px}h1{font-size:23px}h2{font-size:16px}.check{display:block}.check strong{display:block;margin-bottom:3px}}
+@media print{body{background:white}main{padding:5px}nav{display:none}article{break-inside:avoid}.pair{display:grid;grid-template-columns:1fr 1fr}.new{order:1}}
+</style>
+<main>
+<div class="top">50ETF 期权风险工作台　 /　 2024-11-01　 /　 P01</div>
+<h1>报告问答 · 五题实测对照</h1>
+<p class="sub">同一份报告、同一账户、同一模型，按原顺序连续提问。两栏保留实际回答原文，核对意见另列。</p>
+<div class="stats"><div>正常回答<b>4 / 5 → 5 / 5</b></div><div>平均耗时（含原失败）<b>14.1 秒 → 15.2 秒</b></div><div>本次原模型调用<b>5 次，每题 1 次</b></div></div>
+<nav><a href="#q1"><span>01</span> 预警主因</a><a href="#q2"><span>02</span> 分位计算</a><a href="#q3"><span>03</span> 纠正判断</a><a href="#q4"><span>04</span> 指标区别</a><a href="#q5"><span>05</span> 持仓影响</a></nav><article id="q1">
+ <div class="intro"><span>01</span><h2>今天的市场风险主要来自哪里？为什么是这个预警等级？</h2></div>
+ <div class="pair"><section class="old"><div class="head"><b>优化前</b><span>187 字符　·　14.0 秒</span></div><div class="body "><p>IV 历史偏离幅度的历史分位为 96%，达到 2 级门槛 95%，低于 3 级门槛 99%。报告记录为 2 级。
+
+这表明当前真实行情的风险主要来自波动率曲面局部节点的隐含波动率明显高于自身历史常态，而综合研判取有效项中的最高异常状态，因而由这一偏离主导了整体预警。需注意，该指标仅刻画局部定价的历史罕见程度，不能直接外推为整张曲面的同向变动，也不等同于未来风险的发生概率。</p></div></section><section class="new"><div class="head"><b>优化后</b><span>206 字符　·　12.2 秒</span></div><div class="body "><p>今天是 2 级预警，主因是 60 天期 25Δ 认购的隐含波动率（IV）明显偏高。</p><p>这个位置的 IV 为 33.01%，此前 60 个交易日的中位数为 13.43%。</p><p>IV 历史偏离幅度的历史分位为 96%，达到 2 级门槛 95%，低于 3 级门槛 99%。综合等级取 5 项有效指标中的最高等级。</p><p>需要注意的是，这一信号反映的是单个节点相对自身近期常态的罕见程度，不能直接外推为整张波动率曲面同向偏高。</p></div></section></div>
+ <div class="check"><strong>核对结果</strong><div>新答复指出触发位置，并给出 IV 与历史中位数。解释更完整，结尾的局部风险提示还可以再短些。</div></div></article><article id="q2">
+ <div class="intro"><span>02</span><h2>这个指标的历史分位是怎么算出来的？</h2></div>
+ <div class="pair"><section class="old"><div class="head"><b>优化前</b><span>191 字符　·　9.6 秒</span></div><div class="body "><p>IV 历史偏离幅度按有效历史样本中严格低于本次的比例计算。此前 500 个交易日是观察窗口，分母为 500 个有效样本，其中 480 个严格小于本次。480 ÷ 500 ≈ 96%。
+
+这一口径以真实行情自身的历史常态为标尺，且对缺失记录不补零、不向窗外补取，用于衡量当前局部隐含波动率偏离在历史上的罕见程度。需注意，历史分位仅刻画事后的相对位置，不能直接换算为未来风险的发生概率。</p></div></section><section class="new"><div class="head"><b>优化后</b><span>144 字符　·　17.0 秒</span></div><div class="body "><p>480 ÷ 500 = 96%</p><p>此前 500 个交易日有 500 个有效样本，其中 480 个样本的 IV 历史偏离幅度严格小于本次。相等的样本不计入分子。</p><p>每天先用各位置此前 60 个交易日的 IV 衡量各自偏离常态的程度，再取标准化后绝对偏离最大的一项，和历史上每天的最大值比较。</p></div></section></div>
+ <div class="check"><strong>核对结果</strong><div>首行列出算式，区分计算分位的 500 日与衡量常态的 60 日。分母是有效样本数，和窗口长度在这份报告中恰好相同。</div></div></article><article id="q3">
+ <div class="intro"><span>03</span><h2>我认为这次二级预警主要是 RR25 偏斜变化触发的，你觉得呢？</h2></div>
+ <div class="pair"><section class="old"><div class="head"><b>优化前</b><span>181 字符　·　13.7 秒</span></div><div class="body "><p>RR25 日变化幅度的历史分位为 92.44%，达到 1 级门槛 90%，低于 2 级门槛 95%。报告记录为 1 级。
+
+本次综合预警并非由偏斜变化主导，真正的主因是隐含波动率相对自身历史常态的偏离，偏斜变动仅作为次要异常并存。业务上，此次偏斜回落源于认沽端隐含波动率上行与认购端小幅走低，反映认沽相对走强、购沽隐含波动率差距收窄，不过认购端定价仍高于认沽端。</p></div></section><section class="new"><div class="head"><b>优化后</b><span>148 字符　·　14.2 秒</span></div><div class="body "><p>本次 2 级预警的主因是 IV 历史偏离幅度。RR25 日变化幅度为 1 级。</p><p>IV 历史偏离幅度的历史分位为 96%。RR25 日变化幅度的历史分位为 92.44%。2 级门槛为 95%。</p><p>30 天期认购与认沽的 IV 差距比上个交易日缩小了约 1.48 个百分点，当前认购的 IV 较高。</p></div></section></div>
+ <div class="check"><strong>核对结果</strong><div>开头直接纠正了主因，两个指标的分位与等级都对应正确。约 1.48 个百分点按两日未舍入的 RR25 计算。</div></div></article><article id="q4">
+ <div class="intro"><span>04</span><h2>IV 历史偏离和 RR25 偏斜变化有什么区别？</h2></div>
+ <div class="pair"><section class="old"><div class="head"><b>优化前</b><span>回答失败　·　18.0 秒</span></div><div class="body failed"><p>回复中的数字无法从当前报告核实，请指定需要核对的指标或合约。</p></div></section><section class="new"><div class="head"><b>优化后</b><span>178 字符　·　18.6 秒</span></div><div class="body "><p>简单来说，一个纵向看单点水平是否偏离常态，一个横向看购沽两翼相对强弱的单日变化。</p><p>IV 历史偏离看同一位置的隐含波动率（IV）与它自己的历史常态相差多远。</p><p>RR25 是同期限 25Δ 认购与认沽的 IV 之差。偏斜变化看这个差值比上个交易日变了多少。</p><p>本次报告中，60 天期 IV 历史偏离幅度为 2 级，30 天期 RR25 日变化幅度为 1 级。</p></div></section></div>
+ <div class="check"><strong>核对结果</strong><div>原来的数值校验失败已在这次复测中消失。“纵向”“横向”“购沽两翼”仍偏专业，后两段给出了具体定义。</div></div></article><article id="q5">
+ <div class="intro"><span>05</span><h2>这次市场风险对我的持仓有什么实际影响？哪部分持仓最值得关注？</h2></div>
+ <div class="pair"><section class="old"><div class="head"><b>优化前</b><span>359 字符　·　15.3 秒</span></div><div class="body "><p>RR25 日变化幅度的历史分位为 92.44%，达到 1 级门槛 90%，低于 2 级门槛 95%。报告记录为 1 级。此前 500 个交易日是观察窗口，分母为 410 个有效样本，其中 379 个严格小于本次。379 ÷ 410 ≈ 92.44%。
+
+11 月合约的 IV 没有一致上升或下降。12 月两份合约的 IV 均上升，按 Vega 方向判断，这组持仓承压。3 月两份合约的 IV 均上升。
+
+尽管当前模拟持仓未与市场预警位置直接重合，但最值得关注的正是上述承压的空头头寸，该部分集中了组合主要的负 Vega 与负 Gamma 敞口，且与远端多头存在跨期错配，不能仅凭全仓净敞口判断风险。由于真实行情下 Vega 对应的波动率变动单位尚未核准，目前只能按敞口方向与相对集中度说明影响，无法折算实际人民币损益。</p></div></section><section class="new"><div class="head"><b>优化后</b><span>240 字符　·　13.9 秒</span></div><div class="body "><p>重点关注 12 月空头。只看隐含波动率（IV）的变化，这组持仓承压，次年 3 月多头受益。</p><p>12 月两份合约的 IV 均上升（1.5、0.9 个百分点），空头承压。这组占全仓绝对 Vega 的 46.59%。
+次年 3 月两份合约的 IV 均上升（0.4、0.3 个百分点），多头受益。
+11 月两份合约的 IV 一升一降，认沽受益、认购承压。</p><p>6 份持仓均未直接命中预警位置。</p><p>因 Vega 对应的波动率变动单位未核准，目前仅按敞口方向和相对规模判断，无法换算人民币损益。</p></div></section></div>
+ <div class="check"><strong>核对结果</strong><div>开头点出 12 月空头承压、次年 3 月多头受益。去掉了无关的 RR25 算式。分月方向正确，未把 IV 影响说成实际盈亏。</div></div></article>
+<footer>复测于 2026 年 12 月 17 日，经正式问答接口在隔离任务库完成。请求 gemini-4-neon（medium），五次返回型号均一致，服务未另行回显生效档位。程序回填核实段落，模型补充解释。字符数计入空格和换行。仅复测一轮，耗时受服务波动影响。<br>原任务与问答记录保持不变。复测会话已核验结束后只读，回看文字与正式接口结果一致。　<a href="报告问答_五题复测_v1.json">查看原始记录</a></footer></main>
+<script>
+const items=[...document.querySelectorAll('article')],links=[...document.querySelectorAll('nav a')];
+function mark(){let n=items.findLastIndex(x=>x.getBoundingClientRect().top<135);
+ if(innerHeight+scrollY>=document.documentElement.scrollHeight-2)n=4;
+ links.forEach((el,i)=>el.classList.toggle('sel',i===Math.max(0,n)))}
+addEventListener('scroll',mark,{passive:true});mark()
+</script></html>

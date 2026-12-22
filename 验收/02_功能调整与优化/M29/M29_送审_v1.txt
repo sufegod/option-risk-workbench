@@ -1,0 +1,604 @@
+M29 开页自动同步最近可用交易日，0.15.0，2026-12-18。申请本轮独立验收。
+请对下列 6 项分别给出通过／须整改／待补证，逐项简短引用实测数据，区分阻断问题与可选优化，给出整改及复测办法。仅用所附脱敏文字评判，界面用操作和观测转录，未请求远程读取文件或主观视觉评价。仅审 M29，不需要重验整个原课程或对旧模块提出扩展需求。末尾说明本次功能是否可通过。
+用户希望每次打开工作台自动同步到最近可用的已收盘交易日，仍须主动点运行分析才能更新结果。真实与模拟市场独立。无需盘中推送、常驻定时器、强制更新旧报告或更改研究样本。网页本机运行，原始50ETF标的及期权字段沿用项目既有数据源，未更换模型或评级算法。首轮和本次针对性检查仅用本地服务与公开行情，不将持仓、任务、账户发给行情源。
+相关模块版本签名 2f7567551704b08daeef994eb19c4ff2fc2bc384356d815bea71002f80d27645
+1. 行情与交易日边界。北京时间15点前止于前一天，15点以后仅在交易日历中尝试当日，未发布完整不纳入。以固定本机到期日历为基础，超过覆盖范围续接同源AKShare日历，未覆盖暂缓，不用工作日猜测。标的通过AKShare stock_zh_a_hist_tx(sh510050,adjust="")，期权采用上交所对应 option_risk_indicator_sse 的同一查询及字段走 HTTPS。调整合约区别于标准合约，缺失值沿用原计算口径。要求同日、标的、合理收盘价、四个月份、标准合约同月同行权价购沽配对和主要风险字段可用。完整性指上述可验证范围，不保证外部源不漏整组成对记录，不补零或用模拟替代。跨年到期日优先原日历、已核实历史系列，再取已有到期日接口。未对未来交易日进行真实联网验证。
+2. 只增量、并发和失败处理。开页按本地最新日续采，同一服务单任务、目录写锁，读端只读发布清单。后台取数时可正常操作，提交任务与最后发布共锁，有在途分析先等待。首个缺日即停、可发布此前连续且核验完整的日期，不越过缺口。网络或校验故障保留整份旧清单，失败或数据未齐冷却30秒后可重试。内容寻址的暂存对象不列入常规索引，按字节校验，单一清单 fsync + 原子替换。损坏清单不覆盖，原研究数据仍可用。
+3. 交互。打开、刷新只触发同步。优先本地，未操作可跟随更新。手动选到一半、编辑持仓、模拟、已有分析或回放不抢选，历史筛选不重置。无触发分析、计费模型或自动报告。对非同源、非本地Host、缺少动作头、自定义日期等请求拒绝，关停可离线。
+4. 研究样本和风险口径。研究集2022年1月至2026-11-30共1188日，另含650日预热；原日历、索引、标的CSV、归档不重写。新增日参与后续滚动窗口、历史案例浏览、原报告问答，不引入未来数据。窗口不含当日，五项中可评级项取最高并披露缺项。旧样本量统计不混入新增日。
+5. 业务链路。新日期无须重启服务即可分析、匹配P02、条件检索案例、生成一致的JSON和Markdown，旧报告仍可取回。验收不涉及线上模型生成质量，模型响应离线受控，实际金融计算、网关和四业务服务均运行。
+6. 回归、可复现性与原数据保护。
+实测摘录
+正式库首轮，开页同一接口 FastAPI TestClient 以127.0.0.1发GET /api/samples，POST /api/market-sync 两次核验共享同一后台任务，GET状态至结束，再读日期。未改变任务。北京12月18日14时30分开始，18日未收盘。var/checks/M29_真实同步_v1.json
+{"shared_task":true,"before":[1188,"2026-11-30"],"after":[1201,"2026-12-17"],"elapsed":113.22}
+[{"state":"checking","latest":"2026-11-30","completed":0,"total":0,"added":0,"message":"正在检查最新市场数据…","retry_after":0},{"state":"syncing","latest":"2026-11-30","completed":12,"total":13,"added":0,"message":"正在同步市场数据…","retry_after":0},{"state":"updated","latest":"2026-12-17","completed":13,"total":13,"added":13,"message":"市场数据已更新。","retry_after":0}]
+真实补采列表（日期、未复权价格、合约数）[["2026-12-01",2.965,96],["2026-12-02",2.909,168],["2026-12-03",2.895,168],["2026-12-04",2.891,168],["2026-12-07",2.884,168],["2026-12-08",2.887,168],["2026-12-09",2.891,168],["2026-12-10",2.892,168],["2026-12-11",2.87,168],["2026-12-14",2.864,176],["2026-12-15",2.846,176],["2026-12-16",2.846,176],["2026-12-17",2.841,176]]
+逐日补查13天中按月与行权价分组的标准合约购沽每组两侧齐全。17日176条含80标准与96调整，IV非正28条留缺。单独请求12月17日至17日收盘2.841。真实Edge打开隔离目录，从16日补到17日，只有任务清单、模型、技能、网关目录等无关接口使用夹具，页面、开页动作、后台同步与真实上游、日期刷新未模拟，第二次读取显示已最新；两次采集快照哈希相同（d7844f0e67d5403c5c2e3ce26d797e01390b35cc35d88845782ff0088ad89958）。var/checks/M29_开页_live_v1.json
+{"接口":"live","首次本地可用":"2026-12-16","初始状态":"正在检查行情…","更新后选择":"2026-12-17","状态":"已同步至 2026-12-17","首次非GET":[["POST","/api/market-sync"]],"刷新":"2026-12-17","刷新状态":"最新 2026-12-17","刷新非GET":[["POST","/api/market-sync"]],"错误":[]}
+另以 python -B -m tools.check_m29_ui 隔离Edge拦截接口控制时序，样本日期为夹具，不是实际已发布日期。var/checks/m29-ui-v3/界面.json，错误[]。关键转录
+未收到同步应答 {"选中日期":"2026-11-30","状态":"正在检查行情…","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2026-11-30","案例上限":"2026-11-30"}
+正在同步 {"选中日期":"2026-11-30","状态":"正在同步 1/2","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2026-11-30","案例上限":"2026-11-30"}
+正在发布 {"选中日期":"2026-11-30","状态":"正在更新交易日…","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2026-11-30","案例上限":"2026-11-30"}
+未操作时选择最新 {"选中日期":"2027-01-04","状态":"已同步至 2027-01-04","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2027-01-04","案例上限":"2027-01-04"}
+同步完成横向溢出像素 {"1366":0,"768":0,"420":0,"390":0,"320":0}
+刷新且已最新 {"选中日期":"2027-01-04","状态":"最新 2027-01-04","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2027-01-04","案例上限":"2027-01-04"}
+仅选择年份 {"选中日期":"2024--","状态":"已同步至 2027-01-04","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2027-01-04","案例上限":"2027-01-04"}
+待选有效交易日 {"选中日期":"2025-11-","状态":"已同步至 2027-01-04","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2027-01-04","案例上限":"2027-01-04"}
+聚焦日期时仅补入同月新增日 {"选中日期":"2026-12-01","状态":"最新 2026-12-02","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2026-12-02","案例上限":"2026-12-02"}
+目录重读失败仍可用原交易日 {"选中日期":"2026-11-30","状态":"同步失败 · 本地 2026-11-30","重试":"重试","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2026-11-30","案例上限":"2026-11-30"}
+目录恢复后更新 {"选中日期":"2026-12-01","状态":"已同步至 2026-12-01","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2026-12-01","案例上限":"2026-12-01"}
+编辑持仓 {"选中日期":"2026-11-30","状态":"已同步至 2027-01-04","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"P02","案例截至日":"2027-01-04","案例上限":"2027-01-04"}
+模拟市场不受影响 {"选中日期":"2026-11-30","状态":"隐藏","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":true,"持仓":"","案例截至日":"2027-01-04","案例上限":"2027-01-04"}
+原筛选与检索结果保留 {"选中日期":"2026-11-30","状态":"已同步至 2027-01-04","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2025-11-28","案例上限":"2027-01-04"}
+筛选重置采用新范围 {"选中日期":"2026-11-30","状态":"已同步至 2027-01-04","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2027-01-04","案例上限":"2027-01-04"}
+手动试算后保留结果 {"选中日期":"2024--","状态":"已同步至 2027-01-04","重试":"隐藏","结果":"本地试算 · 2026-11-30 · 未导入持仓","模拟市场":false,"持仓":"","案例截至日":"2027-01-04","案例上限":"2027-01-04"}
+历史任务回放 {"选中日期":"2026-11-30","状态":"已同步至 2027-01-04","重试":"隐藏","结果":"历史回放 · 2026-11-30 · 未导入持仓 · 档位未记录","模拟市场":false,"持仓":"","案例截至日":"2027-01-04","案例上限":"2027-01-04"}
+失败冷却 {"选中日期":"2026-11-30","状态":"同步失败 · 本地 2026-11-30","重试":"2秒后重试","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2026-11-30","案例上限":"2026-11-30"}
+同步失败横向溢出像素 {"1366":0,"768":0,"420":0,"390":0,"320":0}
+部分发布后等待后续数据 {"选中日期":"2026-12-01","状态":"数据未齐 · 本地 2026-12-01","重试":"重试","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2026-12-01","案例上限":"2026-12-01"}
+重试成功 {"选中日期":"2027-01-04","状态":"已同步至 2027-01-04","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2027-01-04","案例上限":"2027-01-04"}
+后端关闭同步 {"选中日期":"2027-01-04","状态":"隐藏","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2027-01-04","案例上限":"2027-01-04"}
+离线目录无同步请求 {"选中日期":"2027-01-04","状态":"隐藏","重试":"隐藏","结果":"选择条件后，点击“运行分析”","模拟市场":false,"持仓":"","案例截至日":"2027-01-04","案例上限":"2027-01-04"}
+逐日复核 var/checks/M29_新增日复核_v1.json，读取增量原始ID，临时副本逐日 freeze/preview 和 history_stats/validate_history_result，逐日核价与快照哈希。每日报告的十日问答查询排除报告日之后，所有案例均早于分析日，手动案例新增3项均与预览一致。如下为日期、冻结天数、参评数、等级、P02匹配、历史问答。
+["2026-11-30",650,5,2,{"非零腿":6,"匹配腿":6},{"首日":"2026-11-16","末日":"2026-11-27","天数":10,"有效天数":9,"独立校验":true}]
+["2026-12-01",650,5,0,{"非零腿":6,"匹配腿":6},{"首日":"2026-11-17","末日":"2026-11-30","天数":10,"有效天数":9,"独立校验":true}]
+["2026-12-02",650,5,0,{"非零腿":6,"匹配腿":6},{"首日":"2026-11-18","末日":"2026-12-01","天数":10,"有效天数":9,"独立校验":true}]
+["2026-12-03",650,5,0,{"非零腿":6,"匹配腿":6},{"首日":"2026-11-19","末日":"2026-12-02","天数":10,"有效天数":9,"独立校验":true}]
+["2026-12-04",650,5,0,{"非零腿":6,"匹配腿":6},{"首日":"2026-11-20","末日":"2026-12-03","天数":10,"有效天数":9,"独立校验":true}]
+["2026-12-07",650,5,0,{"非零腿":6,"匹配腿":6},{"首日":"2026-11-23","末日":"2026-12-04","天数":10,"有效天数":10,"独立校验":true}]
+["2026-12-08",650,5,0,{"非零腿":6,"匹配腿":6},{"首日":"2026-11-24","末日":"2026-12-07","天数":10,"有效天数":10,"独立校验":true}]
+["2026-12-09",650,5,0,{"非零腿":6,"匹配腿":6},{"首日":"2026-11-25","末日":"2026-12-08","天数":10,"有效天数":10,"独立校验":true}]
+["2026-12-10",650,5,0,{"非零腿":6,"匹配腿":6},{"首日":"2026-11-26","末日":"2026-12-09","天数":10,"有效天数":10,"独立校验":true}]
+["2026-12-11",650,5,0,{"非零腿":6,"匹配腿":6},{"首日":"2026-11-27","末日":"2026-12-10","天数":10,"有效天数":10,"独立校验":true}]
+["2026-12-14",650,5,0,{"非零腿":6,"匹配腿":6},{"首日":"2026-11-30","末日":"2026-12-11","天数":10,"有效天数":10,"独立校验":true}]
+["2026-12-15",650,5,1,{"非零腿":6,"匹配腿":6},{"首日":"2026-12-01","末日":"2026-12-14","天数":10,"有效天数":10,"独立校验":true}]
+["2026-12-16",650,5,1,{"非零腿":6,"匹配腿":6},{"首日":"2026-12-02","末日":"2026-12-15","天数":10,"有效天数":10,"独立校验":true}]
+["2026-12-17",650,4,2,{"非零腿":6,"匹配腿":6},{"首日":"2026-12-03","末日":"2026-12-16","天数":10,"有效天数":10,"独立校验":true}]
+17日 RR25 的近端认沽 Delta 插值跨度0.366大于既有0.35限制，该项不可评，其余项定级，非缺交易日。末日实证 {"日期":"2026-12-17","原始快照":"mkt-real-20261217-d7844f0e67d5403c5c2e3ce26d797e01390b35cc35d88845782ff0088ad89958","标的":"510050","收盘":2.841,"合约数":176,"冻结历史数":650,"窗口":{"start":"2024-11-26","end":"2026-12-16","count":500,"iv_start":"2026-09-16","iv_count":60},"可评级数":4,"指标等级":{"iv_deviation":0,"rr25_change":null,"term_spread":0,"curvature":0,"concentration":2},"综合等级":2,"触发项":["concentration"],"相似事件区间":[["2026-09-18","2026-09-18"],["2026-11-11","2026-11-12"],["2026-11-16","2026-11-25"]],"P02模拟持仓":{"非零腿":6,"匹配腿":6},"历史问答":{"首日":"2026-12-03","末日":"2026-12-16","天数":10,"有效天数":10,"独立校验":true}}
+python -B -m tools.check_m29_replay 用复制的原历史和实采增量，临时端口先跑11-30任务，再发布后跑新任务，状态、下载和预览均逐项assert。var/checks/M29_隔离复演_v1.json
+{"条件":"临时目录与端口下的真实网关和四项服务。行情重放真实快照，规划和解读为离线受控响应。","发布":{"state":"updated","latest":"2026-12-17","completed":13,"total":13,"added":13,"message":"市场数据已更新。","retry_after":0},"新增案例日期":["2026-12-17","2026-12-16","2026-12-15"],"旧报告双格式复取一致":true,"任务":[{"日期":"2026-11-30","快照":"mkt-real-20261130-eba35abb53a21b72bcf0743d97b58e838523c053835d28b951449d10aa98ad0d","历史长度":650,"等级":2,"预览与报告一致":true,"双格式与记录一致":true,"工具":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"案例":"matched"},{"日期":"2026-12-01","快照":"mkt-real-20261201-cf2cd52c4ce60553f747fe8003c54b32af3f3328543be479d2d74d1edf4bdb43","历史长度":650,"等级":0,"预览与报告一致":true,"双格式与记录一致":true,"工具":["market__get_iv_surface","risk__assess_market","report__save_report"],"案例":"no_alert"},{"日期":"2026-12-17","快照":"mkt-real-20261217-d7844f0e67d5403c5c2e3ce26d797e01390b35cc35d88845782ff0088ad89958","历史长度":650,"等级":2,"预览与报告一致":true,"双格式与记录一致":true,"工具":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"案例":"matched"}]}
+var/checks/M29_发布前_v1.json 同 发布后_v1.json 逐项相等。原任务57条，报告文件366份。比对项 ["任务","任务与追踪","报告文件数","报告","配置","研究","原行情索引","原标的收盘"]
+python -B -m unittest tests.test_m29_source tests.test_m29_dates tests.test_m29_sync -v，var/checks/M29_专项测试_v2.txt
+test_absent_local_calendar_only_fetches_once_per_batch
+test_build_only_and_preserve_adjustments_and_missing_values
+test_calendar_bounds_and_holiday
+test_calendar_extension_keeps_research_calendar
+test_close_rejects_invalid_records
+test_close_request_restores_timeout_on_failure
+test_close_source_retains_missing_days
+test_invalid_day_or_spot_never_requests_options
+test_no_partial_option_chain_or_absent_core_column
+test_reject_unpaired_strike_even_if_all_maturities_have_both_sides
+test_reject_wrong_day_malformed_or_duplicated_contracts
+test_transport_retry_is_bounded
+test_unknown_expiry_delays_publication
+test_case_browse_appends_alerts_without_writing_study_index
+test_frozen_history_qa_excludes_report_day_and_future
+test_staged_unavailable_then_refresh_without_restarting
+test_shanghai_close
+test_gap_does_not_advance_over_missing_day_and_retries_from_gap
+test_missing_close_or_weekend_does_not_fetch_options
+test_network_failure_mid_batch_and_recovery
+test_no_automatic_calls_from_reads_or_untrusted_input
+test_parallel_tabs_active_task_and_restart
+test_replace_failure_keeps_previous_manifest_and_corruption_does_not_overwrite
+test_unverifiable_data_and_conflicting_writer
+--------------
+Ran 24 tests in 2.762s
+
+OK
+
+全量 python -B -m unittest discover -s tests -v 首轮463项，462通过，已有M28网关外部服务改名重绑场景 test_edit_rebind_and_anonymous_service 在359行发现别名未及时恢复。独立复测 tests.test_m28_gateway 全部5/5通过。该用例使用隔离服务及临时凭据，与新增模块无交叉，原因尚未定，已在重新跑全量。请就M29独立裁决，明确如有无法排除的影响。
+uv lock --check --offline 通过，git diff --check通过。受控断网/中断通过模拟异常复现，未切断用户真实网络。以下为可核验代码摘录。
+
+market_sync.py
+def closed_through(now=None):
+    local = (now or datetime.now(_SHANGHAI)).astimezone(_SHANGHAI)
+    return local.date() - timedelta(days=int(local.hour < 15))
+
+
+@contextmanager
+def _writer():
+    """同一数据目录只允许一个进程补采。进程退出时操作系统释放锁。"""
+    path = live_market.manifest_path().with_suffix(".lock")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+b") as stream:
+        if os.name == "nt":
+            import msvcrt
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+class MarketSync:
+    def __init__(self):
+        self.task = None
+        self.state = "idle"
+        self.completed = self.total = self.added = 0
+        self.retry_at = 0.0
+
+    def status(self):
+        state = self.state if sync_enabled() else "disabled"
+        return {"state": state, "latest": live_market.live_end(), "completed": self.completed,
+                "total": self.total, "added": self.added, "message": _MESSAGES[state],
+                "retry_after": max(0, math.ceil(self.retry_at - time.monotonic()))}
+
+    def start(self, app):
+        # 登记与创建任务之间没有 await，同一服务的所有标签页共享进行中的任务。
+        if (sync_enabled() and (self.task is None or self.task.done())
+                and time.monotonic() >= self.retry_at):
+            self.completed = self.total = self.added = 0
+            self.state = "checking"
+            self.task = asyncio.create_task(self._run(app))
+        return self.status()
+
+    async def stop(self):
+        if self.task is not None:
+            self.task.cancel()
+            await asyncio.gather(self.task, return_exceptions=True)
+
+    async def _run(self, app):
+        try:
+            with _writer():
+                self.state = await self._update(app)
+        except sync_source.PendingData:
+            self.state = "pending"
+        except Exception as error:  # noqa: BLE001  第三方库故障不得中断本地工作台
+            # 供应商异常可能包含完整请求。仅记录错误类别，页面保留本地可用日期。
+            _LOG.warning("行情同步未完成，阶段 %s，错误类型 %s", self.state, type(error).__name__)
+            self.state = "failed"
+        if self.state in ("pending", "failed"):
+            self.retry_at = time.monotonic() + _COOLDOWN
+
+    async def _update(self, app):
+        original = live_market.published(strict=True)
+        latest = original[-1]["as_of"] if original else LAST
+        start = date.fromisoformat(latest) + timedelta(days=1)
+        end = closed_through()
+        if start > end:
+            return "current"
+        days = await asyncio.to_thread(sync_source.trading_days, start.isoformat(), end.isoformat())
+        if not days:
+            return "current"
+        if list(days) != sorted(set(days)) or days[0] < start.isoformat() or days[-1] > end.isoformat():
+            raise ValueError("交易日范围异常")
+        self.state = "syncing"
+        self.total = len(days)
+        prices = await asyncio.to_thread(sync_source.close_prices, days[0], days[-1])
+        extra = []
+        for day in days:
+            if day not in prices:
+                break
+            try:
+                doc = await asyncio.to_thread(sync_source.market_document, day, prices[day])
+            except sync_source.PendingData:
+                break
+            row = await asyncio.to_thread(live_market.stage, day, prices[day], doc)
+            extra.append(row)
+            self.completed = len(extra)
+        # 单个交易日未发布完整时，只发布此前连续可核验的部分。网络或校验失败不换清单。
+        if extra:
+            self.state = "publishing"
+            while True:
+                async with app.state.configuration_lock:
+                    if not any(not job.done() for job in app.state.workers):
+                        live_market.commit(original, extra)
+                        self.added = len(extra)
+                        break
+                await asyncio.sleep(.25)
+        return "updated" if self.added == self.total else "pending"
+
+sync_source.py
+def _covering_calendar(end):
+    # 一次补采可能涉及许多交易日，只请求一份扩展日历。跨年时若旧缓存已过期则重新请求。
+    cached = _extended_calendar.cache_info().currsize
+    days = _extended_calendar()
+    if cached and (not days or days[-1] < end):
+        _extended_calendar.cache_clear()
+        days = _extended_calendar()
+    if not days or days[-1] < end:
+        _extended_calendar.cache_clear()
+        raise PendingData("交易日历尚未覆盖待同步日期")
+    return days
+
+
+def _calendar(end):
+    path = study_dir() / "expiry_calendar.json"
+    if not path.exists():
+        return _covering_calendar(end)
+    days = _cached_calendar(path, path.stat().st_mtime_ns)
+    if end <= days[-1]:
+        return days
+    fresh = _covering_calendar(end)
+    # 锚定两份日历的衔接日期。不可按工作日推断跨年交易日，亦不修改研究期日历。
+    if days[-1] not in fresh:
+        raise ValueError("更新日历与本地交易日历无法衔接")
+    return days + tuple(d for d in fresh if d > days[-1])
+
+
+def trading_days(start: str, end: str) -> list[str]:
+    first, last = date.fromisoformat(start), date.fromisoformat(end)
+    if first > last:
+        return []
+    calendar = _calendar(last)
+    if first < calendar[0]:
+        raise ValueError("所需日期早于交易日历起点")
+    return [d.isoformat() for d in calendar if first <= d <= last]
+
+
+def close_prices(start: str, end: str) -> dict[str, float]:
+    """保留真实日期。遇到某天无收盘价时由调用方在该交易日截断。"""
+    first, last = date.fromisoformat(start), date.fromisoformat(end)
+    if first > last:
+        return {}
+    with _ak_source() as ak:
+        frame = ak.stock_zh_a_hist_tx(symbol="sh510050", adjust="", start_date=first.strftime("%Y%m%d"),
+                                      end_date=last.strftime("%Y%m%d"))
+    if frame.empty:
+        raise PendingData("50ETF 未复权收盘价尚未发布")
+    prices = {}
+    for raw_day, raw_close in frame[["date", "close"]].itertuples(index=False, name=None):
+        day = date.fromisoformat(str(raw_day)[:10])
+        close = market._number(raw_close)
+        if not first <= day <= last or day.isoformat() in prices or close is None or close <= 0:
+            raise ValueError("50ETF 日线存在日期越界、重复或无效收盘价")
+        prices[day.isoformat()] = close
+    return prices
+
+sync_source.py
+def market_document(day: str, spot: float) -> dict:
+    """只构建经同日与基本完整性校验的行情，缺失 IV 仍沿用原规则，不补零。"""
+    trade_date = date.fromisoformat(day)
+    if not math.isfinite(spot) or spot <= 0:
+        raise ValueError("标的未复权收盘价无效")
+    calendar = _calendar(trade_date)
+    if trade_date not in calendar:
+        raise ValueError("期权截面日期不在交易日历中")
+    rows, seen, codes, expiries = [], set(), set(), {}
+    for record in _options(trade_date):
+        if record["TRADE_DATE"] != day:
+            raise ValueError("上交所返回了其他交易日的合约")
+        raw = {field: record[k] for k, field in _FIELDS.items()}
+        code = str(raw["合约交易代码"]).strip()
+        cid = str(raw["合约编码"]).strip()
+        parsed = market.CODE.fullmatch(code)
+        if not parsed or not cid.isdigit() or cid in seen or code in codes:
+            raise ValueError("期权交易代码或合约编码异常")
+        seen.add(cid)
+        codes.add(code)
+        month = f"20{parsed[2]}-{parsed[3]}"
+        if month not in expiries:
+            expiry, basis = _expiry(month, calendar)
+            if expiry < day or expiry[:7] != month:
+                raise ValueError("期权到期日与交易日期或合约月份不符")
+            expiries[month] = (expiry, basis)
+        row = market._normalize_row(raw, *expiries[month])
+        if not row["strike"] or row["strike"] <= 0:
+            raise ValueError("合约行权价无法核验")
+        rows.append(row)
+    # 标准合约须有四个到期月份，同月同行权价认购和认沽应配对，避免接受截断的响应。
+    standard = [r for r in rows if r["version"] == "M"]
+    pairs = {}
+    for row in standard:
+        pairs.setdefault((row["expiry_month"], row["strike"]), set()).add(row["side"])
+    if len(expiries) != 4 or {m for m, _ in pairs} != set(expiries):
+        raise PendingData("上交所 50ETF 期权到期月份尚未完整发布")
+    if any(sides != {"C", "P"} for sides in pairs.values()):
+        raise PendingData("上交所 50ETF 标准合约的认购和认沽尚未配齐")
+    for field in ("iv", "delta", "gamma", "vega"):
+        if all(row[field] is None for row in standard):
+            raise PendingData(f"上交所 50ETF 标准合约缺少 {field} 指标")
+    rows.sort(key=lambda row: row["contract_id"])
+    return market.build_document(day, "real", rows, spot, CLOSE_SOURCE,
+                                 "上交所期权风险指标 HTTPS（AKShare option_risk_indicator_sse 同源）")
+
+live_market.py
+def _validate(rows):
+    previous = LAST
+    for row in rows:
+        day = row["as_of"]
+        ref = REF.fullmatch(row["data_id"])
+        if (not ref or ref[1] != "real" or ref[2] != day.replace("-", "")
+                or day != date.fromisoformat(day).isoformat() or day <= previous
+                or row["source"] != "real" or row["underlying"] != "510050"
+                or not row["stored_at"] or row["row_count"] <= 0
+                or not math.isfinite(row["spot"]) or row["spot"] <= 0):
+            raise ValueError("增量清单日期、标的或快照引用异常")
+        previous = day
+
+
+@lru_cache(maxsize=4)
+def _read(path, stamp):
+    doc = json.loads(path.read_bytes())
+    rows = doc["items"]
+    if (doc["base_end"] != LAST or not isinstance(rows, list)
+            or hashlib.sha256(canonical(rows)).hexdigest() != doc["digest"]):
+        raise ValueError("增量行情清单校验失败")
+    _validate(rows)
+    if any(not (path.parent / (item["data_id"] + ".json")).is_file() for item in rows):
+        raise ValueError("增量行情快照缺失")
+    return tuple(rows)
+
+
+def published(*, strict=False) -> tuple[dict, ...]:
+    path = manifest_path()
+    try:
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            return ()
+        return _read(path, (info.st_mtime_ns, info.st_ino, info.st_size))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        if strict:
+            raise
+        # 清单损坏时仍可离线浏览原研究样本，不用坏清单覆盖或拼接历史。
+        return ()
+
+
+def live_dates() -> tuple[str, ...]:
+    return tuple(r["as_of"] for r in published())
+
+
+def live_end() -> str:
+    items = published()
+    return items[-1]["as_of"] if items else LAST
+
+
+def live_refs() -> dict[str, str]:
+    return {r["as_of"]: r["data_id"] for r in published()}
+
+
+def is_public_day(day: str, ref: str) -> bool:
+    return FIRST <= day <= LAST or (day > LAST and bool(ref) and live_refs().get(day) == ref)
+
+
+def stage(day: str, price: float, document: dict) -> dict:
+    """只写入不可变对象，发布前任何列表、日历和提交均看不到新日期。"""
+    if (document["as_of"] != day or document["source"] != "real"
+            or "workbench" in document or "simulation" in document or "history_ids" in document
+            or not math.isfinite(price) or price <= 0 or document["spot"] != price):
+        raise ValueError("增量行情与目标日期或收盘价不符")
+    ref = save_snapshot(document, index=False)
+    loaded = load_snapshot(ref)
+    if loaded["as_of"] != day or loaded["spot"] != price:
+        raise ValueError("写入后复核失败")
+    return {"data_id": ref, "as_of": day, "source": "real", "underlying": "510050",
+            "row_count": len(document["rows"]), "provider": document["provider"],
+            "spot": price, "stored_at": datetime.now(UTC).isoformat()}
+
+
+def commit(original: tuple[dict, ...], extra: list[dict]):
+    """原子替换唯一的可见清单。失败时新对象未登记，下次可按内容地址复用。"""
+    rows = [*original, *extra]
+    _validate(rows)
+    path = manifest_path()
+    data = canonical({"base_end": LAST, "items": rows, "digest": hashlib.sha256(canonical(rows)).hexdigest()})
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".live-", delete=False) as out:
+        temp = Path(out.name)
+    try:
+        with temp.open("wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if published(strict=True) != original:
+            raise ValueError("行情清单已有更新")
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+web_tasks.py
+@router.get("/market-sync")
+async def sync_status(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return request.app.state.market_sync.status()
+
+
+@router.post("/market-sync")
+async def sync_market(request: Request, response: Response):
+    require_local_action(request)
+    if (request.headers.get("x-workbench-action") != "sync" or not re.fullmatch(
+            r"(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?", request.headers.get("host", "").lower())):
+        raise HTTPException(403, "请在本机工作台同步行情。")
+    if request.query_params or (await request.body()).strip() not in (b"", b"{}"):
+        raise HTTPException(422, "自动同步不接受自定义请求参数。")
+    response.headers["Cache-Control"] = "no-store"
+    return request.app.state.market_sync.start(request.app)
+
+
+@router.get("/samples")
+def samples(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if sync_enabled():
+        response.headers["X-Market-Sync"] = "1"
+    selected = []
+    manifest = data_root() / "scenarios_v4.json"
+    if not manifest.is_file():
+        manifest = data_root() / "scenarios.json"
+    if manifest.is_file():
+        refs = json.loads(manifest.read_bytes())
+        for scenario, label in SCENARIOS.items():
+            if scenario in refs:
+                doc = load_snapshot(refs[scenario])
+                if not FIRST <= doc["as_of"] <= LAST:
+                    continue
+                selected.append({"data_id": doc["data_id"], "as_of": doc["as_of"], "source": doc["source"],
+                                 "label": label, "scenario": scenario})
+    # 索引已按日期和保存时间升序排列。同日选最新版本，界面按日期倒序展示。
+    by_date = {row["as_of"]: row["data_id"] for row in list_snapshots(source="real")
+               if FIRST <= row["as_of"] <= LAST}
+    by_date.update(live_refs())
+    for day, info in reversed(by_date.items()):
+        selected.append({"data_id": info, "as_of": day, "source": "real", "label": f"{day} 真实市场"})
+    return selected
+
+static/app.js
+const marketSync = (() => {
+  const area = $("market-sync"), status = $("sync-status"), retry = $("sync-retry");
+  const running = ["checking", "syncing", "publishing"];
+  let started = false, touched = false;
+  function markTouched(event) {
+    if (!area.contains(event.target)) touched = true;
+  }
+  for (const type of ["pointerdown", "focusin", "input", "change", "submit"]) {
+    document.addEventListener(type, markTouched, true);
+  }
+  function display({state, message, completed, total, retry_after}) {
+    area.hidden = state === "disabled" || state === "idle";
+    area.dataset.state = state;
+    area.title = message || "";
+    const latest = dates.at(-1);
+    const suffix = latest ? " · 本地 " + latest : "";
+    const progress = total > 0 ? " " + completed + "/" + total : "…";
+    status.textContent = ({
+      checking: "正在检查行情…",
+      syncing: "正在同步" + progress,
+      publishing: "正在更新交易日…",
+      current: latest ? "最新 " + latest : "暂无交易日",
+      updated: latest ? "已同步至 " + latest : "暂无交易日",
+      pending: "数据未齐" + suffix,
+      failed: "同步失败" + suffix
+    })[state] || "";
+    retry.hidden = state !== "failed" && state !== "pending";
+    if (retry.hidden) return;
+    const until = Date.now() + Math.max(0, retry_after || 0) * 1000;
+    function tick() {
+      const left = Math.ceil((until - Date.now()) / 1000);
+      retry.disabled = left > 0;
+      retry.textContent = left > 0 ? left + "秒后重试" : "重试";
+      if (left > 0) setTimeout(tick, 1000);
+    }
+    tick();
+  }
+  async function check(start) {
+    if (start) display({state:"checking"});
+    try {
+      const data = await api("/api/market-sync", {
+        cache:"no-store", signal:AbortSignal.timeout(15000),
+        ...(start ? {method:"POST", headers:{"Content-Type":"application/json","X-Workbench-Action":"sync"}, body:"{}"} : {})
+      });
+      const busy = running.includes(data.state);
+      if (!busy && data.state !== "disabled" && data.latest && data.latest > (dates.at(-1) || "")) {
+        await loadSamples(data.latest);
+      }
+      display(data);
+      if (busy) setTimeout(() => check(false), 1500);
+    } catch {
+      display({state:"failed", message:"暂时无法同步，稍后可重试。"});
+    }
+  }
+  retry.addEventListener("click", () => check(true));
+  return {
+    start() {
+      if (started) return;
+      started = true;
+      check(true);
+    },
+    get preserve() {
+      return touched || active || submitting || desk.previewing || desk.editing || $("source-simulated").checked || $("sim-portfolio").value;
+    }
+  };
+})();
+
+// 保留已打开的下拉框、占位选项及当前选中项，不触发 change 或刷新已提交的结果。
+function extendTradeDates(years) {
+  function add(id, values, unit, descending = false) {
+    const select = $(id);
+    const known = new Set(Array.from(select.options, option => option.value));
+    for (const v of values) {
+      if (known.has(v)) continue;
+      const next = Array.from(select.options).find(o => o.value && (descending ? o.value < v : o.value > v));
+      select.add(new Option(v + " " + unit, v), next || null);
+    }
+  }
+  const year = $("trade-year").value, month = $("trade-month").value;
+  const inYear = dates.filter(d => d.startsWith(year + "-"));
+  add("trade-year", years, "年", true);
+  add("trade-month", new Set(inYear.map(d => d.slice(5, 7))), "月");
+  add("trade-day", inYear.filter(d => d.slice(5, 7) === month).map(d => d.slice(8)), "日");
+}
+async function loadSamples(latest = null) {
+  const response = await fetch("/api/samples", {cache:"no-store", signal:AbortSignal.timeout(15000)});
+  const rows = (await readJSON(response)).filter(s => s.source === "real");
+  if (!latest && response.headers.get("X-Market-Sync") === "1") marketSync.start();
+  if (!rows.length) throw new Error("没有可用的真实交易日。");
+  const days = [...new Set(rows.map(s => s.as_of))].sort();
+  if (latest && days.at(-1) < latest) throw new Error("交易日目录尚未更新。");
+  samples = rows;
+  dates = days;
+  const years = [...new Set(dates.map(d => d.slice(0, 4)))].reverse();
+  desk.setRange(dates[0], dates.at(-1));
+  if (latest && marketSync.preserve && $("trade-year").value) return extendTradeDates(years);
+  const preferred = samples.find(s => s.as_of === dates.at(-1));
+  selectChoices("trade-year", years.map(y => [y, y + " 年"]), preferred.as_of.slice(0, 4));
+  selectDate(preferred);
+}
+
+quant.py
+def available_calendar():
+    """工作台仅读取已原子发布的交易日，暂存快照不影响日历。"""
+    from riskapp.live_market import live_dates
+    return study_calendar() + live_dates()
+
+
+def history_slots(snapshot, by_day):
+    """按固定交易日历取槽。缺失日留空，不得删去后从窗外补一日。"""
+    day = snapshot["as_of"]
+    if not by_day:
+        return []
+    if snapshot["source"] == "real":
+        calendar = available_calendar()
+        pos = bisect_left(calendar, day)
+        # 没有日期依据时只计算当日截面，不按稀疏行情行号推测交易日。
+        if pos == len(calendar) or calendar[pos] != day:
+            return []
+        start = max(0, pos - HISTORY_DAYS, bisect_left(calendar, min(by_day)))
+        return calendar[start:pos]
+    # 教学样本的日历约定为周一至周五，与真实市场完全分离。
+    cursor = date.fromisoformat(day)
+    first = date.fromisoformat(min(by_day))
+    days = []
+    while cursor > first and len(days) < HISTORY_DAYS:
+        cursor -= timedelta(days=1)
+        if cursor.weekday() < 5:
+            days.append(cursor.isoformat())
+    return days[::-1]
+
+case_index.py
+def _live_events(root: Path, key: str, published: tuple[tuple[str, str], ...]):
+    """单独缓存新增事件。首个新增日须沿用 500 日历史及最早基线的 60 日预热。"""
+    warmup = study_calendar()[-(WINDOW + IV_WINDOW):]
+    dates = tuple(day for day, _ in published)
+    return _events(warmup + dates, _study_refs() | dict(published), dates[0])
+
+
+def browse(*, start, end, indicator, level, direction, offset, limit):
+    with _index_lock:
+        key = index_key(study_calendar(), _study_refs())
+        events = _read_events(study_dir(), key)
+        if end > LAST:
+            published = tuple((day, ref) for day, ref in live_refs().items() if day <= end)
+            if published:
+                events = _live_events(data_root(), key, published) + events
+
+desk.py
+def base_and_history(base):
+    if (base["source"] != "real" or "workbench" in base or "simulation" in base
+            or not is_public_day(base["as_of"], base["data_id"])):
+        raise ValueError("请使用工作台已发布的原始真实交易日。")
+    refs = real_refs()
+    if refs.get(base["as_of"]) != base["data_id"]:
+        raise ValueError("当日行情已更新，请刷新后重选交易日。")
+    slots = history_slots(base, {d for d in refs if d < base["as_of"]})
+    return tuple(refs[d] for d in slots if d in refs)
+
+
+def freeze(base, selection: Selection):
+    """先锁定行情与此前输入，再生成独立引用。该引用不写入行情索引。"""
+    refs = base_and_history(base)
+    choice = selection.normalize(base["data_id"])
+    frozen = {k: v for k, v in base.items() if k != "data_id"}
+    frozen.update(workbench=choice, history_ids=list(refs))
+    return save_snapshot(frozen), choice

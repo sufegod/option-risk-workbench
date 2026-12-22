@@ -1,0 +1,440 @@
+请复审 50ETF 工作台 0.21.0 的 M40、M41，判定本批整改和补证，逐项引用下面的实测结果，以“通过／须整改／待补证”给出 M40、M41 各自及总体结论，区分阻断与可选。请在 1200 汉字以内完成，勿要求扩大范围。你仅审阅这份脱敏文字，不能访问文件、网络或执行工具。
+上一轮回执 gemini-4-neon-xhigh SUCCESS，送审内容与回执摘要 a50be40284c4bdf660f06fcdb368044c839d0722c75d91d447118b6ce06775ac 一致。首审已通过 M40-1 前置规划与目标识别、M40-2 正式顺序约束与非法提前拦截、M41-2 主责与能力目录、M41-3 两项只读解算及隔离。首审 M40-3、4 要整改跨句目标丢失和补充选择意外异常。M40-5 要补试算和问答调用预算，M41-1 要补 6+3 清单、三路径接线与问答权限，M41-4 要补失败真实归档和展示。本次 96 文件产品清单 var/checks/M40_M41_自测快照_v2.json 摘要 df133e67158a4bedf4767b2beba9aefd9cb22883a8d849aff6e322df23c03cd4，与首审 v1 相比只有 ["riskapp/analysis_loop.py","riskapp/executor.py"] 变化，以下实测均在本版验证，证据相对 var/checks。保留已通过项，仍核对有无回退。
+范围为正式综合分析，前置规划与识别同次，一次量化后按需再选。用户点名优先，共最多2项，模型主动加至多1项，常规2次、复杂最多3次模型请求。正式五项、分级、案例条件与单次归档不交给模型。补充能力只读本次 Risk 锁定记录，不新增 MCP 和权限。历史报告只读。问答和仅本地试算沿用原有逻辑。6+3 的分析与问答规则仅同版、实载、05–07；多个指标合并去重，综合等级归综合研判。上次提到的泛化文风、防幻觉专项不在本批，但必须保持原校验，错误段落回落本地。
+一、M40-3 和 4。修订范围解析，额外限制不再抹除独立点名，话题局部处理，无关优先目标不再启动候选。仅补充选择兜住普通异常，登记失败与未知 token，并放行取消。保留缺项时载入主责及引用技能，用以说明证据缺口并受归档校验，不能以此继承工具。两项参数唯一合法值均为空对象，由任务注入快照，同ID去重。下为实码。
+
+analysis_loop.py 节选
+def _clauses(goal):
+    return [text.strip() for text in re.split(r"[，、。；,;？?\n]|以及|同时|并且|另外|然后", goal.lower()) if text.strip()]
+
+
+def _scope(goal):
+    """明示的调查范围优先。限定和否定作用在对应问题，不能推及另一项独立要求。"""
+    terms = {GAMMA: r"gamma|伽马|持仓|仓位|头寸|组合|预警区|峰值区|集中区",
+             CURVE: r"曲率|下凹|凸起|凹陷|相邻行权价|中心.{0,4}两侧|三[份个只腿]合约"}
+    asks = {GAMMA: r"哪[几两2]笔|前[两二2]|贡献最[大高重]|排序|排名|排在|top\s*2|贡献.{0,4}占比",
+            CURVE: r"前日|昨天|昨日|上个交易日|跨日|两日|变[了化动]|谁|拆|分解|成因|主因|归因|哪[笔个份边]|为什么|原因|驱动|导致"}
+    explicit, related, denied = [], set(), set()
+    no_extra = other_topic = False
+    previous = set()
+    for clause in _clauses(goal):
+        positions = {k: match.start() for k in terms if (match := re.search(terms[k]+"|"+k, clause))}
+        topics = set(positions)
+        unrelated = re.search(r"vega|delta|theta|rho|收益|盈亏|损益|损失|亏损|rr25|偏斜|期限结构|历史案例", clause)
+        if not topics and re.search(r"(?:不(?:再|用|要|必)?|无需)(?:额外)?补[算查充]|不要额外|仅需结论|只报等级|无需补充", clause):
+            # “其余不要额外补算”限制主动追加，保留本句前后独立点名的项目。
+            no_extra = True
+            previous = set()
+            continue
+        if unrelated and not re.search("gamma|伽马", clause):
+            other_topic = True
+            topics.discard(GAMMA)
+            if not topics:
+                previous = set()
+                continue
+        # “这处下凹，主要是谁变了？”只沿用紧邻、唯一且同主题的前句。
+        if not topics and len(previous) == 1 and not unrelated:
+            topics = {k for k in previous if re.search(asks[k], clause)}
+        previous = topics
+        if re.search(r"不要|无需|不用|别查|不必|不看|不涉及|不考虑|(?:不(?:再|用|要|必)?|无需)(?:额外)?补[算查充]|跳过|不分析|排除|忽略", clause):
+            denied.update(topics)
+            previous = set()
+            continue
+        related.update(topics)
+        for key in sorted(topics, key=lambda k: positions.get(k, 0)):
+            if (key in clause or re.search(asks[key], clause)) and key not in explicit:
+                explicit.append(key)
+    limited = re.search(r"只(?:要|看|查|需|分析|关心|关注|解释|说|回答|想|告诉)|仅|限于|别的不用", goal)
+    requested = [x for x in explicit if x not in denied]
+    if no_extra:
+        return requested, set(requested), False
+    if not related and (other_topic or denied):
+        return [], set(), False
+    if limited and re.search(r"几级|等级|级别|评级", goal) and not requested:
+        return [], set(), False
+    prioritize = bool(re.search(r"优先|重点核查|先查|先看|先核实|先排查|最值得|首要|主要风险|核查顺序", goal))
+    scope = related if (limited or related) else (set(terms) if not goal or prioritize else set())
+    return requested, scope - denied, prioritize
+...
+
+
+async def supplement(*, risk, entries, goal, proposals, choose, load_skill, log):
+    """同一任务的两个登记项均无外部参数。只在本函数中分配一次执行名额。"""
+    requested, scope, priority = _scope(goal)
+    required = [k for k in requested if k in entries]
+    offered, rejected = _proposals(proposals, entries, scope)
+    if offered:
+        log("selection", "accepted", "规划候选，待核对条件 · " + "、".join(_LABELS[k] for k in offered))
+    if rejected:
+        log("selection", "skipped", "忽略目录外、范围外或格式不符的可选项目。")
+    if set(requested) - entries.keys():
+        log("selection", "skipped", "所问的补充分析未在本次技能目录登记。")
+    keys = list(dict.fromkeys(required + offered + (sorted(scope & entries.keys()) if priority else [])))
+    if not keys:
+        log("selection", "skipped", "沿用本次基础评估，无补充计算。")
+        return None
+    checks = await _inspect(risk, keys)
+    selected = dict.fromkeys(required[:_LIMIT], "user")
+    eligible = [k for k in keys if k not in selected and checks[k]["available"] and checks[k]["eligible"]]
+    note = ""
+    if len(selected) < _LIMIT and eligible:
+        # 先用前置计划给出的顺序。若只剩一项相关方向，无须向模型重复询问。
+        first = next((k for k in offered if k in eligible), None)
+        if first or len(eligible) == 1:
+            selected[first or eligible[0]] = "conditional"
+        elif priority and choose:
+            log("selection", "running", "多个方向均符合条件，按目标选择优先核查项。")
+            candidates = [_candidate(k, entries[k], risk) for k in eligible]
+            pick = False
+            try:
+                reply = await choose(candidates)
+                pick = _choice(reply.text, eligible)
+                if pick is False:
+                    note = "补充选择未通过校验，不执行该建议。"
+                elif pick is None:
+                    note = "现有证据足够，未追加计算。"
+                else:
+                    selected[pick] = "model"
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                note = "本轮补充选择未返回可用结果，保留已确定的分析。"
+            if note:
+                log("selection", "skipped" if pick is None else "fallback", note)
+    if not selected:
+        if not note:
+            log("selection", "skipped", "候选分析未满足主动核查条件，保留基础评估。")
+        return None
+    selection = "、".join(_SOURCE[source] + " · " + _LABELS[k] for k, source in selected.items())
+    if "model" in selected.values():
+        selection += " · " + ("峰值区域涉及多笔持仓，先辨别主要贡献。" if selected.get(GAMMA) == "model"
+                              else "同组合约可跨日对照，先区分中心与相邻报价的影响。")
+    log("selection", "accepted", selection)
+    items = []
+    # 当前两个 ID 的唯一合法参数为 {}。日期、组合及快照由本次任务注入。
+
+executor.py 节选
+
+    async def choose(candidates):
+        started = perf_counter()
+        try:
+            reply = await supplement_selector(provider, goal=goal, candidates=candidates, **options)
+            if not isinstance(getattr(reply, "text", None), str):
+                raise ValueError("补充选择缺少返回文本。")
+            record_call("补充选择", reply)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            usage.append(None)
+            state["model_calls"].append(dict(stage="补充选择", model=model, provider=provider,
+                status="failed", reasoning_effort=reasoning_effort, actual_model=None, total_tokens=None,
+                latency_ms=round((perf_counter() - started)*1000)))
+            raise
+        return reply
+...
+                load_skill("greeks" if sid == "S06" else "surface", "已叠加模拟情景 · " + sid)
+        combined = mode == "comprehensive"
+        entries = skill_catalog.analysis_catalog(specs) if combined else {}
+        portfolio = bool((workbench or simulation or {}).get("portfolio"))
+        choices = intent_choices(specs) if combined else {}
+...
+        if combined:
+            instructions += analysis_loop.planning_index(specs, entries, simulated=source == "simulated",
+                                                         portfolio=portfolio)
+        plan_reply = await planner(provider, goal=goal or DEFAULT_GOAL, catalog=catalog, skills=instructions,
+                                   required_tools=required, **options)
+        record_call("规划", plan_reply)
+        try:
+            raw, focus, proposals = (analysis_loop.unpack(plan_reply.text) if combined
+                                     else (plan_reply.text, None, []))
+            plan = validate_plan(raw, catalog, required)
+            # 每个工具在本协议中最多出现一次，必要输入与归档的顺序由技能规定。
+            if [step.tool for step in plan.steps] != required:
+                raise ExecutionError("计划的步骤顺序、重复次数或工具集合不符合所选技能。")
+        except (ValueError, ExecutionError) as exc:
+            store.event(trace_id, "plan", "rejected", summary=str(exc))
+            raise
+        if combined and goal:
+...
+            store.event(trace_id, "step", "ok", step_index=index, tool=name, data_id=result.data_id,
+                        summary=result.summary)
+            active_step = None
+            if name == RISK and combined:
+                extra = await analysis_loop.supplement(
+                    risk=state["risk"], entries=entries, goal=goal, proposals=proposals,
+                    choose=choose if supplement_selector else None, load_skill=load_skill, log=log_selection)
+                if extra:
+                    state["supplemental"] = extra
+        if REPORT not in required:
+            state["highlights"] = highlights(specs, state["skills"], state["risk"], state["case"])
+        case_status = state["case"]["status"]
+        status = "partial" if case_status in _CASE_SKIPPED or state["risk"]["alert_level"] is None else "completed"
+
+tests/test_m40_loop.py 真实执行器+受控网关的断言，通过。
+        self.selector.assert_not_called()
+        state = result["result"]
+        self.assertEqual([c["tool"] for c in self.gateway.calls],
+            [catalog.MARKET,catalog.RISK]+([catalog.CASE] if self.gateway.level else [])+[catalog.REPORT])
+        self.assertEqual(state["risk"]["alert_level"],self.gateway.level)
+        self.assertEqual(list(self.capture), state["skills"])
+        self.assertNotIn("### 05",json.dumps(state,ensure_ascii=False))
+        self.assertEqual(state.get("supplemental"),state["report"].get("supplemental"))
+        self.state = state
+async def test_other_clause_keeps_the_named_position_ranking(self):
+        for goal in ("先看下组合 Vega 敞口，另外落在预警区域的持仓主要集中在哪两笔？",
+                     "先说明模拟盈亏。落在预警区域的持仓，主要集中在哪两笔？",
+                     "落在预警区域的持仓，主要集中在哪两笔？另外说明 Vega 敞口。"):
+            rows = await self.trial(goal, [B, A])
+            self.assertEqual([(i["id"], i["source"]) for i in rows], [(A, "user")], goal)
+            self.assertEqual(self.calls, ["plan", "report"])
+
+    async def test_no_extra_only_blocks_automatic_selection(self):
+        for goal in ("这处下凹主要是谁变了？其余不要额外补算。",
+                     "不用额外补算，只查这处下凹的原因。", "先看持仓和曲率怎么变化，其余无需补算。"):
+            rows = await self.trial(goal, [A, B])
+            self.assertEqual([(i["id"], i["source"]) for i in rows], [(B, "user")], goal)
+        for goal in ("先看一下今天的历史案例", "先查持仓 Vega 排名", "主要风险有哪些？其余不要额外补算。"):
+            self.assertFalse(await self.trial(goal, [A, B]), goal)
+            self.assertEqual(self.calls, ["plan", "report"])
+
+    async def test_unexpected_selector_error_keeps_archive_and_allows_cancellation(self):
+        for problem in (OSError("private-location"), RuntimeError("private-location")):
+            self.assertEqual(await self.trial(PRIORITY, pick=problem), [])
+            self.assertEqual(self.calls, ["plan", "choose", "report"])
+            self.assertEqual(self.state["model_calls"][1]["status"], "failed")
+            self.assertNotIn("private-location", str(self.state))
+            self.assertFalse(self.compute.called)
+        with self.assertRaises(asyncio.CancelledError):
+            await self.trial(PRIORITY, pick=asyncio.CancelledError())
+        self.assertEqual(self.calls, ["plan", "choose"])
+
+全量同版测试 python -X utf8 -B -m unittest discover -s tests -v，M40_M41_全量_v3.txt 末尾
+-----------------------------------------------
+Ran 574 tests in 298.598s
+
+OK
+本批专项通过 39 项 ["test_actual_prompt_combines_intent_and_plan","test_clauses_preserve_other_goal_and_do_not_rank_vega_as_gamma","test_goals_restrict_optional_scope_not_formal_tasks","test_invalid_plan_rejected_before_any_gateway_call","test_missing_evidence_isolated_failure_and_same_snapshot","test_no_alarm_explicit_still_allowed","test_no_extra_only_blocks_automatic_selection","test_no_third_call_on_preference_single_candidate_or_blank","test_other_clause_keeps_the_named_position_ranking","test_priority_after_risk_only_once","test_register_forbids_model_parameters_and_unknown_skill","test_registered_skill_changes_candidates_and_results","test_session_failure_preserves_single_completed_archive","test_two_named_tasks_de_duplicate_and_preserve_order","test_unexpected_selector_error_keeps_archive_and_allows_cancellation","test_unsupported_or_failing_choice_cannot_invoke","test_cross_task_invalid_selection_or_result_not_archived","test_independent_partial_and_six_case","test_non_alert_user_only","test_archive_checks_only_locked_prior","test_curvature_weighted_not_mean_or_change_in_maxima","test_incomplete_portfolio_blocks_only_gamma","test_missing_quote_cannot_be_skipped_and_duplicate_strike_priority","test_no_level_two_floor_and_explicit_selection","test_no_prior_slot_substitution_or_mixed_market","test_only_selected_calculates","test_previous_same_triplet_required","test_tampering_and_file_errors_do_not_leak","test_two_denominators_abs_tie_order_and_no_mutation","test_zero_quantity_missing_and_partial","test_only_declaration_changes_catalog_not_permissions","test_wrong_owner_unknown_evidence_code_injection_and_repeat_rejected","test_frozen_content_version_and_actual_load_are_all_required","test_history_metrics_and_combined_level_with_only_history_permission","test_indicator_metadata_controls_assignment_without_granting_permissions","test_overall_title_is_not_duplicated_and_grade_filter_unchanged","test_session_captures_once_and_releases_when_ended","test_session_reuses_original_text_and_never_persists_it","test_union_and_deduplication_across_direct_and_batch_paths"]
+
+python -B -m tools.check_m40_flow --samples both priority grade gamma off curve empty，临时真网关四服务与受控模型。测试不同目标，除 priority 外前置均给重复建议 Gamma、曲率、Gamma。off 仅移除临时持仓 Skill 中 analyses，其余完全同 gamma。每次主链路行情/风险/案例/报告各一次并逐一断言五项、等级、组合与案例等于原报告。
+
+["both","这处下凹主要是谁变了？落在预警区域的持仓，主要集中在哪两笔？",2,[["curvature_daily_split","user","ok"],["regional_gamma_top2","user","ok"]],2,true]
+
+["priority","今天应该优先核查什么？",3,[["regional_gamma_top2","model","ok"]],2,true]
+
+["grade","只要告诉我综合预警几级。",2,[],2,true]
+
+["gamma","落在预警区域的持仓，主要集中在哪两笔？",2,[["regional_gamma_top2","user","ok"]],2,true]
+
+["off","落在预警区域的持仓，主要集中在哪两笔？",2,[],2,true]
+
+["curve","这处下凹主要是谁变了？",2,[["curvature_daily_split","user","ok"]],2,true]
+
+["empty","",2,[["regional_gamma_top2","conditional","ok"]],2,true]
+
+二、实际模型复测。临时真实网关与四个业务服务，丢弃临时库。业务调用为真实 gemini-4-neon 请求 medium，未获实际档位证明，区别于本次验收模型。python -B -m tools.check_m40_flow --live --samples priority both grade empty。固定 12/18 真实日 P05 模拟持仓。记录的项目依次是目标、各阶段/毫秒、补充分析、选择、等级、触发、主工具、原五项持仓及案例一致、Markdown一致、解读来源和拒用情况。
+
+M40_在线priority_v3.json ["今天应该优先核查什么？",[["规划",7356],["补充选择",8709],["报告解读",32859]],[{"id":"regional_gamma_top2","owner":"portfolio","source":"model","status":"ok","summary":"2026-12-18 的 Gamma 预警区域（≤45D / 0.97≤K/S≤1.03）有 4 笔非零模拟持仓。按绝对 Gamma 排名前两位的是 10012992 和 10013001，合计占该区域模拟持仓绝对 Gamma 的 59.57%，占全仓绝对 Gamma 的 46.94%。"}],["多个方向均符合条件，按目标选择优先核查项。","量化后模型选择 · 区域持仓 Gamma 贡献 · 峰值区域涉及多笔持仓，先辨别主要贡献。"],2,["curvature","concentration"],["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],true,true,"local",{"summary":"含无依据的结论、来源或不支持的表述","market":"重复题头、推测动机或未提供具体证据的泛化表述","portfolio":"净敏感度方向不符"}]
+
+M40_在线both_v3.json ["这处下凹主要是谁变了？落在预警区域的持仓，主要集中在哪两笔？",[["规划",12528],["报告解读",31361]],[{"id":"curvature_daily_split","owner":"surface","source":"user","status":"ok","summary":"2026-12-17 至 2026-12-18，同组 2026-12-23 到期认购期权中，中心合约 10011433（K=3.34）的 IV 下降 18.50 个百分点，两侧插值上升 1.55 个百分点。中心与插值之差下降 20.05 个百分点，主要由中心 IV 变化驱动。"},{"id":"regional_gamma_top2","owner":"portfolio","source":"user","status":"ok","summary":"2026-12-18 的 Gamma 预警区域（≤45D / 0.97≤K/S≤1.03）有 4 笔非零模拟持仓。按绝对 Gamma 排名前两位的是 10012992 和 10013001，合计占该区域模拟持仓绝对 Gamma 的 59.57%，占全仓绝对 Gamma 的 46.94%。"}],["规划候选，待核对条件 · 同组曲率跨日拆解、区域持仓 Gamma 贡献","用户要求 · 同组曲率跨日拆解、用户要求 · 区域持仓 Gamma 贡献"],2,["curvature","concentration"],["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],true,true,"mixed",{"portfolio":"净敏感度方向不符"}]
+
+M40_在线grade_v3.json ["只要告诉我综合预警几级。",[["规划",6869],["报告解读",37026]],[],["沿用本次基础评估，无补充计算。"],2,["curvature","concentration"],["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],true,true,"mixed",{"market":"重复题头、推测动机或未提供具体证据的泛化表述","portfolio":"超出本次有效指标的解释范围"}]
+
+M40_在线empty_v1.json ["",[["规划",14299],["报告解读",46352]],[],["沿用本次基础评估，无补充计算。"],2,["curvature","concentration"],["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],true,true,"mixed",{"portfolio":"净敏感度方向不符"}]
+
+另在同一隔离环境 freeze_simulation(S06,standard,P05) 交正式执行器用真实模型运行。M40_M41_在线S06_v1.json
+{"范围":"隔离网关，S06 标准强度、P05 模拟持仓、真实模型","目标":"落在预警区域的持仓，主要集中在哪两笔？","快照":"mkt-simulated-20261113-0842361492a100e9530bb128d3650b74a5aaa945eb0986f125ee31e0102a99a1","来源":"simulated","等级":3,"工具":["market__get_iv_surface","risk__assess_market","report__save_report"],"摘要结果":"2026-11-13 的 Gamma 预警区域（≤45D / 0.97≤K/S≤1.03）有 4 笔非零模拟持仓。按绝对 Gamma 排名前两位的是 SIM261213C3000 和 SIM261213P3000，合计占该区域模拟持仓绝对 Gamma 的 94.34%，占全仓绝对 Gamma 的 82.64%。","调用":[{"stage":"规划","actual_model":"gemini-4-neon","total_tokens":3080,"latency_ms":9389},{"stage":"报告解读","actual_model":"gemini-4-neon","total_tokens":9346,"latency_ms":41311}],"分段校验":{"portfolio":"净敏感度方向不符"},"解读":"mixed","耗时毫秒":57417,"重读及Markdown核实":true}
+
+三、M40-5、M41-1 边界，全为本版实测。python -B -m tools.check_m41_boundaries；完整 M41_边界复核_v1.json，每项技能摘要已对本版核对。有效问答工具和拒绝越权均实际经隔离 HTTP 网关。
+
+{"范围":"2026-12-18 真实市场 P05 模拟持仓，临时工作台新建报告。受控离线模型，本地试算用实际 ASGI 接口，问答用 QARuntime，MCP 为真实本机 HTTP 传输。未调用在线模型。","日期":"2026-12-18","正式目录":["case__search_cases","market__get_iv_surface","report__save_report","risk__assess_market"],"问答目录":["case__history_stats","risk__scenario_compare"],"问答会话实载":["case_review","comprehensive","greeks","portfolio","report","surface"],"仅本地试算":{"路径":"/api/desk/preview","HTTP":200,"指标数":5,"等级":2,"模型调用":0,"问答MCP":0,"未新建正式任务":true},"局部曲率和截面集中度是什么意思？":{"状态":"answered","模型调用":[{"阶段":"解读","规则":["波动率曲面分析 v1.1.0","Greeks 截面集中度分析 v1.0.1"]}],"问答MCP":0,"专业规则仅含05至07节":true,"答复摘录":"局部曲率，交易日 2026-12-18，相对邻点估值偏差 -20.05 个百分点，历史分位 95.6%，等级 2 级，低于邻点估值。\n\n截面集中度反映敏感度的区域分布。"},"MCP实收":{"工具":"case__history_stats","参数":{"period":"sessions","count":60,"operation":"alerts","metrics":["curvature","concentration"]},"统计":"局部曲率、截面集中度同时预警在 60 个有效日中命中 7 天，合并为 4 次。命中日期为 2026-09-18、2026-09-21、2026-09-22、2026-10-23、2026-10-27、2026-11-23、2026-11-24。"},"过去60个交易日局部曲率和截面集中度同时预警有几天？":{"状态":"answered","模型调用":[{"阶段":"规划","规则":[]},{"阶段":"解读","规则":["波动率曲面分析 v1.1.0","Greeks 截面集中度分析 v1.0.1"]}],"问答MCP":1,"专业规则仅含05至07节":true,"答复摘录":"局部曲率、截面集中度同时预警在 60 个有效日中命中 7 天，合并为 4 次。命中日期为 2026-09-18、2026-09-21、2026-09-22、2026-10-23、2026-10-27、2026-11-23、2026-11-24。"},"正式分析函数调用计数":{"planning_index":0,"unpack":0,"supplement":0,"execute_task":0},"问答入口调用正式工具":{"case__search_cases":"denied","market__get_iv_surface":"denied","report__save_report":"denied","risk__assess_market":"denied"},"网关问答审计":[{"工具名":"case__history_stats","状态":"ok","毫秒":1265},{"工具名":null,"状态":"denied","毫秒":0},{"工具名":null,"状态":"denied","毫秒":0},{"工具名":null,"状态":"denied","毫秒":0},{"工具名":null,"状态":"denied","毫秒":0}],"审计说明":"拒绝目录外工具时审计不保留其名称。","会话结束已释放":true,"正式任务及事件未改写":true,"报告字节不变":true,"临时目录已清理":true,"核验时间":"2026-12-22T13:05:50+08:00","版本":"0.21.0","技能清单":[{"id":"comprehensive","name":"综合风险研判","version":"1.3.0","scope":"analysis","tools":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"路径":"skills/comprehensive/SKILL.md","摘要":"60ef0ea1227ecdce77a381bed9532e80b6f3a586aec3711f0a3ab2a8a1084193"},{"id":"surface","name":"波动率曲面分析","version":"1.1.0","scope":"analysis","tools":["market__get_iv_surface","risk__assess_market"],"路径":"skills/surface/SKILL.md","摘要":"84d2cda643bf786224fe9904672ef049c7e186da86c6e12552a5b21caff2da6e"},{"id":"greeks","name":"Greeks 截面集中度分析","version":"1.0.1","scope":"analysis","tools":["market__get_iv_surface","risk__assess_market"],"路径":"skills/greeks/SKILL.md","摘要":"49f4841f0d206700a05cdab910d043af467bca59f8c1373707b18b2e1fc3b911"},{"id":"portfolio","name":"持仓风险与情景分析","version":"1.4.0","scope":"analysis","tools":["market__get_iv_surface","risk__assess_market"],"路径":"skills/portfolio/SKILL.md","摘要":"e10bbcf7a6a97fbad05def55c5c5480d39946621c97f9febad171cfd7ca8a87c"},{"id":"case_review","name":"历史风险案例回溯","version":"1.1.1","scope":"analysis","tools":["market__get_iv_surface","risk__assess_market","case__search_cases"],"路径":"skills/case_review/SKILL.md","摘要":"2a0c722b2a87092bfe588753639345d8d8c4d40e557b4bbf2ab96d293eb81fcd"},{"id":"report","name":"风险报告生成","version":"1.4.0","scope":"analysis","tools":["market__get_iv_surface","risk__assess_market","report__save_report"],"路径":"skills/report/SKILL.md","摘要":"0ce4185493a1baa37a46c6ea3a2c0c14086e2289671d30b7ea9368fa96c77f83"},{"id":"report_qa","name":"报告问答","version":"1.6.0","scope":"qa","tools":[],"路径":"skills/report_qa/SKILL.md","摘要":"909e2a830f22896fb067a8e32c59e6dc17ccb1b03abe2a573d9405a5311f5245"},{"id":"historical_statistics","name":"历史统计分析","version":"1.2.0","scope":"qa","tools":["case__history_stats"],"路径":"skills/historical_statistics/SKILL.md","摘要":"c9b2da1d30aa44ff61161fd8d8f9c2258bd376c8ac3259391d6038c768c1a8c7"},{"id":"scenario_analysis","name":"情景推演","version":"1.1.0","scope":"qa","tools":["risk__scenario_compare"],"路径":"skills/scenario_analysis/SKILL.md","摘要":"6f1bbb90255d6b215502456c5e07b7621d6c67a6c2e451a6c4eb79fe228a95d2"}]}
+
+ASGI 路由 TestClient 补充验证 {"范围":"TestClient 直接读取网页路由，不启用运行期服务","版本":"0.21.0","源码摘要":"df133e67158a4bedf4767b2beba9aefd9cb22883a8d849aff6e322df23c03cd4","页面及静态一致":16,"正式Skill":6,"总目录数":9,"主责":{"curvature_daily_split":"surface","regional_gamma_top2":"portfolio"},"目录未暴露专业原文":true}
+
+web_tasks.py 节选
+async def run_submitted(store, trace_id, inputs, provider, capture_rules=None):
+    try:
+        hooks = {"capture_rules": capture_rules} if capture_rules else {}
+        await execute_task(store=store, trace_id=trace_id, provider=provider, **inputs, **hooks)
+...
+    trace_id = "web-" + uuid4().hex
+    inputs = {"as_of": snap["as_of"], "source": snap["source"], "data_id": ref,
+              "mode": body.mode, "goal": body.goal, "model": choice["model"],
+              "reasoning_effort": choice["reasoning_effort"], **names}
+    if body.workbench is not None and not simulated:
+...
+    if previous:
+        return _received(previous, fingerprint)
+    capture = request.app.state.report_qa.capture_rules if with_qa else None
+    worker = asyncio.create_task(run_submitted(store, trace_id, inputs, body.provider, capture))
+    workers = request.app.state.workers
+
+desk_api.py 节选
+@router.post("/preview", dependencies=[Depends(require_local_action)])
+def preview_day(body: PreviewInput):
+    try:
+        if body.market == "simulated":
+            from riskapp.desk_sim import preview_simulation
+            if body.data_id is not None:
+                raise ValueError("独立模拟市场不得指定交易日快照。")
+            return preview_simulation(body)
+        if body.data_id is None:
+            raise ValueError("请选择真实交易日。")
+        return preview(load_snapshot(body.data_id), body)
+
+skill_catalog.py 节选
+_ANALYSIS_CONTRACTS = {
+    "regional_gamma_top2": ("portfolio", {"gamma_peak_region", "position_gamma", "region_membership"}, {"greeks"}),
+    "curvature_daily_split": ("surface", {"curvature_contracts", "same_contract_history"}, set()),
+}
+_INDICATORS = {"iv_deviation", "rr25_change", "term_spread", "curvature", "concentration"}
+
+
+class AnalysisSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+
+    id: str
+    goal: str = Field(min_length=1, max_length=160, pattern=r"^[^\r\n]+$")
+    requires: list[str] = Field(min_length=1)
+    rules_refs: list[str] = []
+
+
+...
+def capture_rules(specs: dict[str, Skill], loaded) -> dict[str, dict]:
+    """从本任务实际使用的版本提取专业正文，隔离规划、权限、输出模板与附录。"""
+    result = {}
+    for name in dict.fromkeys(loaded):
+        if name in NAMES and name in specs:
+            skill = specs[name]
+            text = skill.interpretation.partition("### " + MODULES[7])[0].strip()
+            result[name] = dict(title=skill.title, version=skill.version,
+                                indicators=tuple(skill.indicators), text=text)
+    return result
+
+
+def rule_owners(rules, metrics):
+    """直接取证、批量补读与历史核算共用。RR25 水平沿用偏斜规则，综合等级不新增指标。"""
+    keys = {"rr25_change" if key == "rr25" else key for key in metrics}
+    return [name for name in NAMES if name in rules and (
+        (name == "comprehensive" and "alert_level" in keys) or keys.intersection(rules[name]["indicators"])
+    )]
+
+
+def load_catalog(root=None):
+    root = root or ROOT
+
+qa_api.py 节选
+    def capture_rules(self, trace_id, entries):
+        """按报告绑定实载规则。用户离开后才完成的任务不再保留专业正文。"""
+        if trace_id in self.sessions and trace_id not in self.rules:
+            self.rules[trace_id] = {name: row.copy() for name, row in entries.items()}
+...
+            bound = task | {"_qa_request_id": key, "_qa_progress": record, "_qa_usage": usage}
+            if trace_id in self.rules:
+                bound["_qa_rules"] = self.rules[trace_id]
+            reply = await report_qa.answer(bound, body.question, body.quote, history[-2:])
+...
+@router.post("/{trace_id}/end")
+async def end(trace_id: str, request: Request):
+    qa = request.app.state.report_qa
+    async with qa.lock:
+        qa.require_active(trace_id, request)
+        qa.sessions.pop(trace_id)
+        qa.rules.pop(trace_id, None)
+
+report_qa.py 节选
+        captured = skill_catalog.capture_rules(specs, specs)
+    selected = [*skill_catalog.rule_owners(captured, metrics), *names]
+    output = {}
+    for name in dict.fromkeys(selected):
+        rule = captured.get(name)
+        if (name not in skill_catalog.NAMES or name not in loaded or not rule
+                or expected.get(name) != rule["version"]):
+            continue
+        output[f"{rule['title']} v{rule['version']}"] = rule["text"]
+        if versions is not None and name not in versions:
+            timeline.skill(name, rule["version"], rule=True)
+            versions[name] = rule["version"]
+...
+    return ({"问题": question, "引用": quote, "相关前文": previous, "本轮证据": data, "答题类型": kind,
+             "问题提示": hints, "证据卡": cards,
+             "同版专业规则": _rules(report, skills, versions, metrics=metrics, captured=captured)}, facts)
+...
+                    facts = [coverage_fact(data)] + [v for k, v in data.items() if k.endswith("缺项原因")]
+        else:
+            payload, facts = _evidence(report, question, quote, history, usage["skills"], captured=captured)
+    except Exception:  # noqa: BLE001 隔离上游错误，避免把内部路径或凭据显示给用户
+
+qa_retrieval.py 节选
+def read(report, reads, question, quote, history, versions, *, captured=None):
+    from riskapp.report_qa import _evidence, _rules
+
+    names = [METRICS[key] for key in reads if key in METRICS]
+    cards = metric_cards(report, names, include_contracts=True)
+    facts = []
+    metrics = names + (["alert_level"] if "ratings" in reads else [])
+    rules = _rules(report, [], versions, metrics=metrics, captured=captured)
+    if "ratings" in reads:
+        values = summary(report)
+
+qa_analysis.py 节选
+BASE_SKILL = "report_qa"
+_TOOLS = {"history": HISTORY, "scenario": SCENARIO}
+_SKILLS = {"history": "historical_statistics", "scenario": "scenario_analysis"}
+_LABELS = {"local": "持仓补算", "history": "历史统计", "scenario": "情景试算"}
+...
+    if "scenario" in cards or "local" in cards:
+        names.append("portfolio")
+...
+    payload = {"问题": question, "引用": quote, "本轮证据": facts, "证据卡": cards, "不可计算": issues,
+               "答题类型": "问答计算", "同版专业规则": extra_rules | _rules(
+                   report, names, usage["skills"], metrics=metrics, captured=task.get("_qa_rules"))}
+
+gateway.py 节选
+        for alias, (name, tool) in sorted(directory.routes.items()):
+            if (alias in QA_TOOL_DETAILS) != qa:
+                continue
+            meta = {**(tool.meta or {}), "riskapp/timeout": directory.services[name].timeout}
+            result.append(tool.model_copy(update={"name": alias, "meta": meta}))
+...
+    @qa_server.call_tool(validate_input=False)
+    async def call_qa(name, arguments):
+        # 问答没有通往正式工具或外部服务的分支。先记审计，审计库异常时暂停本次计算。
+        started = time.monotonic()
+        event_id = None
+        status = "failed"
+        directory.active_calls += 1
+        try:
+            if name not in QA_TOOL_DETAILS or name not in directory.allowed:
+                raise QAError("denied")
+            if name not in directory.routes:
+                raise QAError("unavailable")
+            service_name, tool = directory.routes[name]
+            service = directory.builtin.services[service_name]
+            request = (await asyncio.to_thread(check_request, name, arguments)).model_dump()
+            ticket = secrets.token_hex(32)
+            with anyio.CancelScope(shield=True):
+
+diagnostics.py 节选
+def _locked_previous(record):
+    if record["source"] != "real" or "simulation" in record:
+        raise DiagnosticError("模拟市场不读取真实行情进行跨日曲率拆解。")
+    ids, days = record["history_ids"], record["history_days"]
+    # 只接受本次评估记录的最后一个交易日槽位，不扫描行情目录，不跳过缺失日。
+    if (not days or len(ids) != len(days) or not ids[-1] or days[-1] >= record["as_of"]
+            or days[-1] != record["baseline"]["end"]):
+        raise DiagnosticError("本次锁定的上一交易日快照缺失，未换用其他日期。")
+    previous = load_snapshot(ids[-1])
+    if (previous["as_of"] != days[-1] or previous["source"] != "real" or previous["underlying"] != "510050"
+            or previous["provider"] != record["provider"] or "simulation" in previous or "workbench" in previous):
+        raise DiagnosticError("锁定的上一交易日快照与本次行情来源不一致。")
+    return previous
+
+
+
+四、M41-4 真实归档复核。使用临时目录，python -B -m tools.check_m41_states，真实网页 HTTP 服务、网关与业务服务，规划和解读为替身。Edge 逐一获取实际 HTTP 响应，无网络接管。M41_状态复验_v3/结果.json 中的记录如下。除 12/18 人为注入一次本地异常，还提供同日成功及 12/21 真缺项。两个视口分别取报告、执行记录、时间线，共18张已保存 PNG 并核对图像摘要。按项目 AGENTS 规定，验收脚本仅传 UTF-8 文本，网页证据提供可读转录；不得自称看过图片，未开展现场投屏。核查目标为四处业务内容一致性和可辨识状态，请据转录与数值核验。
+
+{"范围":"真实临时网页、MCP 网关及四业务服务。隔离任务库和归档。规划和解读为受控替身，12/18 失败组仅在本地曲率计算注入一次 RuntimeError，12/21 缺项源自真实报价不齐。Edge 通过 HTTP 读取实际网页和报告，无请求接管，直接调用页面函数，无模拟键鼠。","Edge":"159.0.4402.72","failed":{"日期":"2026-12-18","预设":"P05","评级":2,"主流程":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"实际调用本地计算":["curvature_daily_split","regional_gamma_top2"],"归档与任务及Markdown同源":true,"明细":[{"id":"curvature_daily_split","status":"failed","summary":"本次未完成同组曲率跨日拆解，其余分析结果保留。"},{"id":"regional_gamma_top2","status":"ok","summary":"2026-12-18 的 Gamma 预警区域（≤45D / 0.97≤K/S≤1.03）有 4 笔非零模拟持仓。按绝对 Gamma 排名前两位的是 10012992 和 10013001，合计占该区域模拟持仓绝对 Gamma 的 59.57%，占全仓绝对 Gamma 的 46.94%。"}],"摘要":["28175bf89474dce86f7e88c9e8fef7f41056e153703a908540b9adfb3204c57b","2ba453ccfa4a22b2f6b5d8900600851a7fb539dd84a80d7305291cb4c6321006"],"任务时间线JSON及Markdown返回码":[200,200,200,200],"计算事件":["running","failed","running","ok"],"1366":{"报告与执行记录逐字一致":true,"记录标题":["局部曲率跨日拆解 · 未完成","模拟持仓 Gamma 贡献排名 · 已完成"],"时间线":["运行中","失败","运行中","成功"],"事件摘要逐条一致":true,"页面和记录宽度":[["report-block",1258,1258],["supplemental",1214,1214],["record-scroll",1150,1150],["analysis-checks",397,397],["events",677,677]],"脚本异常":[],"非成功请求":[]},"390":{"报告与执行记录逐字一致":true,"记录标题":["局部曲率跨日拆解 · 未完成","模拟持仓 Gamma 贡献排名 · 已完成"],"时间线":["运行中","失败","运行中","成功"],"事件摘要逐条一致":true,"页面和记录宽度":[["report-block",364,364],["supplemental",334,334],["record-scroll",368,368],["analysis-checks",340,340],["events",340,340]],"脚本异常":[],"非成功请求":[]}},"unavailable":{"日期":"2026-12-21","预设":"P05","评级":2,"主流程":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"实际调用本地计算":["regional_gamma_top2"],"归档与任务及Markdown同源":true,"明细":[{"id":"curvature_daily_split","status":"unavailable","summary":"同组三份合约在两日的 IV 不全，无法拆解局部曲率。"},{"id":"regional_gamma_top2","status":"ok","summary":"2026-12-21 的 Gamma 预警区域（≤45D / 0.97≤K/S≤1.03）有 4 笔非零模拟持仓。按绝对 Gamma 排名前两位的是 10012992 和 10013001，合计占该区域模拟持仓绝对 Gamma 的 64.94%，占全仓绝对 Gamma 的 52.98%。"}],"摘要":["9b8e01dcef628e822c8b5d02684d755df4cedfe7047e63e50e16fe313d87a093","b38b29e202accb894a5dea5c3532857d62be1068ff93049ddd721c25d3606b0d"],"任务时间线JSON及Markdown返回码":[200,200,200,200],"计算事件":["skipped","running","ok"],"1366":{"报告与执行记录逐字一致":true,"记录标题":["局部曲率跨日拆解 · 依据不足","模拟持仓 Gamma 贡献排名 · 已完成"],"时间线":["跳过","运行中","成功"],"事件摘要逐条一致":true,"页面和记录宽度":[["report-block",1258,1258],["supplemental",1214,1214],["record-scroll",1150,1150],["analysis-checks",397,397],["events",677,677]],"脚本异常":[],"非成功请求":[]},"390":{"报告与执行记录逐字一致":true,"记录标题":["局部曲率跨日拆解 · 依据不足","模拟持仓 Gamma 贡献排名 · 已完成"],"时间线":["跳过","运行中","成功"],"事件摘要逐条一致":true,"页面和记录宽度":[["report-block",364,364],["supplemental",334,334],["record-scroll",368,368],["analysis-checks",340,340],["events",340,340]],"脚本异常":[],"非成功请求":[]}},"ok":{"日期":"2026-12-18","预设":"P05","评级":2,"主流程":["market__get_iv_surface","risk__assess_market","case__search_cases","report__save_report"],"实际调用本地计算":["curvature_daily_split","regional_gamma_top2"],"归档与任务及Markdown同源":true,"明细":[{"id":"curvature_daily_split","status":"ok","summary":"2026-12-17 至 2026-12-18，同组 2026-12-23 到期认购期权中，中心合约 10011433（K=3.34）的 IV 下降 18.50 个百分点，两侧插值上升 1.55 个百分点。中心与插值之差下降 20.05 个百分点，主要由中心 IV 变化驱动。"},{"id":"regional_gamma_top2","status":"ok","summary":"2026-12-18 的 Gamma 预警区域（≤45D / 0.97≤K/S≤1.03）有 4 笔非零模拟持仓。按绝对 Gamma 排名前两位的是 10012992 和 10013001，合计占该区域模拟持仓绝对 Gamma 的 59.57%，占全仓绝对 Gamma 的 46.94%。"}],"摘要":["5d9c475af02b1088508f78f5537a11b9a5e0cc4bd602cc7ef575b669bc237d06","84a89e8b65172994bff3e79e5512faa01adb6b3a744593aefcac7224e8c0599f"],"任务时间线JSON及Markdown返回码":[200,200,200,200],"计算事件":["running","ok","running","ok"],"1366":{"报告与执行记录逐字一致":true,"记录标题":["局部曲率跨日拆解 · 已完成","模拟持仓 Gamma 贡献排名 · 已完成"],"时间线":["运行中","成功","运行中","成功"],"事件摘要逐条一致":true,"页面和记录宽度":[["report-block",1258,1258],["supplemental",1214,1214],["record-scroll",1150,1150],["analysis-checks",397,397],["events",677,677]],"脚本异常":[],"非成功请求":[]},"390":{"报告与执行记录逐字一致":true,"记录标题":["局部曲率跨日拆解 · 已完成","模拟持仓 Gamma 贡献排名 · 已完成"],"时间线":["运行中","成功","运行中","成功"],"事件摘要逐条一致":true,"页面和记录宽度":[["report-block",364,364],["supplemental",334,334],["record-scroll",368,368],["analysis-checks",340,340],["events",340,340]],"脚本异常":[],"非成功请求":[]}},"原报告字节未变":true}
+
+截图目检转录。文件模式 {成功、失败、缺项}_{1366、390}_{报告、记录、时间线}.png。1366 左侧主计划和补充分析，右侧时间线。390 单列，状态和长摘要换行，三种状态分别在记录标题呈现为已完成、未完成、依据不足。失败_390_时间线.png 曲率本地补充分析先标运行中、后标红色失败，并显示本次未完成同组曲率跨日拆解，其余分析结果保留，随后 Gamma 运行中、成功。缺项_390_记录.png 曲率依据不足，同组三份合约在两日的 IV 不全，无法拆解局部曲率。下方 Gamma 成功、占比 64.94% 和 52.98%。成功_390_报告.png 两项均有展开数据，中心下降18.50、相邻插值上升1.55个百分点，Gamma 59.57% 与46.94%。截图为局部面板，滚动区底部可见后续事件边缘，所核查条目完整。以上为测试方目检结果。
+
+五、非阻断建议已补测在线空目标和独立 S06。模型文字校验的回退原因另行检查。首次净敏感度不符既可能来自无法绑定主语，也可能来自方向不符，未保存原答，不能倒推原因。双目标附加复测 M40_在线both_v4.json 用只读探针观察 _check_directions 返回值，本次拒绝理由为{"portfolio":"超出本次有效指标的解释范围"}，未复现同一方向错误。分段校验仍严格回落到本地，六次同版真实联调持仓段均为本地。没有混用错误模型结论或删除必需的正式报告。此为既有文字质量后续优化点，补充分析独立展示的全部事实来自核实结果，并不依赖这些可选段落通过。请区分主流程边界和未授权的文字专项。

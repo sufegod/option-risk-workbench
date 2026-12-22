@@ -1,0 +1,115 @@
+{
+  "case": "E",
+  "date": "2025-11-28",
+  "portfolio": null,
+  "model": "gemini-4-neon",
+  "reasoning_effort": "high",
+  "version": "1.4.1",
+  "report_sha256": "c195c3ae0705100a1e8f11a55bb9931e2b8d32ce076f5bc4ccae2158bfb5390b",
+  "questions_sha256": "14d8f7101b7b4cfdd4bb7c646786b38f530a637f262bdb145a00ddbbcb3747d3",
+  "started": "2026-12-17T08:51:30.111606+00:00",
+  "rows": [
+    {
+      "id": "E1",
+      "question": "今天为什么没报警？是因为数据都缺了，还是指标没到预警线？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 26608,
+      "segments": [
+        "A",
+        "A",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "不是数据全缺，今天属于部分参评，有效指标均未达到 90% 的预警起点，综合等级为 0 级。\n\n5 项指标里实际有 4 项有效，未参评的 1 项是 RR25 日变化幅度。缺项不按零算，只对有效指标判断是否越线。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 26734,
+      "usage": {
+        "input_tokens": 1390,
+        "output_tokens": 113,
+        "reasoning_tokens": null,
+        "total_tokens": 4206,
+        "latency_ms": 26608,
+        "qa": {
+          "items": 3,
+          "kept": 3,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "E2",
+      "question": "所以今天 5 项指标全都参加了评级，只是都没过线，对吗？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 16227,
+      "segments": [
+        "A",
+        "A",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "不对，今天属于部分参评，5 项指标里只有 4 项有效指标参评且未过线，另有 1 项缺项。\n\n未参评的是 RR25 日变化幅度，当日综合等级为 0 级，说明已参评的有效指标均未达到 90% 的预警起点。判断无预警时只看有效指标是否越线，缺项不按零算。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 16266,
+      "usage": {
+        "input_tokens": 1391,
+        "output_tokens": 184,
+        "reasoning_tokens": null,
+        "total_tokens": 3216,
+        "latency_ms": 16227,
+        "qa": {
+          "items": 3,
+          "kept": 3,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "E3",
+      "question": "具体哪一项没能参评，为什么？这会让整份报告都无法评级吗？",
+      "quote": "",
+      "calls": 1,
+      "actual_model": "gemini-4-neon",
+      "latency_ms": 27102,
+      "segments": [
+        "A",
+        "A",
+        "A",
+        "说明"
+      ],
+      "http": 200,
+      "answer": "未能参评的是 RR25 日变化幅度，但这不会导致整份报告无法评级，当前仍基于其余 4 项有效指标评为 0 级。\n\n缺项原因是当日和上一交易日估算 25Δ 认购期权 IV 所需的 Delta 跨度分别为 0.375 和 0.369，均超过 0.35 的上限，导致 30 天 RR25 日变化无法计算。\n\n全部 5 项指标中仅此 1 项缺项，属于部分参评，仍按 90% 的预警起点对有效指标定级。缺项不按零算，也不会阻断整份报告正常完成评级。",
+      "status": "answered",
+      "detail": "",
+      "elapsed_ms": 27140,
+      "usage": {
+        "input_tokens": 1474,
+        "output_tokens": 274,
+        "reasoning_tokens": null,
+        "total_tokens": 4797,
+        "latency_ms": 27102,
+        "qa": {
+          "items": 4,
+          "kept": 4,
+          "replaced": 0,
+          "fallback": false
+        }
+      }
+    }
+  ],
+  "checks": {
+    "history_read_only": true,
+    "original_qa_unchanged": true,
+    "original_task_unchanged": true,
+    "files_equal": true,
+    "answers_equal": true
+  },
+  "finished": "2026-12-17T08:52:40.509463+00:00"
+}

@@ -1,0 +1,1075 @@
+M30 0.16.0 第2轮独立补证复审。本轮没有更改应用，仅加强测试与结果记录。请保留首轮已通过1–3项的结论，依据新证据裁决第4、5项“通过/须整改/待补证”，各引一两条实证，区分阻断与可选，450字内给出总判定。仅本轮指定两项缺口，不要求模拟输入或现场展示。首轮回执已核验模型、状态及输入校验和。
+首轮评语全文
+M30 0.16.0 第1轮独立验收：1–3项通过，4–5项待补证；存在2项阻断，补证核验后方可放行。
+
+一、逐项结论
+1. 通过。workbench_catalog、app.py（not s["external"]）、gateway_admin（BUILTIN_TITLES）与 app.js 实现两栏分组展开、版本展示及内置工具过滤；test_both_scopes...、M30_网关复演_v1.json（技能9，工具6→5→4→6，外部未展示）与 M30_正式网页_v1.json（9=6+3，6=4+2）一致。
+2. 通过。qa_analysis.skill_dependencies 同源映射，app.js（openDirectoryItem/references）实现双向定位、空区块省略及不可用禁用；check_m30_ui 与界面.json 验证18组双向关联、report_qa 省空区块、两问答双向定位，撤权后技能保留且禁跳。
+3. 通过。app.js 仅 tools 显式刷新调 POST /api/gateway/refresh，以 directoryRequest=Symbol() 隔旧响应且无轮询；workbench_catalog 保持主分析六项整体拒载（无参数503）、问答单点隔离。test_m30_catalog 对应4测（撤权恢复、忽略未知目录、单侧故障、主分析整体拒载）、网关复演（只读不重发现）及界面.json 均通过。
+4. 待补证。网关复演两通道分离、test_old_endpoints... 与正式网页兼容（[6,9,0]/[4,6,0]）、469项单测及变更前/后数据、配置、9份技能一致已证；但缺 git diff --stat 改动清单及原启动检查证据，无法直接核证原启动检查、金融计算及业务权限代码未改。
+5. 待补证。界面.json 四宽度（1366/768/390/320）与正式网页溢出均为0；缺口：①app.js renderDirectories 在 scope=all 空组必渲染“报告问答（0）”且 check_m30_ui 断言含“暂无可用工具”，而界面.json“问答工具均不可用”分组仅3项（缺“报告问答（0）”），疑产物陈旧或 read_counts 过滤；②check_m30_ui 缺前111行及末尾单侧故障/旧响应断言，无法核对。
+
+二、实测边界
+按限定无模拟键鼠、硬件、演示及真实模型/业务调用（网关复演任务0、外部调用0）；check_m30_ui 用夹具与 DOM/函数直检；5个存量UI脚本仅限 analysis 断言并做语法检查未运行；正式网页仅本机 GET 测初始态，截图仅核实人工转录；正常开页同步未入数据比对。
+
+三、阻断项与可选建议（整改与复测）
+- 阻断1（项4）：补交完整 git diff --stat（含全部改动文件）及原启动检查未变证据；若改及范围外模块须回退并重跑 unittest。
+- 阻断2（项5）：补交 tools/check_m30_ui.py 全文核对 read_counts 与末尾断言；若界面.json 非现版产物，须重跑 python -B -m tools.check_m30_ui 刷新产物并确认与 DOM 一致。
+- 可选建议：①补附 FOREIGN 定义、外部同名工具构造及 status?builtin=1 服务端摘录，坐实同名隔离；②_read_skills 为问答技能补齐 version 与列表元素非空校验，与 load_catalog 对齐。
+
+第4项。1) Git HEAD 早于M30，含前序问答、网关管理及M29同步未提交改动，下方为未缩减的 git diff HEAD --stat，另附所有业务源码、测试、工具、配置和技能的未跟踪文件，以及仅M30本轮实际写入的21个代码、脚本和说明文件（按本轮写入记录并与15:09后mtime交叉核对，非单靠mtime认定）。不把历史未提交修改误归M30。无回退其他用户工作的授权。
+2) 11:10问答版保存的独立历史清单与当前工作树逐字节核对。启动器三份、执行器、持仓、网关权限和两条调用通道等九份SHA256全部一致。quant.py早于本轮，全部差异仅为上轮 M29 日历接入，其 available_calendar 已在此前M29送审原文中（后附摘录）。M30 对 gateway_admin.py 与 gateway_client.py 仅把既有 GET status?builtin=1 封装为 status(builtin=True) 供展示复用，qa_analysis.py 提取问答映射，report_qa.py 复用 BASE_SKILL 常量。工具权限与金融计算保持原规则。无参数接口与原执行白名单不变。
+8939ecc 2026-12-16 13:06:47 +0800
+ config/gateway.yaml           |   4 +-
+ pyproject.toml                |   4 +-
+ riskapp/app.py                |  33 ++-
+ riskapp/business_tools.py     |   7 +-
+ riskapp/case_index.py         |  36 ++-
+ riskapp/coverage.py           |   8 +-
+ riskapp/desk.py               |   6 +-
+ riskapp/desk_api.py           |   7 +-
+ riskapp/executor.py           |  95 ++++++--
+ riskapp/gateway.py            | 546 +++++++++++++++++++++++++++---------------
+ riskapp/gateway_admin.py      | 156 ++++++++++--
+ riskapp/gateway_client.py     | 124 +++++++++-
+ riskapp/gateway_transport.py  |  42 ++--
+ riskapp/launcher_stack.py     |  42 +++-
+ riskapp/market.py             |   3 +
+ riskapp/quant.py              |   9 +-
+ riskapp/reading.py            |   7 +-
+ riskapp/risk_archive.py       |   1 +
+ riskapp/services.py           |  30 ++-
+ riskapp/skill_catalog.py      |   7 +-
+ riskapp/static/app.js         | 247 +++++++++++++++----
+ riskapp/static/index.html     | 150 ++++++++++--
+ riskapp/static/management.css | 171 +++++++++++--
+ riskapp/static/management.js  | 121 ----------
+ riskapp/static/simulation.js  |  25 +-
+ riskapp/static/style.css      |  40 +++-
+ riskapp/underlying.py         |   5 +-
+ riskapp/web_tasks.py          |  71 ++++--
+ run_stack.py                  |   5 +-
+ skills/case_review/SKILL.md   |   6 +-
+ skills/comprehensive/SKILL.md |   6 +-
+ skills/surface/SKILL.md       |   4 +-
+ tests/test_gateway_admin.py   |  29 ++-
+ tests/test_m08_routes.py      |   1 +
+ tests/test_m11_workspace.py   |   1 +
+ tests/test_m12_markets.py     |   1 +
+ tests/test_m17_history.py     |   1 +
+ tests/test_m26_reading.py     |   2 +-
+ tests/test_model_admin.py     |   3 +-
+ tests/test_web_tasks.py       |   1 +
+ tools/check_m07.py            |   4 +-
+ tools/check_m11_ui.py         |   2 +-
+ tools/check_m12_ui.py         |   2 +-
+ tools/check_m17_ui.py         |   3 +-
+ tools/check_m18_ui.py         |   2 +-
+ tools/check_m22.py            |   4 +-
+ tools/check_management.py     |  18 +-
+ tools/check_t03.py            |  14 +-
+ uv.lock                       |   4 +-
+ 49 files changed, 1533 insertions(+), 577 deletions(-)
+
+[
+ "riskapp/gateway_qa.py",
+ "riskapp/gateway_registry.py",
+ "riskapp/live_market.py",
+ "riskapp/market_sync.py",
+ "riskapp/qa_analysis.py",
+ "riskapp/qa_api.py",
+ "riskapp/qa_calculations.py",
+ "riskapp/qa_claims.py",
+ "riskapp/qa_evidence.py",
+ "riskapp/qa_history.py",
+ "riskapp/qa_limit.py",
+ "riskapp/qa_metrics.py",
+ "riskapp/qa_portfolio.py",
+ "riskapp/qa_scenario.py",
+ "riskapp/qa_scope.py",
+ "riskapp/qa_store.py",
+ "riskapp/report_qa.py",
+ "riskapp/static/gateway.js",
+ "riskapp/static/qa_display.js",
+ "riskapp/static/report_qa.css",
+ "riskapp/static/report_qa.js",
+ "riskapp/sync_source.py",
+ "riskapp/workbench_catalog.py",
+ "skills/historical_statistics/SKILL.md",
+ "skills/report_qa/SKILL.md",
+ "skills/scenario_analysis/SKILL.md",
+ "tests/test_m28_flow.py",
+ "tests/test_m28_gateway.py",
+ "tests/test_m29_dates.py",
+ "tests/test_m29_source.py",
+ "tests/test_m29_sync.py",
+ "tests/test_m30_catalog.py",
+ "tests/test_qa_analysis.py",
+ "tests/test_qa_api.py",
+ "tests/test_qa_calculation_scope.py",
+ "tests/test_qa_concurrency.py",
+ "tests/test_qa_evidence_reading.py",
+ "tests/test_qa_gateway.py",
+ "tests/test_qa_history.py",
+ "tests/test_qa_limit_context.py",
+ "tests/test_qa_limits.py",
+ "tests/test_qa_metric_cards.py",
+ "tests/test_qa_portfolio.py",
+ "tests/test_qa_position_cards.py",
+ "tests/test_qa_quality.py",
+ "tests/test_qa_ratio.py",
+ "tests/test_qa_scenario.py",
+ "tests/test_qa_store.py",
+ "tests/test_qa_summary.py",
+ "tests/test_report_qa.py",
+ "tools/check_m28_flow.py",
+ "tools/check_m28_stack.py",
+ "tools/check_m28_ui.py",
+ "tools/check_m29_replay.py",
+ "tools/check_m29_ui.py",
+ "tools/check_m30_gateway.py",
+ "tools/check_m30_ui.py",
+ "tools/check_qa_calculations.py",
+ "tools/check_qa_compatibility.py",
+ "tools/check_qa_history.py",
+ "tools/check_qa_release.py",
+ "tools/check_qa_rollback.py",
+ "tools/check_qa_scope.py",
+ "tools/check_report_qa.py",
+ "tools/qa_boundary_samples.py",
+ "tools/qa_browser_steps.py",
+ "tools/qa_calculation_showcase.py",
+ "tools/qa_demo_stack.py",
+ "tools/qa_live_rounds.py",
+ "tools/qa_retest.py",
+ "tools/qa_review_browser.py",
+ "tools/qa_review_history.py",
+ "tools/qa_review_stack.py",
+ "tools/qa_screen_checks.py",
+ "tools/qa_showcase.py"
+]
+M30本轮文件和末次写入时间
+{
+ "README_v14.md": "2026-12-18T15:21:38",
+ "pyproject.toml": "2026-12-18T15:11:42",
+ "riskapp/app.py": "2026-12-18T15:12:25",
+ "riskapp/gateway_admin.py": "2026-12-18T15:11:42",
+ "riskapp/gateway_client.py": "2026-12-18T15:11:42",
+ "riskapp/qa_analysis.py": "2026-12-18T15:11:42",
+ "riskapp/report_qa.py": "2026-12-18T15:11:42",
+ "riskapp/skill_catalog.py": "2026-12-18T15:12:08",
+ "riskapp/static/app.js": "2026-12-18T15:12:02",
+ "riskapp/static/index.html": "2026-12-18T15:12:25",
+ "riskapp/static/style.css": "2026-12-18T15:12:24",
+ "riskapp/workbench_catalog.py": "2026-12-18T15:12:08",
+ "tests/test_m30_catalog.py": "2026-12-18T15:27:35",
+ "tools/check_m11_ui.py": "2026-12-18T15:18:25",
+ "tools/check_m12_ui.py": "2026-12-18T15:18:25",
+ "tools/check_m18_ui.py": "2026-12-18T15:18:25",
+ "tools/check_m28_ui.py": "2026-12-18T15:18:25",
+ "tools/check_m30_gateway.py": "2026-12-18T15:15:16",
+ "tools/check_m30_ui.py": "2026-12-18T15:27:35",
+ "tools/check_management.py": "2026-12-18T15:18:25",
+ "uv.lock": "2026-12-18T15:11:42"
+}
+var/checks/qa_rollback_v5/本轮版本.json 2026-12-18T11:10:43.165336+08:00。以下依次为修改时间、此前SHA256、当前SHA256
+{
+ "riskapp/launcher_stack.py": [
+  "2026-12-18T08:45:45",
+  "dfe402ac8e02018709d6d5c803e3aaa064b4dbfd85e6e0a83991750cefc218c5",
+  "dfe402ac8e02018709d6d5c803e3aaa064b4dbfd85e6e0a83991750cefc218c5"
+ ],
+ "run_stack.py": [
+  "2026-12-16T13:34:29",
+  "ac3fd27868947c646e573462fe98ce85e3f156e984a7c98bf0b318f9bcf585cc",
+  "ac3fd27868947c646e573462fe98ce85e3f156e984a7c98bf0b318f9bcf585cc"
+ ],
+ "riskapp/launcher.py": [
+  "2026-12-16T10:10:23",
+  "72a4390490e3e25439bcfa521945353da6cc6b6c256b177b223a24373e93d7c4",
+  "72a4390490e3e25439bcfa521945353da6cc6b6c256b177b223a24373e93d7c4"
+ ],
+ "riskapp/executor.py": [
+  "2026-12-16T13:31:12",
+  "834859e8e11933f05c0b8101e838cbb41ab836cb43917875365b21107262c72b",
+  "834859e8e11933f05c0b8101e838cbb41ab836cb43917875365b21107262c72b"
+ ],
+ "riskapp/desk_quant.py": [
+  "2026-12-16T10:59:14",
+  "f46072ceeb636d96f1811564e5c29e91417095dbfa4f19c714bf2a399409f073",
+  "f46072ceeb636d96f1811564e5c29e91417095dbfa4f19c714bf2a399409f073"
+ ],
+ "riskapp/gateway.py": [
+  "2026-12-18T08:50:39",
+  "47c0f5e9c5171017026fe27767a84753a5c7b8456f7a595378782a2a2cf5d582",
+  "47c0f5e9c5171017026fe27767a84753a5c7b8456f7a595378782a2a2cf5d582"
+ ],
+ "riskapp/gateway_qa.py": [
+  "2026-12-18T08:50:33",
+  "03d68dcd5b3054bbc54b78f0bf7258c75874bb62b32945fccbb7422686d954d5",
+  "03d68dcd5b3054bbc54b78f0bf7258c75874bb62b32945fccbb7422686d954d5"
+ ],
+ "riskapp/gateway_registry.py": [
+  "2026-12-18T08:45:24",
+  "e9c9f3cb450221b3f6122f7aef7b8e854808a7a6ae1728a09c14b66bc2e809b1",
+  "e9c9f3cb450221b3f6122f7aef7b8e854808a7a6ae1728a09c14b66bc2e809b1"
+ ],
+ "riskapp/portfolio_impact.py": [
+  "2026-12-16T11:23:53",
+  "68617e0d5c0869160f8538eeb11d8391f654b88021dfa5f063d02aa4e8c8bc71",
+  "68617e0d5c0869160f8538eeb11d8391f654b88021dfa5f063d02aa4e8c8bc71"
+ ]
+}
+quant.py上次修改时间 2026-12-18T14:27:44
+diff --git a/riskapp/quant.py b/riskapp/quant.py
+index b771fa1..cc39545 100644
+--- a/riskapp/quant.py
++++ b/riskapp/quant.py
+@@ -281,7 +281,8 @@ def _exchange_days(path, mtime):
+     return tuple(days)
+ 
+ 
+-def available_calendar():
++def study_calendar():
++    """固定研究区间及其预热日，不包含运行期更新。"""
+     from riskapp.coverage import study_dir
+     calendar = study_dir() / "history_calendar.json"
+     if calendar.exists():
+@@ -289,6 +290,12 @@ def available_calendar():
+     return ()
+ 
+ 
++def available_calendar():
++    """工作台仅读取已原子发布的交易日，暂存快照不影响日历。"""
++    from riskapp.live_market import live_dates
++    return study_calendar() + live_dates()
++
++
+ def history_slots(snapshot, by_day):
+     """按固定交易日历取槽。缺失日留空，不得删去后从窗外补一日。"""
+     day = snapshot["as_of"]
+
+此前验收/M29_送审_v1.txt 已包含
+def available_calendar():
+    """工作台仅读取已原子发布的交易日，暂存快照不影响日历。"""
+    from riskapp.live_market import live_dates
+    return study_calendar() + live_dates()
+
+
+def history_slo
+
+3) 启动复核。桌面入口在15:19:31启动，15:19:37就绪。额外针对正式8765只读运行原 DesktopStack.inspect(first=True)，external=True，ports 为四项内置服务，patch.object(ls,"_get",wraps=ls._get)记录真实GET，不改响应。以下为原检查代码和 var/checks/M30_启动检查_v1.json 的实测记录
+
+riskapp/launcher_stack.py
+    def inspect(self, first=False):
+        """就绪须由网页通过网关发现预期工具。运行中另核对每个自有进程的存活。"""
+        failed = []
+        if self.external:
+            web = bool(web_health(self.web_port))
+            self.notify("web", "正常" if web else "异常")
+            if not web:
+                raise LaunchError("原有工作台已停止。退出启动器后可重新双击启动。")
+        else:
+            for name, port in {**self.ports, "gateway": self.gateway_port, "web": self.web_port}.items():
+                self.stage = name
+                try:
+                    ok = self._probe(name, port)
+                except LaunchError:
+                    ok = False
+                self.notify(name, "正常" if ok else "异常")
+                if not ok:
+                    failed.append(name)
+        self.stage = "gateway"
+        status = _get(self.web_port, "/api/gateway/status?builtin=1", timeout=5)
+        if not isinstance(status, dict) or not isinstance(status.get("services"), list):
+            self.notify("gateway", "异常")
+            raise LaunchError("网页无法连接 MCP 网关，请检查服务状态。")
+        rows = {s["name"]: s for s in status["services"]}
+        if set(BUSINESS) <= rows.keys():
+            from riskapp.skill_catalog import TOOL_DETAILS
+            self.expected = {
+                t["name"] for name in BUSINESS if rows[name].get("enabled")
+                for t in rows[name].get("tools", []) if t.get("allowed") and t.get("name") in TOOL_DETAILS
+            }
+        for name in self.ports:
+            item = rows.get(name, {})
+            if name in failed:
+                continue
+            if item.get("status") == "disabled" and item.get("enabled") is False:
+                self.notify(name, "未接入")
+            elif item.get("status") != "online":
+                self.notify(name, "异常")
+                failed.append(name)
+            elif not any(t.get("allowed") and t.get("scope") != "qa" for t in item.get("tools", [])):
+                self.notify(name, "未授权")
+            else:
+                self.notify(name, "正常")
+        if failed:
+            self.stage = failed[0]
+            raise LaunchError("、".join(NAMES[k] for k in dict.fromkeys(failed)) + "暂不可用。")
+        if first:
+            tools = _get(self.web_port, "/api/gateway/tools", timeout=12)
+            if not isinstance(tools, list) or not self.expected.issubset(t["name"] for t in tools):
+                raise LaunchError("工作台尚未发现配置中的业务工具，请检查 MCP 网关。")
+        self.notify("gateway", "正常")
+{
+ "模式": "对运行中8765只读执行 DesktopStack.inspect(first=True)，external=True，记录实际 GET 路径",
+ "状态": {
+  "web": "正常",
+  "market": "正常",
+  "risk": "正常",
+  "case": "正常",
+  "report": "正常",
+  "gateway": "正常"
+ },
+ "路径": [
+  "/api/health",
+  "/api/gateway/status?builtin=1",
+  "/api/gateway/tools"
+ ],
+ "预期工具": [
+  "case__search_cases",
+  "market__get_iv_surface",
+  "report__save_report",
+  "risk__assess_market"
+ ]
+}
+正式Edge仅本机GET转录。末两个数组分别记录无参数长度、scope=all长度、警告数
+{
+ "总数": [
+  "9 项专业技能",
+  "6 项可用工具"
+ ],
+ "分组": [
+  "风险分析（6）",
+  "报告问答（3）",
+  "风险分析（4）",
+  "报告问答（2）"
+ ],
+ "条目": [
+  "skills-comprehensive",
+  "skills-surface",
+  "skills-greeks",
+  "skills-portfolio",
+  "skills-case_review",
+  "skills-report",
+  "skills-report_qa",
+  "skills-historical_statistics",
+  "skills-scenario_analysis",
+  "tools-market__get_iv_surface",
+  "tools-risk__assess_market",
+  "tools-case__search_cases",
+  "tools-report__save_report",
+  "tools-case__history_stats",
+  "tools-risk__scenario_compare"
+ ],
+ "横向溢出": 0,
+ "版本": "0.16.0",
+ "Edge": "159.0.4402.55",
+ "网页异常": [],
+ "skills": [
+  6,
+  9,
+  0
+ ],
+ "gateway/tools": [
+  4,
+  6,
+  0
+ ],
+ "目录截图校验": "d570359b6f1e2d7aa67d2ecbd6f16a300880602a1cc7b487e2e33a164f2e2df5"
+}
+可选建议同名隔离补证。模拟单元覆盖 ext_sample__history_stats。临时真实外部协议服务则覆盖同后缀 search_cases。下为服务端和测试摘录。
+riskapp/gateway.py
+    def snapshot(self, *, builtin=False):
+        services = {}
+        for name in (SERVICE_NAMES if builtin else (*SERVICE_NAMES, *self.external)):
+            if name not in self.services:
+                continue
+            item = self.services[name]
+            scan = self.scans[name]
+            ext = name in self.external
+            services[name] = {
+                "url": item.url, "timeout": item.timeout, "enabled": item.enabled,
+                "status": scan.status, "external": ext, "label": item.label if ext else name.title(),
+                "auth": item.auth if ext else "none", "checked_at": scan.checked_at,
+                "discovered": scan.descriptions(ext), **({"error": scan.error} if scan.error else {}),
+            }
+        public = self.allowed.intersection(BUILTIN_TITLES)
+        if not builtin:
+            public.update(alias for item in self.external.values() for alias in item.allowed)
+        return {"directory_version": 2, "services": services, "checked_at": self.checked_at,
+                "revision": self.revision, "allowlist": sorted(public),
+
+riskapp/gateway.py
+                    result = await directory.refresh(body.get("name"))
+                    if path == "/admin/refresh":
+                        return JSONResponse(result)
+            return JSONResponse(directory.snapshot(builtin=request.query_params.get("builtin") == "1"),
+                                headers={"Cache-Control": "no-store"})
+        except DiscoveryFailed as exc:
+
+tools/check_m28_flow.py
+EXTERNAL = "ext_sample__search_cases"
+
+tools/check_m30_gateway.py
+    assert get("/api/tasks") == []
+    assert [r["id"] for r in get("/api/skills")] == list(NAMES)
+    change = "/api/gateway/config"
+    admin = "/api/gateway/status"
+    update = _request(get(admin))
+    update["services"]["ext_sample"] = {
+        "enabled": True, "timeout": 10, "allowed": [EXTERNAL], "auth": "none",
+        "url": seen["url"], "label": "隔离服务",
+    }
+    http.put(change, json=update).raise_for_status()
+
+    def check(label, missing):
+        allowed = set(BUILTIN_TITLES) - missing
+        before = seen["工具发现次数"]
+        skills = get("/api/skills?scope=all")
+        tools = get("/api/gateway/tools?scope=all")
+        assert not skills["warnings"] and not tools["warnings"]
+        assert seen["工具发现次数"] == before
+        assert len(skills["items"]) == 9
+        assert {r["name"] for r in tools["items"]} == allowed
+        assert {r["name"] for r in get("/api/gateway/tools")} == set(TOOL_DETAILS) - missing
+        for t in tools["items"]:
+            linked = [s for s in skills["items"] if t["name"] in s["tools"]]
+            assert t["skills"] == [s["id"] for s in linked] and linked
+            assert all(s["scope"] == t["scope"] for s in linked)
+        assert "ext_sample" not in json.dumps(tools)
+        assert {t["name"] for s in get(admin)["services"] for t in s["tools"] if t["available"]} == allowed | {EXTERNAL}
+
+tools/check_m30_gateway.py
+        regular, qa = names("/mcp"), names("/qa/mcp")
+        assert regular == (set(TOOL_DETAILS) - missing) | {EXTERNAL}
+        assert qa == set(QA_TOOL_DETAILS) - missing and regular.isdisjoint(qa)
+        log.append({"阶段": label, "技能数": len(skills["items"]), "工具数": len(allowed),
+                    "风险分析通道内置": sorted(regular - {EXTERNAL}), "问答通道": sorted(qa),
+                    "外部工具已授权但未展示": True, "只读加载未重做发现": True})
+
+    check("初始", set())
+    altered = _request(get(admin))
+    altered["services"]["case"]["allowed"].remove(HISTORY)
+    http.put(change, json=altered).raise_for_status()
+    check("撤销历史统计授权", {HISTORY})
+    altered = _request(get(admin))
+    altered["services"]["case"]["allowed"].append(HISTORY)
+    altered["services"]["risk"]["enabled"] = False
+    http.put(change, json=altered).raise_for_status()
+    check("停用风险服务", {name for name in BUILTIN_TITLES if name.startswith("risk__")})
+    altered = _request(get(admin))
+    altered["services"]["risk"]["enabled"] = True
+    http.put(change, json=altered).raise_for_status()
+    assert set(http.post("/api/gateway/refresh").raise_for_status().json()["tools"]) == set(TOOL_DETAILS)
+
+tests/test_m30_catalog.py
+TOOLS = "/api/gateway/tools"
+QA = {"report_qa": [], "historical_statistics": [HISTORY], "scenario_analysis": [SCENARIO]}
+FOREIGN = "ext_sample__history_stats"
+
+
+def snapshot():
+    names = list(BUILTIN_TITLES) + [FOREIGN]
+    services = {}
+    for alias in names:
+        service = alias.split("__", 1)[0]
+        row = services.setdefault(service, {
+            "enabled": True, "status": "online", "timeout": 15, "external": service.startswith("ext_"),
+            "url": "http://127.0.0.1:9999/mcp", "discovered": {},
+        })
+        row["discovered"][alias] = "服务端说明不得进入公开目录"
+    return {"revision": "1" * 64, "checked_at": "2026-12-18T01:02:00Z", "directory_version": 2,
+            "services": services, "allowlist": names.copy(), "tools": names.copy()}
+{
+ "核验": [
+  {
+   "阶段": "初始",
+   "技能数": 9,
+   "工具数": 6,
+   "风险分析通道内置": [
+    "case__search_cases",
+    "market__get_iv_surface",
+    "report__save_report",
+    "risk__assess_market"
+   ],
+   "问答通道": [
+    "case__history_stats",
+    "risk__scenario_compare"
+   ],
+   "外部工具已授权但未展示": true,
+   "只读加载未重做发现": true
+  },
+  {
+   "阶段": "撤销历史统计授权",
+   "技能数": 9,
+   "工具数": 5,
+   "风险分析通道内置": [
+    "case__search_cases",
+    "market__get_iv_surface",
+    "report__save_report",
+    "risk__assess_market"
+   ],
+   "问答通道": [
+    "risk__scenario_compare"
+   ],
+   "外部工具已授权但未展示": true,
+   "只读加载未重做发现": true
+  },
+  {
+   "阶段": "停用风险服务",
+   "技能数": 9,
+   "工具数": 4,
+   "风险分析通道内置": [
+    "case__search_cases",
+    "market__get_iv_surface",
+    "report__save_report"
+   ],
+   "问答通道": [
+    "case__history_stats"
+   ],
+   "外部工具已授权但未展示": true,
+   "只读加载未重做发现": true
+  },
+  {
+   "阶段": "恢复并刷新",
+   "技能数": 9,
+   "工具数": 6,
+   "风险分析通道内置": [
+    "case__search_cases",
+    "market__get_iv_surface",
+    "report__save_report",
+    "risk__assess_market"
+   ],
+   "问答通道": [
+    "case__history_stats",
+    "risk__scenario_compare"
+   ],
+   "外部工具已授权但未展示": true,
+   "只读加载未重做发现": true
+  }
+ ],
+ "新增分析任务": 0,
+ "外部业务调用": 0
+}
+可选建议处理。版本号已由两组共用的 Skill 模型硬性校验，本轮新增空值和不合法版本负例，并对9份实际技能所有必填列表逐元素做非空回归。问答运行期保留既有解析标准，未在目录层额外引入与问答执行不一致的单独规则。首轮全量469通过后只改检查脚本与测试，重跑 python -B -m unittest -v tests.test_m30_catalog tests.test_m22_launcher tests.test_quant tests.test_desk_quant tests.test_qa_gateway tests.test_gateway_admin，var/checks/M30_补证测试_v1.txt 摘录
+test_both_scopes_match_skill_files_and_cross_references (tests.test_m30_catalog.WorkbenchDirectoryTests.test_both_scopes_match_skill_files_and_cross_references) ... ok
+test_filtered_by_permission_connection_discovery_and_current_route (tests.test_m30_catalog.WorkbenchDirectoryTests.test_filtered_by_permission_connection_discovery_and_current_route) ... ok
+test_external_stack_missing_tool_is_not_ready (tests.test_m22_launcher.StackTests.test_external_stack_missing_tool_is_not_ready) ... ok
+test_auth_errors_failed_handler_and_no_fallback (tests.test_qa_gateway.QAGatewayTests.test_auth_errors_failed_handler_and_no_fallback) ... ok---------------------------------------------------
+Ran 62 tests in 39.790s
+
+OK
+
+riskapp/skill_catalog.py
+SKILL_VERSION_PATTERN = r"^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$"
+
+riskapp/skill_catalog.py
+class Skill(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+
+    name: str
+    title: str
+    version: str = Field(pattern=SKILL_VERSION_PATTERN)
+    description: str
+
+tests/test_m30_catalog.py
+        for row in skills["items"]:
+            name = row["id"]
+            self.assertEqual(row["scope"], "qa" if name in QA else "analysis")
+            if name in QA:
+                self.assertEqual(row["tools"], QA[name])
+            self.assertFalse({"body", "keywords", "planning", "interpretation", "reference"} & row.keys())
+            self.assertTrue(row["version"] and row["description"] and row["steps"])
+            for field in ("inputs", "scenarios", "steps", "outputs", "focus", "examples"):
+                self.assertTrue(row[field] and all(text.strip() for text in row[field]), (name, field))
+
+tests/test_m30_catalog.py
+    def test_reload_updates_version_ignores_unknown_folders_and_isolates_a_bad_qa_file(self):
+        shutil.copytree(self.root / "report_qa", self.root / "unregistered")
+        path = self.root / "historical_statistics/SKILL.md"
+        initial = path.read_text(encoding="utf-8-sig")
+        version = next(r["version"] for r in self.directory(SKILLS)["items"] if r["id"] == "historical_statistics")
+        for broken in ("未公开路径与内部字段", initial.replace(HISTORY, SCENARIO), initial.replace(HISTORY, FOREIGN),
+                       initial.replace("version: " + version, 'version: ""'),
+                       initial.replace("version: " + version, "version: 1.invalid.0")):
+            path.write_text(broken, encoding="utf8")
+            data = self.directory(SKILLS)
+            self.assertEqual([r["id"] for r in data["items"]], [*NAMES, "report_qa", "scenario_analysis"])
+            self.assertEqual(len(data["warnings"]), 1)
+            self.assertNotIn(broken, str(data))
+            self.assertNotIn(str(self.root), str(data))
+            tools = self.directory(TOOLS)
+            self.assertEqual(next(t["skills"] for t in tools["items"] if t["name"] == HISTORY), [])
+        path.write_text(initial.replace("version: " + version, "version: 10.3.5"), encoding="utf8")
+        rows = self.directory(SKILLS)["items"]
+        self.assertEqual(len(rows), 9)
+        self.assertEqual(next(r["version"] for r in rows if r["id"] == "historical_statistics"), "10.3.5")
+
+
+第5项。首轮记录生成处 if count 过滤了已渲染的零条目标题，并非前端遗漏。已改为先区分请求失败与有效空组，严格断言组数量、标题、空文案，并把空组写入记录。重新运行 python -B -m tools.check_m30_ui 通过。对比 var/checks/m30-ui-v2、v3 的版本.json，所有静态文件及 workbench_catalog.py SHA256 一致，仅验证脚本变化，v3与当前磁盘再次核对全匹配。附检查脚本全文与新转录，检查问答工具均不可用、分别两侧失败、过时响应不覆盖。正式页面与受控隔离分别取证。
+
+tools/check_m30_ui.py SHA256 21f59d2d5e2bacce809d212777c451ec08fb5c485d094008887de64c0ece5acf
+"""M30 目录前端隔离验证。用 Edge 的页面接口核查 DOM 与布局，不模拟鼠标键盘。"""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import gettempdir
+from unittest.mock import patch
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+STATIC = ROOT / "riskapp/static"
+BASE = "http://127.0.0.1:19999"
+SKILLS = "/api/skills"
+TOOLS = "/api/gateway/tools"
+REFRESH = "/api/gateway/refresh"
+PAIRS = {"historical_statistics": "case__history_stats", "scenario_analysis": "risk__scenario_compare"}
+
+
+def save(path, data):
+    with path.open("x", encoding="utf8") as output:
+        json.dump(data, output, ensure_ascii=False, indent=2)
+
+
+def browser(out, fixtures):
+    from playwright.sync_api import expect, sync_playwright
+
+    requests, errors, held = [], [], []
+    facts = {
+        "范围": "加载项目静态文件。目录为后端读取的公开元数据，网关可用集合、异常与网络时序为夹具。",
+        "方式": "通过 DOM 属性和应用函数直接检查，不模拟输入，不访问正式服务，不调用金融工具或模型。",
+        "错误": errors,
+    }
+    endpoints = {
+        SKILLS: fixtures["skills"], TOOLS: fixtures["tools"],
+        "/api/desk/catalog": {
+            "portfolios": [{"id": "P02", "name": "虚值认沽空头集中", "quantities": [-600],
+                            "legs": [{"days": 60, "side": "P", "ratio": 0.92}]}],
+            "scenarios": [{"id": "S01", "name": "常态"}, {"id": "S02", "name": "左翼异常抬升", "strengths": ["medium", "strong"]}],
+        },
+        "/api/models": [], "/api/model-admin/overview": {"managed": False, "accounts": []},
+        "/api/samples": [{"as_of": "2026-11-30", "source": "real", "data_id": "fixture"}],
+        "/api/tasks": [],
+    }
+    reject = pause = None
+
+    def route_request(route):
+        r = route.request
+        if not r.url.startswith(BASE + "/"):
+            errors.append("阻止非隔离请求")
+            return route.abort()
+        url = urlsplit(r.url)
+        path = url.path
+        if path == "/":
+            return route.fulfill(path=STATIC / "index.html")
+        if path.startswith("/static/"):
+            return route.fulfill(path=STATIC / Path(path).name)
+        requests.append(r.method + " " + path + ("?" + url.query if url.query else ""))
+        if path in {SKILLS, TOOLS} and url.query != "scope=all":
+            errors.append("目录请求作用域异常 " + path)
+        if path == reject:
+            return route.fulfill(status=503, json={"detail": "隔离测试故障"})
+        if path == pause:
+            held.append(route)
+            return None
+        if path == REFRESH and r.method == "POST":
+            return route.fulfill(json={"services": {}, "tools": []})
+        if path in endpoints and r.method == "GET":
+            return route.fulfill(json=endpoints[path])
+        errors.append("意外接口 " + path)
+        return route.abort()
+
+    with sync_playwright() as pw:
+        edge = pw.chromium.launch(channel="msedge", headless=True)
+        facts["Edge"] = edge.version
+        page = edge.new_page(viewport={"width": 1366, "height": 900}, service_workers="block", reduced_motion="reduce")
+        page.set_default_timeout(10000)
+        page.route("**/*", route_request)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        loc = page.locator
+        page.goto(BASE)
+        page.evaluate("document.getElementById('directory').open=true")
+        expect(loc("#skill-list details")).to_have_count(9)
+        expect(loc("#tools details")).to_have_count(6)
+        expect(loc("#start-task")).to_be_enabled()
+
+        def read_counts(name, counts=(6, 3, 4, 2)):
+            actual = []
+            labels = []
+            empty = []
+            for listing in ("#skill-list", "#tools"):
+                for scope, label in (("analysis", "风险分析"), ("qa", "报告问答")):
+                    group = loc(f'{listing} .directory-group[data-scope="{scope}"]')
+                    failed = reject == (SKILLS if listing == "#skill-list" else TOOLS)
+                    assert group.count() == (0 if failed else 1), (name, listing, scope)
+                    count = group.locator("details").count()
+                    actual.append(count)
+                    if failed:
+                        continue
+                    heading = group.locator("h3").inner_text()
+                    assert heading == f"{label}（{count}）", heading
+                    labels.append(heading)
+                    if not count:
+                        hint = group.locator(".empty").inner_text()
+                        assert hint == ("暂无技能" if listing == "#skill-list" else "暂无可用工具")
+                        empty.append([listing, heading, hint])
+            assert tuple(actual) == counts, (name, actual, counts)
+            totals = [loc(k).inner_text() for k in ("#skill-message", "#gateway-message")]
+            for total, text, unit in zip((sum(counts[:2]), sum(counts[2:])), totals, ("项专业技能", "项可用工具")):
+                if total:
+                    assert f"{total} {unit}" in text, text
+            assert not errors, errors
+            facts[name] = {"总计": totals, "分组": labels,
+                           "目录请求": [r for r in requests if r.split()[-1].split("?")[0] in {SKILLS, TOOLS, REFRESH}]}
+            if empty:
+                facts[name]["空分组提示"] = empty
+            requests.clear()
+
+        def update(column="skills", manual=True):
+            page.evaluate("([type, manual]) => loadDirectory(type, manual)", [column, manual])
+            assert all(requests.count(f"GET {p}?scope=all") == 1 for p in (SKILLS, TOOLS)), requests
+            assert requests.count("POST " + REFRESH) == int(manual and column == "tools"), requests
+
+        def jump(kind, item):
+            result = page.evaluate("([kind, id]) => openDirectoryItem(kind, id)", [kind, item])
+            target = loc(f"#{kind}-{item}")
+            assert result and target.evaluate("e => e.open"), (item, result)
+            expect(target.locator("summary")).to_be_focused()
+
+        def layout(name):
+            overflow = {}
+            for width in (1366, 768, 390, 320):
+                page.set_viewport_size({"width": width, "height": 900})
+                delta = page.evaluate("""() => Math.max(
+                    ...Array.from(document.querySelectorAll('#directory, .directory, .directory-group, .directory summary, .directory .details'),
+                        e => e.scrollWidth - e.clientWidth), document.documentElement.scrollWidth - innerWidth
+                )""")
+                overflow[width] = delta
+                assert delta <= 1, (name, width, delta)
+                if width in (1366, 390):
+                    page.screenshot(path=str(out / f"{name}_{width}.png"), full_page=True)
+            page.set_viewport_size({"width": 1366, "height": 900})
+            facts[name + "横向溢出像素"] = overflow
+
+        assert not any(r.startswith("POST ") for r in requests)
+        read_counts("初次加载")
+        for item in fixtures["skills"]["items"]:
+            code = loc(f"#skills-{item['id']} summary code").inner_text()
+            assert item["id"] in code and item["version"] in code
+            for tool in item["tools"]:
+                expect(loc(f'#skills-{item["id"]} .references button[title="{tool}"]')).to_be_enabled()
+                expect(loc(f'#tools-{tool} .references button[title="{item["id"]}"]')).to_be_enabled()
+        facts["初次加载"]["双向关联核对数"] = sum(len(item["tools"]) for item in fixtures["skills"]["items"])
+        layout("目录")
+        report = loc("#skills-report_qa")
+        report.evaluate("e => e.open=true")
+        assert "关联 MCP 工具" not in report.inner_text()
+        expect(report.locator(".references button")).to_have_count(0)
+        facts["报告问答"] = "无直接工具，不显示关联工具栏"
+        report.evaluate("e => e.open=false")
+        for skill, tool in PAIRS.items():
+            forward = loc(f'#skills-{skill} .references button[title="{tool}"]')
+            backward = loc(f'#tools-{tool} .references button[title="{skill}"]')
+            expect(forward).to_be_enabled()
+            expect(backward).to_be_enabled()
+            jump("tools", tool)
+            jump("skills", skill)
+            facts[skill] = {"双向展开并定位": True, "关联工具": forward.inner_text(), "关联技能": backward.inner_text()}
+        layout("详情")
+        update()
+        read_counts("刷新技能后")
+        for skill, tool in PAIRS.items():
+            assert loc(f"#skills-{skill}[open], #tools-{tool}[open]").count() == 2
+        facts["刷新技能后"]["保留已展开项目"] = 4
+        endpoints[TOOLS] = fixtures["revoked"]
+        update("tools")
+        read_counts("历史统计工具撤权", (6, 3, 4, 1))
+        lost = loc('#skills-historical_statistics .references button[title="case__history_stats"]')
+        expect(lost).to_be_disabled()
+        expect(lost).to_contain_text("暂不可用")
+        assert not page.evaluate("openDirectoryItem('tools','case__history_stats')")
+        endpoints[TOOLS] = fixtures["analysis"]
+        update("tools", manual=False)
+        read_counts("问答工具均不可用", (6, 3, 4, 0))
+        expect(loc('#tools [data-scope="qa"]')).to_contain_text("暂无可用工具")
+        expect(loc('#skill-list [data-scope="qa"] .references button:enabled')).to_have_count(0)
+        endpoints[TOOLS] = fixtures["tools"]
+        update("tools", manual=False)
+        read_counts("恢复授权后")
+        expect(lost).to_be_enabled()
+        jump("tools", "case__history_stats")
+        endpoints[SKILLS], endpoints[TOOLS] = fixtures["missing_skills"], fixtures["missing_tools"]
+        update()
+        read_counts("单项问答规则缺失", (6, 2, 4, 2))
+        assert fixtures["missing_skills"]["warnings"]
+        expect(loc("#skill-message")).to_contain_text(fixtures["missing_skills"]["warnings"][0])
+        expect(loc('#tools-risk__scenario_compare .references button:enabled')).to_have_count(0)
+        endpoints[SKILLS], endpoints[TOOLS] = fixtures["skills"], fixtures["tools"]
+        for reject, counts, message in ((TOOLS, (6, 3, 0, 0), "#gateway-message"),
+                                        (SKILLS, (0, 0, 4, 2), "#skill-message")):
+            update()
+            read_counts(reject + "故障", counts)
+            expect(loc(message)).to_contain_text("暂不可用")
+        reject = None
+        update()
+        read_counts("故障恢复")
+        # 先悬置一份旧目录响应，再刷新并回送旧的缺项数据，确认不会覆盖新状态。
+        pause = SKILLS
+        page.evaluate("() => { window.pendingCatalog = loadDirectory('skills', true); }")
+        with_limit = 0
+        while not held and with_limit < 100:
+            page.wait_for_timeout(20)
+            with_limit += 1
+        assert len(held) == 1, requests
+        pause = None
+        page.evaluate("() => loadDirectory('skills', true)")
+        held.pop().fulfill(json={"items": [], "warnings": ["过期目录"]})
+        page.evaluate("window.pendingCatalog")
+        read_counts("过期应答不覆盖")
+        expect(loc("#skill-message")).not_to_contain_text("过期目录")
+        edge.close()
+    save(out / "界面.json", facts)
+    print("M30 隔离 Edge 目录验证通过", out)
+
+
+def main():
+    sys.path.insert(0, str(ROOT))
+    from riskapp import report_qa
+    from riskapp.gateway_client import BUILTIN_TITLES
+    from riskapp.gateway_qa import QA_TOOL_DETAILS
+    from riskapp.workbench_catalog import public_skills, public_tools
+
+    aliases = set(BUILTIN_TITLES)
+    fixtures = {"skills": public_skills(), "tools": public_tools(aliases),
+                "analysis": public_tools(aliases - set(QA_TOOL_DETAILS)),
+                "revoked": public_tools(aliases - {"case__history_stats"})}
+    read_skill = report_qa._skill
+
+    def missing(name):
+        if name == "scenario_analysis":
+            raise FileNotFoundError("模拟丢失")
+        return read_skill(name)
+
+    with patch.object(report_qa, "_skill", side_effect=missing):
+        fixtures.update(missing_skills=public_skills(), missing_tools=public_tools(aliases))
+    out = next(p for n in range(1, 1000) if not (p := ROOT / f"var/checks/m30-ui-v{n}").exists())
+    out.mkdir(parents=True)
+    print(out, flush=True)
+    save(out / "版本.json", {
+        f.relative_to(ROOT).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest()
+        for f in [Path(__file__).resolve(), ROOT / "riskapp/workbench_catalog.py", *STATIC.glob("*.*")] if f.is_file()
+    })
+    qa = os.environ.get("QA_PYTHON") or Path(gettempdir()) / "option-risk-qa/Scripts/python.exe"
+    subprocess.run([str(qa), "-B", "-X", "utf8", str(Path(__file__).resolve()), "--browser", str(out)],
+                   input=json.dumps(fixtures).encode("utf8"), check=True)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--browser"]:
+        browser(Path(sys.argv[2]), json.load(sys.stdin))
+    else:
+        main()
+
+var/checks/m30-ui-v3/界面.json
+{
+ "范围": "加载项目静态文件。目录为后端读取的公开元数据，网关可用集合、异常与网络时序为夹具。",
+ "方式": "通过 DOM 属性和应用函数直接检查，不模拟输入，不访问正式服务，不调用金融工具或模型。",
+ "错误": [],
+ "Edge": "159.0.4402.55",
+ "初次加载": {
+  "总计": [
+   "9 项专业技能",
+   "6 项可用工具"
+  ],
+  "分组": [
+   "风险分析（6）",
+   "报告问答（3）",
+   "风险分析（4）",
+   "报告问答（2）"
+  ],
+  "目录请求": [
+   "GET /api/skills?scope=all",
+   "GET /api/gateway/tools?scope=all"
+  ],
+  "双向关联核对数": 18
+ },
+ "目录横向溢出像素": {
+  "1366": 0,
+  "768": 0,
+  "390": 0,
+  "320": 0
+ },
+ "报告问答": "无直接工具，不显示关联工具栏",
+ "historical_statistics": {
+  "双向展开并定位": true,
+  "关联工具": "历史统计分析",
+  "关联技能": "历史统计分析"
+ },
+ "scenario_analysis": {
+  "双向展开并定位": true,
+  "关联工具": "情景对比与试算",
+  "关联技能": "情景推演"
+ },
+ "详情横向溢出像素": {
+  "1366": 0,
+  "768": 0,
+  "390": 0,
+  "320": 0
+ },
+ "刷新技能后": {
+  "总计": [
+   "9 项专业技能",
+   "6 项可用工具"
+  ],
+  "分组": [
+   "风险分析（6）",
+   "报告问答（3）",
+   "风险分析（4）",
+   "报告问答（2）"
+  ],
+  "目录请求": [
+   "GET /api/skills?scope=all",
+   "GET /api/gateway/tools?scope=all"
+  ],
+  "保留已展开项目": 4
+ },
+ "历史统计工具撤权": {
+  "总计": [
+   "9 项专业技能",
+   "5 项可用工具"
+  ],
+  "分组": [
+   "风险分析（6）",
+   "报告问答（3）",
+   "风险分析（4）",
+   "报告问答（1）"
+  ],
+  "目录请求": [
+   "GET /api/skills?scope=all",
+   "POST /api/gateway/refresh",
+   "GET /api/gateway/tools?scope=all"
+  ]
+ },
+ "问答工具均不可用": {
+  "总计": [
+   "9 项专业技能",
+   "4 项可用工具"
+  ],
+  "分组": [
+   "风险分析（6）",
+   "报告问答（3）",
+   "风险分析（4）",
+   "报告问答（0）"
+  ],
+  "目录请求": [
+   "GET /api/skills?scope=all",
+   "GET /api/gateway/tools?scope=all"
+  ],
+  "空分组提示": [
+   [
+    "#tools",
+    "报告问答（0）",
+    "暂无可用工具"
+   ]
+  ]
+ },
+ "恢复授权后": {
+  "总计": [
+   "9 项专业技能",
+   "6 项可用工具"
+  ],
+  "分组": [
+   "风险分析（6）",
+   "报告问答（3）",
+   "风险分析（4）",
+   "报告问答（2）"
+  ],
+  "目录请求": [
+   "GET /api/skills?scope=all",
+   "GET /api/gateway/tools?scope=all"
+  ]
+ },
+ "单项问答规则缺失": {
+  "总计": [
+   "8 项专业技能 · 问答技能 scenario_analysis 暂不可用，请核对后刷新。",
+   "6 项可用工具 · 部分技能关联暂不可用。"
+  ],
+  "分组": [
+   "风险分析（6）",
+   "报告问答（2）",
+   "风险分析（4）",
+   "报告问答（2）"
+  ],
+  "目录请求": [
+   "GET /api/skills?scope=all",
+   "GET /api/gateway/tools?scope=all"
+  ]
+ },
+ "/api/gateway/tools故障": {
+  "总计": [
+   "9 项专业技能",
+   "目录暂不可用 · 隔离测试故障"
+  ],
+  "分组": [
+   "风险分析（6）",
+   "报告问答（3）"
+  ],
+  "目录请求": [
+   "GET /api/skills?scope=all",
+   "GET /api/gateway/tools?scope=all"
+  ]
+ },
+ "/api/skills故障": {
+  "总计": [
+   "目录暂不可用 · 隔离测试故障",
+   "6 项可用工具"
+  ],
+  "分组": [
+   "风险分析（4）",
+   "报告问答（2）"
+  ],
+  "目录请求": [
+   "GET /api/skills?scope=all",
+   "GET /api/gateway/tools?scope=all"
+  ]
+ },
+ "故障恢复": {
+  "总计": [
+   "9 项专业技能",
+   "6 项可用工具"
+  ],
+  "分组": [
+   "风险分析（6）",
+   "报告问答（3）",
+   "风险分析（4）",
+   "报告问答（2）"
+  ],
+  "目录请求": [
+   "GET /api/skills?scope=all",
+   "GET /api/gateway/tools?scope=all"
+  ]
+ },
+ "过期应答不覆盖": {
+  "总计": [
+   "9 项专业技能",
+   "6 项可用工具"
+  ],
+  "分组": [
+   "风险分析（6）",
+   "报告问答（3）",
+   "风险分析（4）",
+   "报告问答（2）"
+  ],
+  "目录请求": [
+   "GET /api/skills?scope=all",
+   "GET /api/gateway/tools?scope=all",
+   "GET /api/skills?scope=all",
+   "GET /api/gateway/tools?scope=all"
+  ]
+ }
+}

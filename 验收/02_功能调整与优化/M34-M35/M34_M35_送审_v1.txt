@@ -1,0 +1,205 @@
+50ETF 期权工作台 0.18.0 M34、M35 独立验收。只读下列脱敏材料，不访问文件或网络。请对 M34 和 M35 分别引用证据并明确给出“通过／须整改／待补证”，列明任何阻断项和复测方法，可选改进另列。请审查实际边界与漏触发、重复请求、前端竞态，勿将未要求的功能作为阻断。700 字以内。本轮在切换正式 8765 之前进行，正式启动核验在通过后另做。
+
+E0 需求与边界
+北京时间 2026-12-22。原线上服务的本地行情仅到 17 日，状态 idle、启用、采集数 0，上游已有 18、21 日。旧实现仅在首次成功读取交易日且有指定响应头时 POST。已复现目录断线后恢复、状态查询跳过等漏发路径。原始请求日志不足以唯一定位过去那一次漏发。此次目标是：
+M34 首屏三张卡片直接显示默认文字，单处进度提示，依赖数据的操作等就绪，保持卡片高度。
+M35 页面打开及刷新时同步独立于日期目录，重试、连接恢复、服务重启和跨日切回前台核对，自动检查按北京时间上一个交易日，不含当日。缺日按序补齐，错误可见、重试受冷却约束，多标签去重。新日期默认跟随，保护用户交互、编辑、历史、模拟和报告，不自动发分析或调用模型。必要脱敏日志。无常驻调度、无金融计算调整。只读 GET 无采集或写入，后台服务本身不直接触发，服务端判定需检查后才允许网页按原本机受限接口发起行情 POST。不重放问答、任务等其他写操作。
+
+E1 本批证据均在 var/checks 下。使用 .venv/Scripts/python.exe -B -X utf8，独立测试工具直接调用页面函数和 DOM、读取界面状态，无模拟键鼠。浏览器验证文字、状态、高度、宽度是可读取证据，未作人工投影或视觉验收。
+本批 13 份源码、静态资源和验证脚本、包版本文件摘要 e07edc6151b660fa1ec7c7d996346b084833d8e1174bf82fd1d76b8b64c2b1ba，详见 M34_M35_自测快照_v1.json。全量前后生产代码及单元测试逐文件摘要一致，期间单独增补隔离浏览器脚本的重新加载场景，该脚本已单独复跑。比对界面与联调证据中的文件哈希，与当前版本均相符。
+-m unittest discover -s tests -v ，M34_M35_单元测试_v1.txt 末尾
+Ran 500 tests in 358.832s
+
+OK
+
+M34_M35_专项_v1.json 的 ruff check 本批 Python、node --check 网页脚本、uv lock --offline --check 均通过。-m unittest tests.test_m29_sync tests.test_m35_sync tests.test_m29_source tests.test_m29_dates 末行 -
+Ran 36 tests in 5.362s
+
+OK。新增 tests/test_m35_sync.py 的独立内存 HTTP 测试涵盖同一时刻并发检查及迟到标签不重采、日期目录、冷却、跨午夜、周末、早期缺口、断线整批不发布、清单回滚与重启、日志不含外来头值及异常正文。具体新测试结果：
+test_date_gap_cooldown_and_retry 通过
+test_empty_weekend_is_checked_once 通过
+test_local_log_uses_safe_triggers_dates_and_error_category 通过
+test_network_failure_does_not_leak_or_publish_half_a_batch 通过
+test_open_recover_and_late_tab_share_one_check 通过
+test_restart_and_restored_manifest_do_not_inherit_stale_success 通过
+test_weekend_target_and_midnight_during_check 通过
+E2 实现要点及代码摘录
+index.html 直接输出下列三项及说明，静态 main-controls、历史按钮和提交按钮初始 disabled，desk-state 初始空，交易日旁唯一 status “正在加载交易日…”。正常日期加载后 simulation.js 使用同样的文案，启用历史按钮与就绪操作。目录异常明确提示重新加载，仍可选择独立模拟。同步独立于分析结果，既有报告不清空。
+app.js 先 marketSync.check("open"); 再 desk.init(); 不相互 await。去掉依赖 X-Market-Sync 头和旧 started。首次、恢复、可见、历史缓存返回、重试共享下列流程，恢复连接事件先 desk.recover() 再 marketSync.check("recover")，重新加载按钮使用无参数回调调用 load() 和 check("retry")。不再透传点击事件对象。last 为服务端快照。服务端 POST 保持原 Host/Origin/X-Workbench-Action 校验及空请求体约束；X-Sync-Trigger 仅接受四个固定值用于日志，其他值记作 open。断线只查已提交的任务、问答等，行情只在查明需要时允许启动。
+  async function reconcile() {
+    if (catalog === "loading") return;
+    if (catalog === "error") return display({state:"unavailable"});
+    if (!last) return display({state:"checking"});
+    if (!running.has(last.state) && last.latest && last.latest > (dates.at(-1) || "")) {
+      display({state:"publishing"});
+      await loadSamples(last.latest);
+    }
+    display(last);
+  }
+
+  async function check(trigger) {
+    if (reading) {
+      if (trigger !== "catalog") pending = trigger;
+      return;
+    }
+    reading = true;
+    clearTimeout(poll);
+    try {
+      if (trigger !== "catalog") {
+        if (linkState.offline) throw new Error();
+        if (!last && catalog === "ready") display({state:"checking"});
+        // 重连及回执丢失时先读状态。只有服务端确认有缺口或尚未检查才提交。
+        last = await api(url, {cache:"no-store", signal:AbortSignal.timeout(15000)});
+        if (last.state !== "disabled" && !running.has(last.state) && !last.retry_after &&
+            (last.needs_check ?? last.state === "idle")) {
+          display({state:"checking"});
+          last = await api(url, {
+            method:"POST", cache:"no-store", signal:AbortSignal.timeout(15000), body:"{}",
+            headers:{"Content-Type":"application/json", "X-Workbench-Action":"sync",
+                     "X-Sync-Trigger": trigger === "poll" ? "recover" : trigger}
+          });
+        }
+      }
+      await reconcile();
+    } catch {
+      last = {state:"failed", reason:linkState.offline ? "工作台连接中断" : "行情状态核对失败"};
+      display(last);
+    } finally {
+      reading = false;
+      if (pending) {
+        const next = pending;
+        pending = null;
+        check(next);
+      } else if (running.has(last?.state)) {
+        poll = setTimeout(() => check("poll"), 1500);
+      }
+    }
+  }
+
+
+后端 market_sync.py 摘录。发布沿用原有进程锁、工作任务结束后再发布、写入前验证及原子替换，行情未齐时只发布连续可验证的部分，其他异常整批不发布。开始检查时固定 through，成功后独立记录 checked_through。冷却为30秒。
+    def status(self):
+        state = self.state if sync_enabled() else "disabled"
+        latest = live_market.live_end()
+        through = closed_through().isoformat()
+        retry = max(0, math.ceil(self.retry_at - time.monotonic()))
+        # 北京昨天是检查上限。周末、休市日等由交易日历确定实际目标，GET 不取外部行情。
+        current = (state in ("current", "updated") and self.checked_through == through
+                   and self.target == latest)
+        ready = state != "disabled" and not retry and (self.task is None or self.task.done())
+        return {"state": state, "latest": latest, "completed": self.completed,
+                "total": self.total, "added": self.added, "message": _MESSAGES[state],
+                "through": through, "checked_through": self.checked_through, "target": self.target,
+                "needs_check": ready and not current,
+                "blocked_day": self.blocked_day if state in ("pending", "failed") else None,
+                "reason": self.reason, "retry_after": retry}
+
+    def start(self, app, trigger="open"):
+        # 登记与创建任务之间没有 await，同一服务的所有标签页共享进行中的任务。
+        snapshot = self.status()
+        if not snapshot["needs_check"]:
+            return snapshot
+        self.completed = self.total = self.added = 0
+        self.phase, self.reason = "行情清单", ""
+        self.target = self.blocked_day = None
+        self.state = "checking"
+        self.task = asyncio.create_task(self._run(app, snapshot["through"],
+                                                  trigger if trigger in _TRIGGERS else "open"))
+        return self.status()
+
+    async def _run(self, app, through, trigger):
+        self._record(trigger, through)
+        error_type = "-"
+        try:
+            with _writer():
+                self.state = await self._update(app, date.fromisoformat(through))
+        except sync_source.PendingData:
+            self.state = "pending"
+        except Exception as error:  # noqa: BLE001  第三方库故障不得中断本地工作台
+            # 供应商异常可能包含完整请求。仅记录错误类别，页面保留本地可用日期。
+            error_type = type(error).__name__
+            _LOG.warning("行情同步未完成，阶段 %s，错误类型 %s", self.phase, error_type)
+            self.state = "failed"
+        if self.state in ("pending", "failed"):
+            self.retry_at = time.monotonic() + _COOLDOWN
+            if self.state == "failed":
+                self.reason = self.phase + "处理失败"
+            elif not self.reason:
+                self.reason = self.phase + "未齐"
+        else:
+            self.checked_through = through
+        self._record(trigger, through, error_type)
+
+    async def _update(self, app, end):
+        original = live_market.published(strict=True)
+        latest = original[-1]["as_of"] if original else LAST
+        start = date.fromisoformat(latest) + timedelta(days=1)
+        if start > end:
+            self.target = latest
+            return "current"
+        self.phase = "交易日历"
+        days = await asyncio.to_thread(sync_source.trading_days, start.isoformat(), end.isoformat())
+        if not days:
+            self.target = latest
+            return "current"
+        if list(days) != sorted(set(days)) or days[0] < start.isoformat() or days[-1] > end.isoformat():
+            raise ValueError("交易日范围异常")
+        self.target = days[-1]
+        self.state = "syncing"
+        self.total = len(days)
+        self.phase = "收盘价"
+        try:
+            prices = await asyncio.to_thread(sync_source.close_prices, days[0], days[-1])
+        except sync_source.PendingData:
+            self.blocked_day = days[0]
+            raise
+        extra = []
+        for day in days:
+            self.blocked_day = day
+            if day not in prices:
+                self.reason = "收盘价未齐"
+                break
+            self.phase = "期权行情"
+            try:
+                doc = await asyncio.to_thread(sync_source.market_document, day, prices[day])
+            except sync_source.PendingData:
+                self.reason = "期权行情未齐"
+                break
+            self.phase = "快照校验"
+            row = await asyncio.to_thread(live_market.stage, day, prices[day], doc)
+            extra.append(row)
+            self.completed = len(extra)
+            self.blocked_day = None
+        # 单个交易日未发布完整时，只发布此前连续可核验的部分。网络或校验失败不换清单。
+        if extra:
+            self.state = "publishing"
+            self.phase = "行情发布"
+            while True:
+                async with app.state.configuration_lock:
+                    if not any(not job.done() for job in app.state.workers):
+                        live_market.commit(original, extra)
+                        self.added = len(extra)
+                        break
+                await asyncio.sleep(.25)
+        return "updated" if self.added == self.total else "pending"
+
+E3 浏览器对照。tools/check_m35_ui.py 在独立 Edge 浏览器拦截所有网络，使用实际静态文件和合成响应，故意不提供原日期请求头，其他所有写入视为失败。以下为 M34_M35_界面_v2.json 摘录，共 13 场景。首屏悬置日期响应直到已收到 POST，检查日期和运行按钮 disabled，三张卡片在 1366 宽度更新前后文字/提示及高度逐项相同。正常轮询能看到 1/2。已受理回执丢失后的恢复只查状态。重新加载目录场景两接口首次均 503，直接调用注册的回调，保留 GET 核对；上游缺日场景测试冷却和调用真实重试回调。所有请求的 GET/POST 序列只指 /api/market-sync。手选、模拟、历史三个场景程序校验草稿市场、选中日期、报告原文均不变，同步后选项均有 18/21，案例截止日最大值为 21。M32连接恢复和M33任务记录独立前端脚本也通过，证据 m32-ui-v5/界面.json 及 m33-ui-v8/界面.json。
+
+[{'label': '待分析', 'hint': '运行后查看五项风险指标', 'height': 107}, {'label': '未导入持仓', 'hint': '可选择模拟组合', 'height': 107}, {'label': '可浏览', 'hint': '查看真实历史预警', 'height': 107}]。首次进度与右侧提示 ['正在检查最新行情…', '']。错误[]
+首屏慢目录 ['GET', 'POST'] 来源 ['open'] 日期 21 状态 已同步至 2026-12-21
+正常轮询 ['GET', 'POST', 'GET', 'GET'] 来源 ['open'] 日期 21 状态 已同步至 2026-12-21
+日期目录断线 ['GET', 'POST', 'GET'] 来源 ['open'] 日期 21 状态 已同步至 2026-12-21
+同步查询断线 ['GET', 'GET', 'POST'] 来源 ['recover'] 日期 21 状态 已同步至 2026-12-21
+回执丢失 ['GET', 'POST', 'GET'] 来源 ['open'] 日期 21 状态 已同步至 2026-12-21
+手选日期 ['GET', 'POST'] 来源 ['open'] 日期 16 状态 已同步至 2026-12-21
+模拟市场 ['GET', 'POST'] 来源 ['open'] 日期 17 状态 已同步至 2026-12-21
+历史回放 ['GET', 'POST'] 来源 ['open'] 日期 17 状态 已同步至 2026-12-21
+跨日返回 ['GET', 'GET', 'POST'] 来源 ['visible'] 日期 21 状态 已同步至 2026-12-21
+服务重启 ['GET', 'GET', 'POST'] 来源 ['recover'] 日期 21 状态 已同步至 2026-12-21
+上游缺日 ['GET', 'POST', 'GET', 'POST'] 来源 ['open', 'retry'] 日期 21 状态 已同步至 2026-12-21
+离线演示 ['GET'] 来源 [] 日期 17 状态 本地 2026-12-17 · 同步已关闭
+重新加载目录 ['GET', 'GET', 'POST'] 来源 ['retry'] 日期 21 状态 已同步至 2026-12-21
+12-18 期权行情未齐 · 本地 2026-12-17 横向溢出像素 {'1366': 0, '768': 0, '390': 0, '320': 0}
+E4 真实行情联调。执行 var/checks/M34_M35_行情联调_v1.py，在临时清单中以原17日为止的13个增量交易日起步，真实 Edge 两页打开同一独立环回端口的真实 Uvicorn 0.18.0，静态资源、状态、日期、行情采集和发布均使用生产代码。仅无关模型和网关目录是合成响应，仅允许行情 POST，不触发分析。以下为 M34_M35_行情联调_v1.json 关键实测。HTTP 层刷新后未新增 POST，正式行情清单未变化。
+{"初始": {"state": "idle", "latest": "2026-12-17", "completed": 0, "total": 0, "added": 0, "message": "", "through": "2026-12-21", "checked_through": null, "target": null, "needs_check": true, "blocked_day": null, "reason": "", "retry_after": 0}, "版本": "0.18.0", "终态": {"state": "updated", "latest": "2026-12-21", "completed": 2, "total": 2, "added": 2, "message": "市场数据已更新。", "through": "2026-12-21", "checked_through": "2026-12-21", "target": "2026-12-21", "needs_check": false, "blocked_day": null, "reason": "", "retry_after": 0}, "页面": [{"day": "21", "latest": "已同步至 2026-12-21", "cards": ["待分析", "未导入持仓", "可浏览"]}, {"day": "21", "latest": "已同步至 2026-12-21", "cards": ["待分析", "未导入持仓", "可浏览"]}], "写入请求": [["POST", "/api/market-sync"]], "刷新额外写入": 0, "错误": [], "任务数": 0, "合约数": {"2026-12-18": 176, "2026-12-21": 176}, "日志": ["2026-12-22 08:58:48  trigger=open through=2026-12-21 state=checking target=- latest=2026-12-17 added=0 days=- blocked=- phase=行情清单 reason=- error=-", "2026-12-22 08:58:56  trigger=open through=2026-12-21 state=updated target=2026-12-21 latest=2026-12-21 added=2 days=2026-12-18,2026-12-21 blocked=- phase=行情发布 reason=- error=-"], "原清单不变": true}
+请分别给出 M34 和 M35 的裁决和理由，并区分必须整改与可选项。

@@ -1,0 +1,36 @@
+{
+  "case": "A",
+  "date": "2024-11-01",
+  "portfolio": "P01",
+  "model": "gemini-4-neon",
+  "reasoning_effort": "medium",
+  "version": "1.2.0",
+  "report_sha256": "b02b6b87d508efeb17a0fd8c86361da20881a9e75b43f2bfb1d74938244d0282",
+  "questions_sha256": "f5a8339089c6d2b114b20a76fc5eeef8a9a1caed7eac804627556594801c7b8e",
+  "started": "2026-12-17T07:26:03.380124+00:00",
+  "rows": [
+    {
+      "id": "A5",
+      "question": "这次市场风险对我的持仓有什么实际影响？哪部分持仓最值得关注？",
+      "quote": "",
+      "calls": 1,
+      "error_type": "ModelAccessError",
+      "provider_status": null,
+      "http": 200,
+      "answer": "",
+      "status": "failed",
+      "detail": "原模型暂时无法回答，请稍后重试。未改用其他模型。",
+      "elapsed_ms": 49672,
+      "usage": null
+    }
+  ],
+  "retry_of": "问答实测_20241101_v1.json",
+  "checks": {
+    "history_read_only": true,
+    "original_qa_unchanged": true,
+    "original_task_unchanged": true,
+    "files_equal": true,
+    "answers_equal": true
+  },
+  "finished": "2026-12-17T07:26:53.234548+00:00"
+}

@@ -1,0 +1,294 @@
+请针对0.14.0 M28第二轮独立验收。仅需对第5项补证A、B和总体做最终裁决，明确“通过／须整改／待补证”，逐条引用实测，并将可选建议单列。前轮已通过其余6项，业务代码完全未改。请只看所附正文，简明回复。本项目按最终授权已取消任何网页试调用和配套API，只允许隔离的后台协议用例验证路由。
+第5项要求在统一管理窗口中新增、编辑、移除已独立运行的本机 Streamable HTTP 服务，支持免认证或独立 Bearer 凭据，确认保存、显示名称与工具说明、授权，移除清除注册路由授权和专用凭据，保留进程和历史。
+初审回执关键裁决
+### 总体裁决
+
+**裁决：有条件通过（待第 5 项补证后正式放行）**。
+
+* **逐项汇总**：第 1、2、3、4、6、7 项**通过**；第 5 项**待补证**；**0 项须整改**。
+* **核心判断**：M28 主体架构、安全边界、业务降级与运行期保护设计严谨，273 项单测与静态检查全部通过，正式环境只读回归与哈希核对一致，随附材料中未发现代码级阻断缺陷。但第 5 项中明文要求的**“外部服务编辑正向流程”**与**“免认证模式真实接入”**缺乏直接实测证据，按独立验收标准暂列为证据缺口，补齐复测记录后即可签发最终通过。
+
+
+
+
+目前无须整改的代码缺陷，以下 **2 项为阻断最终签发的待补证事项**（均属第 5 项）：
+
+1. **补证项 A：外部服务编辑正向流程与结果**
+   * **复测方法**：
+     * 在 `tests/test_m28_gateway.py` 中补充正向编辑用例并复跑 `unittest tests.test_m28_gateway -v`：覆盖（a）同址编辑服务名称、超时或权限，且不重新提交 `token` 时成功沿用既有 DPAPI 凭据并持久化生效；（b）更改 URL 并提供新 `token` 时完成重发现、更新密文与路由；（c）`bearer` ↔ `none` 切换认证方式（切回 `none` 后确认 `external.json` 中 `secret` 已清除）。
+     * 在 `tools.check_m28_ui` 产出中补充编辑弹窗的 DOM 原文转录及编辑前后名称/超时/认证状态变化断言。
+   * **若复测异常时的修复方向**：核查 `riskapp/gateway_registry.py` 的 `external_service()` 在切换为 `none` 时是否确保 `secret=None` 且落盘清理，以及 `gateway.py` `configure()` 对编辑后已授权工具集合的重新发现校验与前端编辑表单回填逻辑。
+
+2. **补证项 B：免认证（`auth: none`）外部服务真实接入与调用**
+   * **复测方法**：
+     * 在 `tests/test_m28_gateway.py` 中新增免认证本机 Streamable HTTP 服务端用例并复跑：依次执行 `probe` → 勾选授权保存 → 网关 `list_tools` → 授权 `call_tool` → 未授权拒绝 → 移除，同时在服务端断言收到的 HTTP 请求**不含** `Authorization` 头（绝不误发网关或内置服务密钥）。
+     * 随附 `riskapp/gateway.py` 中 `_headers(token)` 的完整实现片段。
+   * **若复测异常时的修复方向**：确保 `ExternalService.token()` 在 `auth == "none"` 时返回 `None`，且 `_headers(None)` 返回空字典 `{}`，不注入任何默认 Bearer 头。
+
+---
+
+
+v1 源文件逐个比对，变动仅有以下测试代码 ['tests/test_m28_gateway.py', 'tools/check_m28_flow.py', 'tools/check_m28_stack.py', 'tools/check_m28_ui.py']。首轮273项通过。补测单独复跑，清单 var/checks/M28_版本_v2.json。附本轮证据SHA256 {"M28_编辑与认证_v1.json": "b4706b7f421c0af623e964da1bd8244c198df1684c001493b0243311e4c2b90a", "M28_编辑回归_v2.txt": "dd455fbcc2cc7541fdd0c77fc295f2980f3f02e08f15a5b6b8b47ff70b2589f7", "M28_免认证_v1.json": "9a7ca4e228c5bf759e974e06bf11ac2890e08b367de9ea5a294e0c62d3d29ba2", "m28-ui-v4/界面.json": "75a6d068eef4f566780c2851b5ca17e479b0a4ae5d2178df4bcd56974f5506f9", "m28-ui-v4/外部服务.json": "86040ab0dcaf8d3142e4d9fbec17b0e89fbb82fb57c210dca9beb50cd73299ee", "m28-flow-v4/实测.json": "14faaa018f0cf70c64f4813e4ef39e6c2bfaccbab0e00a63d14831f23e3aff49", "M28_启动与接入_v3.json": "29e202dc731a4f515f38a22c0656d83fd80b77278b3e4988d511762b4d9a3b3a", "M28_运行复核_v1.json": "cb7688e45c02a5f87b13ef73db031db667d1f6119bd14c8febc10588229aeddb"}
+补证A、B 后台真实协议。命令（项目根目录 PowerShell）
+$env:M28_EDIT_EVIDENCE='var/checks/M28_编辑与认证_v1.json'
+.venv/Scripts/python.exe -B -X utf8 -m unittest tests.test_m28_gateway -v
+临时 YAML 及 SQLite、独立的 127.0.0.1 随机端口、临时凭据，不使用正式服务。每种外部服务均通过实际 MCP 协议，匿名和认证分别使用独立端点。第一次补测把保存时工具发现次数的检查放在实际业务调用后，MCP 在调用时还会核对工具清单。将该断言移到刚保存后、业务调用前，确认发现1次且无业务调用。后续以端点实际调用次数单独验证，无放宽权限。通过结果如下。
+----------------------------------------------------
+Ran 5 tests in 13.335s
+
+OK
+
+test_addresses_prefixes_and_authority_domains (tests.test_m28_gateway.GatewayRegistryTests.test_addresses_prefixes_and_authority_domains)
+test_yaml_formats_recovery_and_conflict (tests.test_m28_gateway.GatewayRegistryTests.test_yaml_formats_recovery_and_conflict)
+test_edit_rebind_and_anonymous_service (tests.test_m28_gateway.RealMcpTests.test_edit_rebind_and_anonymous_service)
+test_error_codes_rollback_and_credential_scope (tests.test_m28_gateway.RealMcpTests.test_error_codes_rollback_and_credential_scope)
+test_permissions_real_protocol_and_removal (tests.test_m28_gateway.RealMcpTests.test_permissions_real_protocol_and_removal)
+{"流程": [{"同址凭据不变": true, "名称": "改名后", "超时秒": 7.5}, {"阶段": "新地址", "目录": ["ext_docs__lookup"], "有权调用": {"endpoint": "新地址", "id": 6}, "无权或停用调用已拒绝": true}, {"阶段": "免认证", "目录": ["ext_docs__lookup"], "有权调用": {"endpoint": "免认证", "id": 6}, "无权或停用调用已拒绝": true}, {"阶段": "停用保留授权", "目录": [], "有权调用": null, "无权或停用调用已拒绝": true}, {"阶段": "新地址", "目录": ["ext_docs__lookup"], "有权调用": {"endpoint": "新地址", "id": 6}, "无权或停用调用已拒绝": true}, {"阶段": "免认证", "目录": ["ext_docs__lookup"], "有权调用": {"endpoint": "免认证", "id": 6}, "无权或停用调用已拒绝": true}, {"阶段": "移除", "目录": [], "有权调用": null, "无权或停用调用已拒绝": true}], "服务端计数": {"新地址": {"发现": 4, "请求": 14, "认证头": 14, "调用": 2}, "免认证": {"发现": 6, "请求": 20, "认证头": 0, "调用": 2}}, "同址重启保留授权": true, "换址已更新密文": true, "免认证时清除密文": true, "移除注册为空": true}
+以下为已通过的补测完整主体。真实请求逐项检查是否带有认证头；授权调用返回的 endpoint 字段用于确认换址后路由命中新服务。每次读取持久化文件检查无明文；磁盘恢复时再次核对更名和授权。测试中所有变量均为运行时随机测试值，未传凭据。
+tests/test_m28_gateway.py
+    async def test_edit_rebind_and_anonymous_service(self):
+        """实测改名、凭据重绑、免认证切换和移除，外部端仅接收独立协议参数。"""
+        name, alias = "ext_docs", "ext_docs__lookup"
+        second_token = secrets.token_urlsafe(30)
+        history = []
+        observations = {}
+
+        async def local_service(label, token):
+            service = Server(label)
+            counters = observations[label] = {"发现": 0, "请求": 0, "认证头": 0, "调用": 0}
+
+            @service.list_tools()
+            async def names():
+                counters["发现"] += 1
+                return [Tool(name=k, description=label, inputSchema={"type": "object"})
+                        for k in ("lookup", "history")]
+
+            @service.call_tool()
+            async def lookup(tool, arguments):
+                counters["调用"] += 1
+                return {"endpoint": label, "id": arguments["id"]}
+
+            app = mcp_app(service)
+            if token:
+                app = ServiceAuth(app, token)
+
+            async def endpoint(scope, receive, send):
+                if scope["type"] == "http":
+                    value = dict(scope["headers"]).get(b"authorization")
+                    counters["请求"] += 1
+                    counters["认证头"] += int(value is not None)
+                    self.assertTrue(value == (("Bearer " + token).encode() if token else None))
+                await app(scope, receive, send)
+
+            return await self.enterAsyncContext(serve(endpoint))
+
+        url2 = await local_service("新地址", second_token)
+        anonymous = await local_service("免认证", None)
+
+        def saved():
+            doc = self.registry.external.read_text("utf8")
+            for token in (self.inner, self.outer, self.token, second_token):
+                self.assertNotIn(token, doc)
+            return json.loads(doc)[name]
+
+        async def access(client, label, available):
+            async with session(client.url, headers=client.headers()) as channel:
+                names = [t.name for t in (await channel.list_tools()).tools if t.name.startswith(name + "__")]
+                self.assertEqual(names, [alias] if available else [])
+                if available:
+                    reply = await channel.call_tool(alias, {"id": 6})
+                    self.assertFalse(reply.isError)
+                    self.assertEqual(reply.structuredContent, {"endpoint": label, "id": 6})
+                denied = await channel.call_tool(name + "__history" if available else alias, {"id": 7})
+                self.assertTrue(denied.isError)
+                history.append({"阶段": label, "目录": names, "有权调用": reply.structuredContent if available else None,
+                                "无权或停用调用已拒绝": denied.isError})
+
+        async with self.gateway() as client:
+            state = await client.status()
+            item = self.items[name] = dict(self.probe, token=self.token, enabled=True, allowed=[alias])
+            item.pop("name")
+            state = await self.configure(client, state)
+            first = saved()["secret"]
+            item.pop("token")
+            item.update(label="改名后", timeout=7.5)
+            state = await self.configure(client, state)
+            stored = saved()
+            self.assertTrue(first == stored["secret"])
+            self.assertEqual((stored["label"], stored["timeout"]), ("改名后", 7.5))
+            self.assertEqual((await client.check(name))["services"][name]["status"], "online")
+            history.append({"同址凭据不变": True, "名称": stored["label"], "超时秒": stored["timeout"]})
+
+        async with self.gateway() as client:
+            state = await client.status()
+            self.assertEqual(state["services"][name]["label"], "改名后")
+            self.assertIn(alias, state["tools"])
+            item.update(url=url2, token=second_token)
+            state = await self.configure(client, state)
+            self.assertTrue(saved()["secret"] != first)
+            self.assertEqual(saved()["url"], url2)
+            self.assertEqual(observations["新地址"]["发现"], 1)
+            self.assertEqual(observations["新地址"]["调用"], 0)
+            await access(client, "新地址", True)
+            self.assertFalse(self.calls)
+            self.assertEqual(observations["新地址"]["调用"], 1)
+            item.update(url=anonymous, auth="none", allowed=[])
+            item.pop("token")
+            probe = ExternalProbe(name=name, url=anonymous, label=item["label"], timeout=7.5, auth="none")
+            found = await client.probe(probe)
+            self.assertEqual(len(found["tools"]), 2)
+            state = await self.configure(client, state)
+            self.assertNotIn("secret", saved())
+            self.assertNotIn(alias, state["tools"])
+            item["allowed"] = [alias]
+            state = await self.configure(client, state)
+            await access(client, "免认证", True)
+            item["enabled"] = False
+            state = await self.configure(client, state)
+            self.assertIn(alias, state["allowlist"])
+            await access(client, "停用保留授权", False)
+            self.assertEqual(observations["免认证"]["调用"], 1)
+            item.update(auth="bearer", url=url2, token=second_token, enabled=True)
+            state = await self.configure(client, state)
+            self.assertTrue(saved()["secret"])
+            await access(client, "新地址", True)
+            item.update(auth="none", url=anonymous)
+            item.pop("token")
+            state = await self.configure(client, state)
+            self.assertNotIn("secret", saved())
+            await access(client, "免认证", True)
+            del self.items[name]
+            state = await self.configure(client, state)
+            self.assertNotIn(name, state["services"])
+            self.assertNotIn(alias, state["allowlist"])
+            self.assertEqual(json.loads(self.registry.external.read_bytes()), {})
+            await access(client, "移除", False)
+            self.assertEqual(observations["免认证"]["认证头"], 0)
+            self.assertEqual(observations["免认证"]["调用"], 2)
+            self.assertEqual(observations["新地址"]["调用"], 2)
+            if path := os.getenv("M28_EDIT_EVIDENCE"):
+                with Path(path).open("x", encoding="utf8") as stream:
+                    json.dump(dict(流程=history,服务端计数=observations,同址重启保留授权=True,
+                                   换址已更新密文=True,免认证时清除密文=True,移除注册为空=True),
+                              stream, ensure_ascii=False, indent=2)
+
+
+匿名目录仅执行检查的独立补验，另一次临时服务启动，未调用业务。{"步骤": [{"接入": true, "授权": false, "上线": false, "本次发现次数": 1}, {"接入": true, "授权": true, "上线": true, "本次发现次数": 1}, {"接入": false, "授权": true, "上线": false, "本次发现次数": 0}, {"接入": true, "授权": true, "上线": true, "本次发现次数": 1}], "外部HTTP请求数": 12, "携带认证头": 0, "业务调用次数": 0, "移除后注册为空": true}
+DPAPI只返回受当前Windows用户保护的字符串，专属密文直接放入外部服务条目，无系统凭据库写入。切换免认证或移除时，以新条目集合覆盖文件，不保留备份。此处指当前配置清理，不主张存储介质物理擦除。相关实现摘录。
+riskapp/models.py
+def protect_key(provider: str, target: ModelTarget, *, version="") -> str:
+    if os.name != "nt":
+        # 非 Windows 依靠 mkstemp 创建的仅限文件所有者读写的本地文件。
+        return "local:" + target.key
+    try:
+        import win32crypt
+        entropy = _binding(provider, target.kind, target.endpoint) + version.encode()
+        data = win32crypt.CryptProtectData(target.key.encode(), None, entropy, None, None, 1)
+        return "dpapi:" + base64.b64encode(data).decode("ascii")
+    except Exception:
+        raise ModelAccessError("当前 Windows 用户无法加密保存密钥。") from None
+
+
+
+riskapp/gateway_registry.py
+    def token(self, name):
+        if self.secret is None:
+            return None
+        from riskapp.models import ModelAccessError, ModelTarget, _unprotect_key
+        try:
+            return _unprotect_key("gateway:" + name, ModelTarget("mcp", self.url, ""), secret=self.secret)
+        except ModelAccessError:
+            raise DiscoveryFailed("credential") from None
+
+
+
+riskapp/gateway_registry.py
+def external_service(name, item, current):
+    """沿用凭据要求前缀和目标地址都不变，不能借地址编辑转发旧凭据。"""
+    secret = None
+    if item.auth == "bearer":
+        if item.token is not None:
+            from riskapp.models import ModelAccessError, ModelTarget, protect_key
+            try:
+                secret = protect_key("gateway:" + name, ModelTarget("mcp", item.url, item.token))
+            except ModelAccessError:
+                raise DiscoveryFailed("credential") from None
+        elif current and current.url == item.url and current.auth == "bearer":
+            secret = current.secret
+        else:
+            raise DiscoveryFailed("credential")
+    return ExternalService(
+        label=item.label.strip(), url=item.url, enabled=getattr(item, "enabled", True), timeout=item.timeout,
+        auth=item.auth, secret=secret, allowed=sorted(getattr(item, "allowed", ())),
+    )
+
+
+
+riskapp/gateway.py
+    def _token(self, name, service, cfg):
+        if not isinstance(service, ExternalService):
+            return self.service_key
+        ports = {urlsplit(item.url).port for item in cfg.services.values()}
+        ports.add(urlsplit(os.environ.get("GATEWAY_URL", "http://127.0.0.1:8770/mcp")).port)
+        if urlsplit(service.url).port in ports:
+            raise DiscoveryFailed("protocol")
+        token = service.token(name)
+        if token in (self.key, self.service_key):
+            raise DiscoveryFailed("credential")
+        return token
+
+    @staticmethod
+    def _headers(token):
+        return {"Authorization": "Bearer " + token} if token else {}
+
+    @staticmethod
+
+riskapp/gateway_registry.py
+    def commit(self, revision, cfg, candidate, existing, exts):
+        raw, extra = self._read()
+        if revision != _revision(raw, extra):
+            raise ConfigConflict
+        changed = _edit_yaml(raw, cfg, candidate)
+        ext_data = extra if existing == exts else EXT.dump_json(exts, exclude_none=True, indent=2)
+        if changed == raw and extra == ext_data:
+            return revision
+        # 先准备两个候选文件及回滚副本，提交期间不让出事件循环。第二次替换若失败，
+        # 首次替换恢复原样，运行中的目录始终在文件提交成功后才整体切换。
+
+补证A前端。运行 .venv/Scripts/python.exe -B -X utf8 -m tools.check_m28_ui。真实 Edge，隔离网关和真实本机外部服务。m28-ui-v4/界面.json 中的DOM原文、输入值和保存后再打开读数。未将实际凭据写入证据。原配置在线，名称与超时变化，地址与认证不变。凭据回填为空，前端请求省略该字段，鉴权仍通过，确认保存后重新读取。
+{"Edge": "159.0.4402.55", "错误": [], "概览页首原文": "MCP 网关管理\n×\n网关已连接\nhttp://127.0.0.1:52520/mcp\n最近检查 2026/12/16 13:53:29\n全部检查\n已接入服务\n4\n在线服务\n4\n已发现工具\n4\n已授权工具\n4\n可用工具\n4\n内置服务\n停用只断开网关接入，保留授权记录和服务进程。\n服务名称 / 前缀\n连接状态\n授权 / 发现\n网关接入\n操作\n市场数据\nmarket\n在线\n1 / 1\n检查\n风险计算\nrisk\n在线\n1 / 1\n检查\n历史案例\ncase\n在线\n1 / 1\n检查\n报告归档\nreport\n在线\n1 / 1\n检查\n外部服务\n本机 Streamable HTTP · 暂未接入分析流程\n＋ 新增服务\n\n展开服务可管理超时和工具权限。检查连接仅发现工具。\n\n撤销修改\n保存配置", "独立权限页签": {"页签数": 0, "内置服务详情中的工具权限": 4}, "多项撤销": {"修改前": {"案例超时秒数": "10", "案例授权": true, "市场接入": true}, "修改中": {"案例超时秒数": "23", "案例授权": false, "市场接入": false}, "撤销后": {"案例超时秒数": "10", "案例授权": true, "市场接入": true}, "新增写入请求": 0}, "同址编辑": {"原配置": {"label": "本机研究资料库", "timeout": 10.0, "auth": "bearer", "status": "online", "url": "http://127.0.0.1:52522/mcp"}, "打开时": {"弹窗原文": "编辑外部服务\n×\n服务名称\n工具前缀\n服务地址\n认证方式\n免认证\n独立 Bearer Token\n超时（秒）\nBearer Token\n留空沿用已保存的凭据。更换地址后须重新填写。\n\n仅连接本机 Streamable HTTP 服务，检查时只读取工具目录。\n\n检查并发现工具\n请先检查连接，选择需要授权的工具。\n取消\n确认保存", "名称": "本机研究资料库", "超时秒数": "10", "认证方式": "bearer", "凭据输入框留空": true}, "确认保存前": {"弹窗原文": "编辑外部服务\n×\n服务名称\n工具前缀\n服务地址\n认证方式\n免认证\n独立 Bearer Token\n超时（秒）\nBearer Token\n留空沿用已保存的凭据。更换地址后须重新填写。\n\n仅连接本机 Streamable HTTP 服务，检查时只读取工具目录。\n\n检查并发现工具\n已发现 2 项工具\n\n新发现的工具默认未授权。勾选并保存后允许通过网关调用，暂未接入分析流程。\n\next_research__search\n\n按日期、主题查询本地研究资料\n\n已授权\next_research__categories\n\n列出已收录的资料分类\n\n未授权\n将授权 1 项工具。保存后对新调用生效。\n取消\n确认保存", "名称": "本机归档检索", "超时秒数": "21", "认证方式": "bearer", "凭据输入框留空": true}, "检查与保存均未传入新凭据": true, "保存提示原文": "网关配置已保存。", "保存响应": {"label": "本机归档检索", "timeout": 21.0, "auth": "bearer", "status": "online", "url": "http://127.0.0.1:52522/mcp"}, "关闭后重新打开读取的状态": {"label": "本机归档检索", "timeout": 21.0, "auth": "bearer", "status": "online", "url": "http://127.0.0.1:52522/mcp"}, "读回服务行原文": "本机归档检索\next_research\n在线\n1 / 2\n检查\nhttp://127.0.0.1:52522/mcp\n独立 Bearer 认证 · 最近检查 2026/12/16 13:53:36\n超时（秒）\n编辑\n移除\n工具权限\next_research__categories\n\n列出已收录的资料分类\n\n未授权\n不可用 · 工具未授权\n暂未接入分析流程\next_research__search\n\n按日期、主题查询本地研究资料\n\n已授权\n可用\n暂未接入分析流程", "授权工具": "ext_research__search"}, "外部授权": "http://127.0.0.1:52522/mcp\n独立 Bearer 认证 · 最近检查 2026/12/16 13:53:36\n超时（秒）\n编辑\n移除\n工具权限\next_research__categories\n\n列出已收录的资料分类\n\n未授权\n不可用 · 工具未授权\n暂未接入分析流程\next_research__search\n\n按日期、主题查询本地研究资料\n\n已授权\n可用\n暂未接入分析流程", "单项重新发现": "http://127.0.0.1:52522/mcp\n独立 Bearer 认证 · 最近检查 2026/12/16 13:53:36\n超时（秒）\n编辑\n移除\n工具权限\next_research__categories\n\n列出已收录的资料分类\n\n未授权\n不可用 · 工具未授权\n暂未接入分析流程\next_research__latest\n\n列出最新收录的资料\n\n未授权\n不可用 · 工具未授权\n暂未接入分析流程\next_research__search\n\n按日期、主题查询本地研究资料\n\n已授权\n可用\n暂未接入分析流程", "移除确认": "移除“本机归档检索”\n\n移除后将清除该服务的网关路由、工具授权和专属凭据。外部进程会继续运行，历史任务和执行记录将保留。\n\n取消\n确认移除", "结果": "通过"}
+{"发现": 4, "业务调用": 0, "移除后独立进程继续运行": true, "外部配置已清空": true}
+可选补测。分别以相同解释器运行 -m tools.check_m28_flow 及 -m tools.check_m28_stack。10个综合任务实测，真实免认证外部服务与内置Case工具同原名，测试时只要网关授权就对MCP目录可见，但不会加入Agent。加载行情副本，模型使用受控响应。停用/撤权/离线三种情况下本地手动案例均可见。下列启动数据含全部内置停用并重启。
+{"条件": "隔离本地网关、四项业务服务，快照副本，规划和解读为受控离线响应", "任务前拦截": {"market": {"状态码": 503, "详情": "无法开始综合分析，请在 MCP 网关管理中检查必需工具 market__get_iv_surface（工具未授权）。", "新增任务及规划": 0}, "risk": {"状态码": 503, "详情": "无法开始综合分析，请在 MCP 网关管理中检查必需工具 risk__assess_market（所属服务已停用）。", "新增任务及规划": 0}, "report": {"状态码": 503, "详情": "无法开始综合分析，请在 MCP 网关管理中检查必需工具 report__save_report（工具未授权）。", "新增任务及规划": 0}}, "任务期间配置保护": {"删除已登记外部服务": 409, "撤权": 409, "发现": 409, "检查": 409, "刷新": 409}, "已授权外部工具隔离": {"认证": "none", "连接": "online", "网关工具": ["case__search_cases", "ext_sample__search_cases", "market__get_iv_surface", "report__save_report", "risk__assess_market"], "模型可见目录及规划": ["market__get_iv_surface", "risk__assess_market", "case__search_cases", "report__save_report"], "已接入分析": false, "工具发现次数": 1, "业务调用次数": 0}, "任务结束后相同删除请求": 200, "停用时本地手动案例数": 1, "撤权时本地手动案例数": 1, "离线时本地手动案例数": 1, "原报告未变": true}
+[{"阶段": "内置全部停用后重启", "监听进程": [35096, 25308, 38980, 11996, 33180, 7484], "服务": {"market": "disabled", "risk": "disabled", "case": "disabled", "report": "disabled", "ext_offline": "unavailable"}, "业务工具": [], "启动器": {"environment": "正常", "market": "未接入", "risk": "未接入", "case": "未接入", "report": "未接入", "gateway": "正常", "web": "正常"}}, {"阶段": "再次接入", "监听进程": [35096, 25308, 38980, 11996, 33180, 7484], "服务": {"market": "online", "risk": "online", "case": "online", "report": "online", "ext_offline": "unavailable"}, "业务工具": ["case__search_cases", "market__get_iv_surface", "report__save_report", "risk__assess_market"], "启动器": {"environment": "正常", "market": "正常", "risk": "正常", "case": "正常", "report": "正常", "gateway": "正常", "web": "正常"}}]
+接口保护复核。refresh 是原接口，直接使用 configuration_change，保留现有调用兼容性，任务保护实测409。管理端点在进入操作前已有 active_calls 判断，提交时再次判断，不额外重复。
+riskapp/app.py
+@app.post("/api/gateway/refresh")
+async def refresh_gateway(request: Request):
+    import httpx
+
+    from riskapp.skill_catalog import TOOL_DETAILS
+
+    require_local_action(request)
+    try:
+        async with configuration_change(request):
+            result = await GatewayClient().refresh()
+
+riskapp/gateway.py
+    async def admin_http(request):
+        path = request.url.path
+        try:
+            if request.method != "GET" and (directory.active_calls or directory.lock.locked()):
+                return JSONResponse({"error": "网关忙，请稍后重试"}, status_code=409)
+            if request.method != "GET":
+                try:
+
+补测超时边界已通过。
+tests/test_m28_gateway.py
+        for value in (120, .5):
+            self.assertEqual(ExternalProbe(**{**sample, "timeout": value}).timeout, value)
+        for value in (-1, 0, 120.01):
+            with self.assertRaises(ValidationError):
+                ExternalProbe(**{**sample, "timeout": value})
+
+日志复核，首轮273项中19条WARNING:asyncio全部为Executing slow callback耗时提示，never awaited、Unclosed、was destroyed 与 ResourceWarning 均为零。特意禁权的调用会出现工具不在目录的SDK提示，实测均未到达外部服务。请裁决第5项与M28总体。

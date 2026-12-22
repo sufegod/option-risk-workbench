@@ -1,0 +1,562 @@
+{
+  "旧文件总数": 752,
+  "变动路径数": 730,
+  "未找到": 0,
+  "原技能字节一致": 9,
+  "Python语法文件": 308,
+  "应用功能模块": 88,
+  "内部导入路径逐项存在": 1572,
+  "顶层加载环": 0,
+  "仅旧版回切引用旧模块": [
+    "riskapp.gateway_client",
+    "riskapp.model_store",
+    "riskapp.launcher_stack"
+  ],
+  "脚本与页面": {
+    "JS语法": 9,
+    "静态文件与首页": 16,
+    "工具依赖测试套件": 0
+  },
+  "原测试定义": 608,
+  "新测试定义": 617,
+  "丢失测试": 0,
+  "业务快照": "881954fe0829792caf60971bbbe9fff339b1582ade02cfaa9b65c345519e2a17",
+  "测试和工具摘要": "a3df4b3a7b06707e411cf1d5ffb8b63b733b586ec9b39cd9cd28989240979028",
+  "文档核验": {
+    "files": 136,
+    "links": 3476,
+    "status": {
+      "exists": 3071,
+      "runtime": 405
+    },
+    "moved": 471,
+    "total": 473,
+    "changed": {
+      ".md": 92,
+      ".html": 4
+    },
+    "intact": {
+      ".md": 7,
+      ".docx": 5,
+      ".png": 13,
+      "": 1,
+      ".json": 193,
+      ".txt": 142,
+      ".html": 13,
+      ".py": 3
+    }
+  },
+  "结构比对": {
+    "核对规则": "逐项比较函数与常量 AST。仅按 code.json 统一函数体内 import 模块路径。单列数据目录迁移，校验新版委托统一路径函数。",
+    "拆分模块": {
+      "analysis/market_risk/assessment": {
+        "基线": "quant",
+        "函数": [
+          "_default_positions",
+          "_portfolio",
+          "_prepare_baseline",
+          "_assess_current",
+          "assess",
+          "assess_batch"
+        ],
+        "常量": [
+          "RULE_VERSION"
+        ],
+        "摘要": "e940ad3e8f59b3bad4be4fc60a307438fc71565c4c4616b4019d8440a048bab4"
+      },
+      "analysis/market_risk/indicators": {
+        "基线": "quant",
+        "函数": [
+          "_number",
+          "_positive",
+          "_interpolate",
+          "_at_expiry",
+          "_node_gap",
+          "_feature",
+          "_curvature",
+          "_region",
+          "_concentration",
+          "_expiry_days",
+          "_day"
+        ],
+        "常量": [
+          "TENORS"
+        ],
+        "摘要": "29805dfe58375076329e785085a1a44296ab405b378b18dd1a3c55d2016af5a6"
+      },
+      "analysis/market_risk/baseline": {
+        "基线": "quant",
+        "函数": [
+          "_exchange_days",
+          "study_calendar",
+          "available_calendar",
+          "history_slots",
+          "empty_day",
+          "_consecutive",
+          "_iv_deviation",
+          "_rank_details",
+          "_rank",
+          "_term_and_rr"
+        ],
+        "常量": [
+          "IV_WINDOW",
+          "IV_MIN_OBS",
+          "WINDOW",
+          "MIN_OBS",
+          "EVENT_DAYS",
+          "HISTORY_DAYS"
+        ],
+        "摘要": "0810ba3fdf33fbe20624d881e5299b5ad0831fec15eea312fef6ef23828ad028"
+      },
+      "analysis/market_risk/grading": {
+        "基线": "quant",
+        "函数": [
+          "_missing_indicator",
+          "_score"
+        ],
+        "常量": [
+          "LEVEL_CUTS",
+          "FEATURES",
+          "UNIT",
+          "_CONCENTRATION_ISSUES"
+        ],
+        "摘要": "7f7e5427eae6756925f7d4be7528ad784d36dc6c6703cc8557262b1f186c09da"
+      },
+      "analysis/portfolio_risk/assessment": {
+        "基线": "desk_quant",
+        "函数": [
+          "_strengths",
+          "catalog",
+          "_validate_base",
+          "_validate",
+          "_bump",
+          "_scenario",
+          "_portfolio",
+          "prepare",
+          "evaluate"
+        ],
+        "常量": [
+          "VERSION",
+          "STRENGTH",
+          "SCENARIOS"
+        ],
+        "摘要": "0d5e745e4cf33259aab92629cc775c7f1ba085e5e8d249d20ce65d93be860eae"
+      },
+      "analysis/portfolio_risk/exposure": {
+        "基线": "desk_quant",
+        "函数": [
+          "_months",
+          "_allocate",
+          "_map_rows",
+          "_line",
+          "_exposure",
+          "_overlaps",
+          "_direction",
+          "_peak_reason"
+        ],
+        "常量": [
+          "TERMS",
+          "TEMPLATE_SPOT",
+          "FEATURE_NAMES"
+        ],
+        "摘要": "2d82cb314eb11aeff97de9c2b035036d80c7dcb6284cd6115eb1f849a0f4309f"
+      },
+      "reports/interpretation": {
+        "基线": "reading",
+        "函数": [
+          "_rank",
+          "_driver",
+          "_market",
+          "_real_book",
+          "_book",
+          "prepare_reading"
+        ],
+        "常量": [],
+        "摘要": "77f13eff3c35bde2f0597c3175accdbf18e04024b47c838e7900f5a9681ac9f5"
+      },
+      "reports/evidence": {
+        "基线": "reading",
+        "函数": [
+          "_market_check",
+          "_book_check",
+          "watch_items",
+          "grade",
+          "percent",
+          "delta",
+          "iv",
+          "region",
+          "_quality_label",
+          "label",
+          "issue_names",
+          "limitations",
+          "ordered",
+          "_leg_name",
+          "_impact",
+          "_rr_leg",
+          "_node_relation",
+          "_impact_evidence",
+          "quality_tags",
+          "_heading"
+        ],
+        "常量": [
+          "TITLES",
+          "LEVELS",
+          "_MARKET_CHECKS"
+        ],
+        "摘要": "0b5effc01cc6fe003e819b5e6f77ed1b6a30a422c3953e0e33e56bcab98e9a30"
+      },
+      "reports/generation": {
+        "基线": "reading",
+        "函数": [
+          "_portfolio_parts",
+          "assemble"
+        ],
+        "常量": [],
+        "摘要": "1e6d78b2b6e39697ead4a34a102ef3f0394ae55fcedadf296c93f4d1b1afdf52"
+      },
+      "reports/validation": {
+        "基线": "reading",
+        "函数": [
+          "unsupported_scope",
+          "_comparison_error",
+          "_direction_group",
+          "_check_directions",
+          "_rejection"
+        ],
+        "常量": [
+          "_TERMS",
+          "_UNSUPPORTED",
+          "_DIRECTION",
+          "_UNRATED_TERMS",
+          "_GREEK",
+          "_POLARITY",
+          "_SIGN_SUFFIX",
+          "_GREEK_SIGN",
+          "_WHOLE",
+          "_SUBJECT",
+          "_IMPLICIT",
+          "_UNBOUND_SIGN",
+          "_LOCAL_SCOPE",
+          "_BOOK_SCOPE",
+          "_RELATION"
+        ],
+        "摘要": "7840e065f6186f320bb92611980583f58089b39464a329b37ec4909acdb911f7"
+      },
+      "reports/archive": {
+        "基线": "risk_archive",
+        "函数": [
+          "store_assessment",
+          "assessment_for",
+          "report_directory",
+          "_simulation_detail",
+          "as_markdown",
+          "archive_report"
+        ],
+        "常量": [],
+        "摘要": "f44f1a8bbf3890fa0e143c94acf1e1d49950f52160b7148161386c9a542bcc85"
+      },
+      "reports/storage": {
+        "基线": "risk_archive",
+        "函数": [
+          "data_root",
+          "canonical"
+        ],
+        "常量": [],
+        "摘要": "ed681e37a424b39c9a2f5fcf2ef9914db2deef41beaaa1288d2e08496a6ebbd6"
+      },
+      "reports/formatting": {
+        "基线": "risk_archive",
+        "函数": [
+          "display",
+          "model_identity",
+          "skill_records"
+        ],
+        "常量": [
+          "FEATURE_NAMES",
+          "CASE_NAMES",
+          "V1_TITLES",
+          "POSITION_STATUS",
+          "STRENGTH_NAMES"
+        ],
+        "摘要": "6a0296f1b99935f61b52df553d729061a8c7e23d258002ab519c6aaeefdb24a4"
+      },
+      "analysis/cases/matching": {
+        "基线": "risk_archive",
+        "函数": [
+          "similar_cases"
+        ],
+        "常量": [],
+        "摘要": "e45f4bb693d14e7829df82713abe608f76a93e3bb7f7884fcd0e2a7ea4faa26c"
+      }
+    },
+    "集中路径": "data_root -> paths.data_dir()",
+    "函数总数": 91,
+    "常量总数": 41,
+    "结果": "通过"
+  },
+  "旧版业务摘要": "4eb8ef9c239b0f9b8a8305b83a57a383f7ebd8a4a50d2393e456218785bbb77f",
+  "新版业务摘要": "4eb8ef9c239b0f9b8a8305b83a57a383f7ebd8a4a50d2393e456218785bbb77f",
+  "业务逐字段相等": true,
+  "六进程验证": {
+    "时间": "2026-12-22T15:28:11+08:00",
+    "源文件数": 141,
+    "源文件清单SHA256": "b8ba9f667673d4c07b1800cbf27b931caddaa5dce2ed9512671416ba7cacebbb",
+    "替换项": "隔离库、无账户、随机回环端口，禁止自动同步。未发送分析和问答请求。",
+    "端口": {
+      "market": 64557,
+      "risk": 64558,
+      "case": 64559,
+      "report": 64560,
+      "gateway": 64561,
+      "web": 64562
+    },
+    "阶段": {
+      "environment": "正常",
+      "market": "正常",
+      "risk": "正常",
+      "case": "正常",
+      "report": "正常",
+      "gateway": "正常",
+      "web": "正常"
+    },
+    "启动器": "DesktopStack.start → LocalStack.__enter__",
+    "启动秒数": 5.125,
+    "启动进程PID": {
+      "market": 14200,
+      "risk": 36656,
+      "case": 2828,
+      "report": 13824,
+      "gateway": 24628,
+      "web": 5088
+    },
+    "作业进程数含解释器引导": 18,
+    "服务健康": {
+      "market": "ok",
+      "risk": "ok",
+      "case": "ok",
+      "report": "ok"
+    },
+    "网页健康": {
+      "status": "ok",
+      "busy": false,
+      "service": "option-risk-web"
+    },
+    "网关授权": [
+      "case__history_stats",
+      "case__search_cases",
+      "market__get_iv_surface",
+      "report__save_report",
+      "risk__assess_market",
+      "risk__scenario_compare"
+    ],
+    "网关状态": {
+      "market": "online",
+      "risk": "online",
+      "case": "online",
+      "report": "online"
+    },
+    "工具目录": {
+      "analysis": [
+        "case__search_cases",
+        "market__get_iv_surface",
+        "report__save_report",
+        "risk__assess_market"
+      ],
+      "qa": [
+        "case__history_stats",
+        "risk__scenario_compare"
+      ]
+    },
+    "技能目录": {
+      "analysis": [
+        "case_review",
+        "comprehensive",
+        "greeks",
+        "portfolio",
+        "report",
+        "surface"
+      ],
+      "qa": [
+        "historical_statistics",
+        "report_qa",
+        "scenario_analysis"
+      ]
+    },
+    "静态资源": [
+      {
+        "uri": "/",
+        "status": 200,
+        "mime": "text/html",
+        "sha256": "f8faab514006add0854017a6bcfe84fb97c450a10e8f50d18345efb8ed5c1452"
+      },
+      {
+        "uri": "/static/core/style.css?v=0.23.0",
+        "status": 200,
+        "mime": "text/css",
+        "sha256": "3ef9f81606f8ca47722f0ef763c530a8026f5519843fef80c7d622c9aad6ab4b"
+      },
+      {
+        "uri": "/static/management/management.css?v=0.23.0",
+        "status": 200,
+        "mime": "text/css",
+        "sha256": "cf59e1275411554b0256c41e8c67ace08d1544cc3d76cbccb497da760d435dcc"
+      },
+      {
+        "uri": "/static/analysis/simulation.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "c5d6df5ac09e2a22251fe87d2bea11908936c49b5117057ce9012795eeeba586"
+      },
+      {
+        "uri": "/static/core/connection.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "ee8f53ed6efacf93116458a64765d061188ce523c434d079fa35c0e5d76ea81b"
+      },
+      {
+        "uri": "/static/core/app.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "0d18b7ce15c8c6332b804895f0f5db460e7230eb195256f5515c72c5c0918150"
+      },
+      {
+        "uri": "/static/management/models.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "1ca83833dd75d69610acef1ed0e803fa722dc8397c41ee33076493859e46a6c5"
+      },
+      {
+        "uri": "/static/management/gateway.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "d5efec97bf255c0a1f871d2688e9fd6802fa0d93ffaa9aaa18e613ac31632523"
+      },
+      {
+        "uri": "/static/analysis/formulas.css?v=0.23.0",
+        "status": 200,
+        "mime": "text/css",
+        "sha256": "72c8224301da4192391410d0d9f7978eb10f8a76036635866baf694a84558e0d"
+      },
+      {
+        "uri": "/static/analysis/formulas.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "300f95ce48bbf1f403eb1d475ba3d0f910a2db97da8e329c5f5bcbe1493a16ee"
+      },
+      {
+        "uri": "/static/qa/report_qa.css?v=0.23.0",
+        "status": 200,
+        "mime": "text/css",
+        "sha256": "cf524dd8a19eee9ad3af7c75eabe1b1f0c3a63c91d8ac1a082d8881bff977ca6"
+      },
+      {
+        "uri": "/static/qa/display.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "1e787fe02eb5597dcc9e23a90a7e8e209bdfe15132508fb48348c176fc37b01e"
+      },
+      {
+        "uri": "/static/qa/report_qa.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "bffe6cf1cdc1706617b341cca2150525a18d7f5636a1254e6c8827272a90c1df"
+      },
+      {
+        "uri": "/static/core/connection.css?v=0.23.0",
+        "status": 200,
+        "mime": "text/css",
+        "sha256": "f21f122f04c2b7543348591585040e8354c796afff5f17fd62455a2639ef186e"
+      },
+      {
+        "uri": "/static/records/records.css?v=0.23.0",
+        "status": 200,
+        "mime": "text/css",
+        "sha256": "e4d4c979bd84cf8c2aa0f3f0d1649b0ba9f4604dcddc226fa8713735f475690b"
+      },
+      {
+        "uri": "/static/records/records.js?v=0.23.0",
+        "status": 200,
+        "mime": "application/javascript",
+        "sha256": "2d28718c480ba1b980fc90173c154a7be7d05688e9e127c7b3241c1860f3bc1c"
+      }
+    ],
+    "停止后作业进程数": 0,
+    "停止后端口均已释放": {
+      "market": true,
+      "risk": true,
+      "case": true,
+      "report": true,
+      "gateway": true,
+      "web": true
+    },
+    "临时目录已移除": true
+  },
+  "旧版回退": {
+    "阶段": [
+      "问答启用",
+      "退回原版",
+      "重新启用"
+    ],
+    "隔离端口": [
+      52434,
+      52435,
+      52436,
+      52437,
+      52438,
+      52439
+    ],
+    "原版清单逐项一致": 61,
+    "配置和数据摘要三次一致": true,
+    "启用前后问答回放一致": true,
+    "任务及问答计数": {
+      "tasks.sqlite3": {
+        "tasks": 2,
+        "trace_events": 44
+      },
+      "report_qa.sqlite3": {
+        "qa_messages": 14,
+        "qa_seen": 14
+      },
+      "qa_audit.sqlite3": {
+        "qa_tool_events": 9
+      }
+    },
+    "测试期间源码未变": true
+  },
+  "展示复演": {
+    "范围": "M42 使用受控回退的任务、时间线和归档原文。M43 使用同版受控联调落库后回读的公开问答。页面其他初始化请求使用隔离路由，实时阶段按当轮事件前缀回放。全程无键鼠操作，未请求模型或生产服务。",
+    "版本摘要": "881954fe0829792caf60971bbbe9fff339b1582ade02cfaa9b65c345519e2a17",
+    "Edge": "159.0.4402.72",
+    "浏览器异常": [],
+    "脱敏检查": "档案展示与公开回读均未出现受控错误草稿、原始请求字段或凭据标识",
+    "截图摘要": {
+      "持仓正文_1366.png": "039264c8deeb7457efd2b2938b0834211f4b29c615aef5917efee3a3db726147",
+      "持仓核验_1366.png": "acc7c7f6c0fa1fedd2a4e31bea62fced320676891f9eb5efc780d7023b24800a",
+      "history_1366.png": "4603dcecd0a95e630c31d401849ab1c37bc056105b957d61f3364a3e230c6c7c",
+      "rank_1366.png": "bc4899778e2c4e595345ba1f063076c80be8ce9c9b283f00c806621834c6c781",
+      "empty_1366.png": "09db77b54ab3e7009328cc6aecd35e8dfbf7f7adc233109d7ba530bc25a23656",
+      "partial_1366.png": "3ae7fc5141c784c5bf1ce4d98c09c80fffd613cbefef3bb6a4f19af5364be718",
+      "工具失败_1366.png": "6b99e6cdc253e6457a06a681085fcdde32e8fa3050649fdd18f336d4aabd02fe",
+      "保留答复_1366.png": "7d6ccb503e05c877a27f0f3ff31ffaf3986bc7906b9bad764fff5e7dedd076df",
+      "持仓正文_390.png": "d38e7f7da764693b59fcbba46510dbd1d3e369e9b25e2ea4e114aab54de8b897",
+      "持仓核验_390.png": "4332c0bcee5e5d1d816437e884900acad6675487554be534c5950283c2021926",
+      "history_390.png": "67099d65f810ef0f1324af51ab9f0759f19914473c99ad6d1d6a597e3219d781",
+      "rank_390.png": "62f5ba6b03cd68f1e3d2cafa4a6b1c299d314e8daad28b2a7db6a049efd3d092",
+      "empty_390.png": "4d439cc0d6b516c9f4625183b9a9c1c77ab7e151f0c41b78838d3e38129ec613",
+      "partial_390.png": "6b5efe15ffe3e45120f014d1558ee448a914de98a1a46503d4f94b4d404329fc",
+      "工具失败_390.png": "c2a50fe1d3334ba7583ac7a7db41470f3f3fcf2f4de9d4ce78b74c4501679b87",
+      "保留答复_390.png": "d903ff2d6c65715c4fa5f75e44870f2aa6210c741d34660b2b1664b18f755b20"
+    },
+    "1366": {
+      "正文与归档逐字一致": true,
+      "校验字段与归档逐项一致": true,
+      "实时回放一致": true
+    },
+    "390": {
+      "正文与归档逐字一致": true,
+      "校验字段与归档逐项一致": true,
+      "实时回放一致": true
+    }
+  },
+  "全量回归": "Ran 617 tests in 310.596s\n\nOK"
+}
